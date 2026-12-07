@@ -488,14 +488,16 @@ export default function Transactions() {
                 {selectMode || selected.size > 0 ? 'Selesai' : 'Pilih'}
               </button>
             </div>
-            {groups.map((g) => (
+            {groups.map((g) => {
+              const dt = parseISO(g.date);
+              return (
               <section key={g.date} className="tx-day">
                 <header className="tx-day-head">
-                  <span className="dname">{DAYS[parseISO(g.date).getDay()]}</span>
+                  <span className="dname">{DAYS[dt.getDay()]}</span>
                   <span className="ddate">{formatDate(g.date, 'long')}</span>
                   {/* Ponsel: "Sen, 16 Nov" agar kepala grup muat satu baris */}
                   <span className="ddate-short" aria-hidden>
-                    {DAYS_SHORT[parseISO(g.date).getDay()]}, {parseISO(g.date).getDate()} {MONTHS_SHORT[parseISO(g.date).getMonth()]}
+                    {DAYS_SHORT[dt.getDay()]}, {dt.getDate()} {MONTHS_SHORT[dt.getMonth()]}
                     {g.date.slice(0, 4) !== today.slice(0, 4) ? ` ${g.date.slice(0, 4)}` : ''}
                   </span>
                   {g.date === today && <span className="badge badge-accent">Hari ini</span>}
@@ -524,7 +526,8 @@ export default function Transactions() {
                   />
                 ))}
               </section>
-            ))}
+              );
+            })}
             {filtered.length > limit && (
               <div className="load-more">
                 <Button onClick={() => setLimit((l) => l + PAGE)}>

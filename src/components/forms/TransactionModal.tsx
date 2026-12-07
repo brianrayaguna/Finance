@@ -8,12 +8,9 @@ import {
   Handshake,
   HandCoins,
   Trash2,
-  ChevronDown,
   CalendarClock,
   Clock,
   Plus,
-  NotebookPen,
-  CircleCheck,
   CircleAlert,
   User,
   Text,
@@ -35,6 +32,7 @@ import {
   frequentCategories,
   initTxDraft,
   lastWalletIn,
+  txFormLayout,
   typeOf,
   validateTxDraft,
   walletFieldLabel,
@@ -56,9 +54,10 @@ import { AmountInput } from '../ui/AmountInput';
 import { Select } from '../ui/Select';
 import { DatePicker } from '../ui/DatePicker';
 import { AutoComplete } from '../ui/AutoComplete';
-import { Badge, Button, Field, IconTile, Progress, Switch, TextArea, TextInput } from '../ui/primitives';
+import { Button, Field, IconTile, Switch, TextArea, TextInput } from '../ui/primitives';
 import { useCategoryOptions, useContacts, useOpenDebtOptions, useWalletOptions } from './options';
 import { JournalModal } from './JournalModal';
+import { DebtMiniCard, JournalPreview } from './TxModalParts';
 
 const MODES = [
   { value: 'expense' as const, label: 'Pengeluaran', icon: ArrowUpRight },
@@ -135,9 +134,8 @@ function TransactionModal({
   const payables = useOpenDebtOptions('payable', editing?.parentId);
   const receivables = useOpenDebtOptions('receivable', editing?.parentId);
 
-  // Refund membalik jenis kategorinya: pemasukan → kategori beban, pengeluaran → kategori pendapatan.
-  const incomeSide = d.mode === 'income' ? !d.refund : d.mode === 'expense' ? d.refund : d.mode === 'receivable' && d.counter === 'category';
-  const cats = incomeSide ? revenueCats : expenseCats;
+  const layout = txFormLayout(d);
+  const cats = layout.categorySide === 'revenue' ? revenueCats : expenseCats;
 
   const frequent = useMemo(() => frequentCategories(data, d.mode), [data, d.mode]);
   const descSuggestions = useMemo(() => buildDescSuggestions(data, type), [data, type]);
@@ -362,32 +360,9 @@ function TransactionModal({
     setTried(false);
   };
 
-  const modeTone = d.mode === 'income' || d.sub === 'collect' ? 'pos' : undefined;
+  const modeTone = layout.positiveTone ? 'pos' : undefined;
   const title = editing ? `Ubah ${TX_META[editing.type].label}` : 'Catat Transaksi';
   const walletLabel = walletFieldLabel(d.mode, d.sub);
-
-  const debtCard = debt && (
-    <motion.div className="debt-mini" initial={{ opacity: 0, transform: tf('translateY(-4px)', 'translateY(0px)') }} animate={{ opacity: 1, transform: 'translateY(0px)' }}>
-      <IconTile icon={debt.kind === 'payable' ? 'handshake' : 'hand-coins'} color={debt.status === 'overdue' ? 'var(--neg)' : debt.kind === 'payable' ? 'var(--tone-payable)' : 'var(--tone-receivable)'} size="sm" />
-      <div className="grow">
-        <div className="row gap-2">
-          <strong className="truncate">{debt.tx.contact}</strong>
-          {debt.status === 'overdue' && <Badge tone="neg">Lewat jatuh tempo</Badge>}
-          {debt.status === 'due_soon' && <Badge tone="warn">Segera jatuh tempo</Badge>}
-        </div>
-        <div className="muted fs-xs" title={debt.tx.dueDate ? `Jatuh tempo ${formatDate(debt.tx.dueDate, 'long')}` : undefined}>
-          Pokok {formatMoney(debt.tx.amount)}, terbayar {formatMoney(debt.paid + debt.writtenOff)}
-        </div>
-        <div className="mt-2">
-          <Progress value={debt.tx.amount ? (debt.paid + debt.writtenOff) / debt.tx.amount : 0} thin label="Porsi terbayar" color={debt.kind === 'payable' ? 'var(--tone-payable)' : 'var(--tone-receivable)'} />
-        </div>
-      </div>
-      <div className="col items-end">
-        <span className="muted fs-xs">Sisa</span>
-        <strong className="num">{formatMoney(remainingForEdit)}</strong>
-      </div>
-    </motion.div>
-  );
 
   return (
     <Modal
@@ -448,7 +423,7 @@ function TransactionModal({
         {/* Bagian yang muncul/hilang tidak menganimasikan tinggi (reflow tiap frame); isinya hanya memudar
             & bergeser lewat transform. Hilang seketika (tanpa exit) agar tidak ada lompatan tata letak. */}
         <AnimatePresence initial={false}>
-          {(d.mode === 'payable' || d.mode === 'receivable') && !lockedType && (
+          {layout.isDebtMode && !lockedType && (
             <motion.div key={d.mode} initial={{ opacity: 0, transform: tf('translateY(-4px)', 'translateY(0px)') }} animate={{ opacity: 1, transform: 'translateY(0px)' }}>
               <div className="pt-4">
                 {d.mode === 'payable' ? (
@@ -478,7 +453,7 @@ function TransactionModal({
           )}
         </AnimatePresence>
 
-        {(d.sub === 'pay' || d.sub === 'collect' || d.sub === 'writeoff') && (
+        {layout.isDebtSettle && (
           <div className="stack-sm mt-6">
             <Field label={d.mode === 'payable' ? 'Hutang yang dibayar' : 'Piutang'} error={err('parentId')}>
               <Select
@@ -492,7 +467,7 @@ function TransactionModal({
                 advance
               />
             </Field>
-            {debtCard}
+            {debt && <DebtMiniCard debt={debt} remaining={remainingForEdit} />}
           </div>
         )}
 
@@ -507,12 +482,12 @@ function TransactionModal({
               }}
               invalid={!!err('amount')}
               tone={modeTone}
-              autoFocus={!editing && !(d.sub === 'pay' || d.sub === 'collect' || d.sub === 'writeoff')}
+              autoFocus={!editing && !layout.isDebtSettle}
               ariaLabel={d.mode === 'opening' ? 'Saldo awal' : 'Nominal'}
               allowNegative={d.mode === 'opening'}
             />
           </Field>
-          {(d.mode === 'expense' || d.mode === 'income') && !d.refund && frequent.length > 0 && (
+          {layout.showQuickCats && frequent.length > 0 && (
             <div className="quick-cats">
               {frequent.map((a) => (
                 <button
@@ -532,13 +507,12 @@ function TransactionModal({
         </div>
 
         <div className="tx-grid">
-          {/* Kategori */}
-          {(d.mode === 'expense' || d.mode === 'income') && (
+          {layout.showCategory && (
             <Field label={d.refund ? (d.mode === 'income' ? 'Kategori beban yang dikembalikan' : 'Kategori pendapatan yang dikembalikan') : 'Kategori'} error={err('categoryId')}>
               <Select value={d.categoryId} onChange={(v) => set('categoryId', v)} options={cats} placeholder="Pilih kategori…" invalid={!!err('categoryId')} searchable advance />
             </Field>
           )}
-          {d.mode === 'income' && !d.refund && !editing && stockOptions.length > 0 && (
+          {layout.showStockSale && !editing && stockOptions.length > 0 && (
             <>
               <Field label="Barang terjual (opsional)" hint="Mengurangi stok & menjurnal HPP otomatis">
                 <Select
@@ -564,7 +538,7 @@ function TransactionModal({
               )}
             </>
           )}
-          {(d.mode === 'expense' || d.mode === 'income') && (showRefund || d.refund) && (
+          {layout.isFlow && (showRefund || d.refund) && (
             <Field
               label={d.mode === 'income' ? 'Pengembalian dana' : 'Pengembalian pendapatan'}
               hint={
@@ -581,8 +555,7 @@ function TransactionModal({
             </Field>
           )}
 
-          {/* Kontak */}
-          {(d.mode === 'payable' || d.mode === 'receivable') && d.sub === 'new' && (
+          {layout.isDebtNew && (
             <Field label={d.mode === 'payable' ? 'Pemberi pinjaman / kreditur' : 'Peminjam / debitur'} error={err('contact')} className="span-2">
               <AutoComplete
                 value={d.contact}
@@ -595,7 +568,7 @@ function TransactionModal({
             </Field>
           )}
 
-          {(d.mode === 'payable' || d.mode === 'receivable') && d.sub === 'new' && (
+          {layout.isDebtNew && (
             <Field label="Sumber pencatatan" className="span-2">
               <Segmented
                 size="sm"
@@ -619,14 +592,13 @@ function TransactionModal({
             </Field>
           )}
 
-          {(d.mode === 'payable' || d.mode === 'receivable') && d.sub === 'new' && d.counter === 'category' && (
+          {layout.showDebtCategory && (
             <Field label={d.mode === 'payable' ? 'Kategori beban' : 'Kategori pendapatan'} error={err('categoryId')}>
               <Select value={d.categoryId} onChange={(v) => set('categoryId', v)} options={cats} placeholder="Pilih kategori…" invalid={!!err('categoryId')} searchable advance />
             </Field>
           )}
 
-          {/* Akun dompet */}
-          {!(d.sub === 'writeoff') && !((d.mode === 'payable' || d.mode === 'receivable') && d.sub === 'new' && d.counter !== 'wallet') && (
+          {layout.showWallet && (
             <Field label={walletLabel} error={err('accountId')}>
               <Select
                 value={d.accountId}
@@ -642,7 +614,7 @@ function TransactionModal({
             </Field>
           )}
 
-          {d.mode === 'transfer' && (
+          {layout.showTransfer && (
             <Field label="Ke akun" error={err('toAccountId')}>
               <Select
                 value={d.toAccountId}
@@ -655,13 +627,13 @@ function TransactionModal({
             </Field>
           )}
 
-          {d.mode === 'transfer' && (
+          {layout.showTransfer && (
             <Field label="Biaya admin" optional>
               <AmountInput variant="inline" value={d.fee} onChange={(v) => set('fee', v)} placeholder="0" ariaLabel="Biaya admin" />
             </Field>
           )}
 
-          {(d.sub === 'pay' || d.sub === 'collect') && (
+          {layout.showInterest && (
             <Field label={d.sub === 'pay' ? 'Bunga / denda' : 'Bunga / denda diterima'} optional>
               <AmountInput variant="inline" value={d.interest} onChange={(v) => set('interest', v)} placeholder="0" ariaLabel="Bunga" />
             </Field>
@@ -694,7 +666,7 @@ function TransactionModal({
             </div>
           </div>
 
-          {(d.mode === 'payable' || d.mode === 'receivable') && d.sub === 'new' && (
+          {layout.isDebtNew && (
             <Field label="Jatuh tempo" optional error={err('dueDate')}>
               <DatePicker value={d.dueDate} onChange={(v) => set('dueDate', v)} clearable placeholder="Tanpa jatuh tempo" advance invalid={!!err('dueDate')} />
             </Field>
@@ -750,7 +722,7 @@ function TransactionModal({
               <TextArea value={d.note} onChange={(v) => set('note', v)} placeholder="Catatan pribadi, tidak tampil di laporan" rows={2} autoFocus={!editing?.note} />
             </div>
           )}
-          {(d.mode === 'expense' || d.mode === 'income') && !showRefund && !d.refund && (
+          {layout.isFlow && !showRefund && !d.refund && (
             <button type="button" className="link-btn" onClick={() => setShowRefund(true)}>
               <Undo2 size={14} /> Pengembalian dana
             </button>
@@ -769,62 +741,11 @@ function TransactionModal({
           )}
         </div>
 
-        {/* Pratinjau jurnal (disembunyikan pada mode Sederhana) */}
         {uiMode !== 'simple' && (
-        <div className={`jpreview${showJournal ? ' open' : ''}`}>
-          <button type="button" className="jp-head" onClick={() => setShowJournal((v) => !v)} aria-expanded={showJournal}>
-            <NotebookPen size={15} />
-            <span>Jurnal otomatis</span>
-            {preview ? (
-              <Badge tone="pos" icon={CircleCheck}>
-                Seimbang
-              </Badge>
-            ) : (
-              <Badge icon={CircleAlert}>Belum lengkap</Badge>
-            )}
-            <ChevronDown size={15} className="jp-chev" />
-          </button>
-          <AnimatePresence initial={false}>
-            {showJournal && (
-              <motion.div initial={{ opacity: 0, transform: tf('translateY(-4px)', 'translateY(0px)') }} animate={{ opacity: 1, transform: 'translateY(0px)' }}>
-                <div className="jp-body">
-                  {preview ? (
-                    <table className="jp-table">
-                      <thead>
-                        <tr>
-                          <th>Akun</th>
-                          <th className="r">Debit</th>
-                          <th className="r">Kredit</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {preview.lines.map((l, i) => {
-                          const a = data.accounts.find((x) => x.id === l.accountId);
-                          return (
-                            <tr key={i}>
-                              <td className={l.credit ? 'jp-acc jp-cr' : 'jp-acc'}>
-                                <span className="code">{a?.code}</span> {a?.name}
-                              </td>
-                              <td className="r num money-val">{l.debit ? formatMoney(l.debit, { symbol: false }) : ''}</td>
-                              <td className="r num money-val">{l.credit ? formatMoney(l.credit, { symbol: false }) : ''}</td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  ) : (
-                    <div className="muted fs-sm jp-empty">
-                      Lengkapi nominal dan akun untuk melihat jurnal.
-                    </div>
-                  )}
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
+          <JournalPreview open={showJournal} onToggle={() => setShowJournal((v) => !v)} preview={preview} accounts={data.accounts} />
         )}
 
-        {(d.mode === 'payable' || d.mode === 'receivable') && d.sub === 'new' && d.dueDate && d.date && d.dueDate >= d.date && (
+        {layout.isDebtNew && d.dueDate && d.date && d.dueDate >= d.date && (
           <div className="row gap-2 muted fs-xs mt-3">
             <CalendarClock size={13} /> Tenor {daysBetween(d.date, d.dueDate)} hari, jatuh tempo {formatDate(d.dueDate, 'long')}
           </div>

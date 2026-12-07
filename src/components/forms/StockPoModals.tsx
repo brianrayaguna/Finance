@@ -3,6 +3,7 @@ import { Plus, Trash2 } from '../../lib/glyphs';
 import { SYS } from '../../accounting/coa';
 import { DEFAULT_LOCATION_ID, poLineRemaining } from '../../accounting/stock';
 import type { PurchaseOrder, StockFunding } from '../../accounting/types';
+import { uid } from '../../lib/format';
 import { addPurchaseOrder, receivePurchaseOrder, useData } from '../../store/data';
 import { notify } from '../../store/history';
 import { useToday } from '../../hooks/useApp';
@@ -96,7 +97,7 @@ export function StockPoModal({ onClose }: { onClose: () => void }) {
               onClick={() =>
                 setLines((rows) => [
                   ...rows,
-                  { key: String(Date.now()), itemId: items[0]?.id ?? '', qty: null, unitCost: items[0]?.costPrice ?? null },
+                  { key: uid('pol'), itemId: items[0]?.id ?? '', qty: null, unitCost: items[0]?.costPrice ?? null },
                 ])
               }
             >

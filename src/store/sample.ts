@@ -145,8 +145,7 @@ export function buildSampleData(profile: AppData['profile']): AppData {
     add({ type: 'payable_pay', parentId: loan.id, date: addMonths(loanDate, 2), time: '10:00', amount: 1_000_000, accountId: BCA, description: '' });
     add({ type: 'payable_pay', parentId: loan.id, date: addMonths(loanDate, 3), time: '10:00', amount: 1_000_000, interest: 50_000, accountId: BCA, description: '' });
   }
-  const bengkel = add({ type: 'payable_new', counter: 'category', categoryId: 'acc-maintenance', date: addDays(today, -12), time: '16:30', amount: 1_150_000, contact: 'Bengkel Jaya Motor', dueDate: addDays(today, 4), description: 'Servis besar & ganti ban (bayar tempo)' });
-  void bengkel;
+  add({ type: 'payable_new', counter: 'category', categoryId: 'acc-maintenance', date: addDays(today, -12), time: '16:30', amount: 1_150_000, contact: 'Bengkel Jaya Motor', dueDate: addDays(today, 4), description: 'Servis besar & ganti ban (bayar tempo)' });
   const lendDate = addDays(startOfMonth(addMonths(today, -5)), 11);
   const lend = add({ type: 'receivable_new', counter: 'wallet', date: lendDate, time: '19:00', amount: 2_500_000, accountId: BCA, contact: 'Rina Wulandari', dueDate: addMonths(lendDate, 3), description: 'Pinjaman biaya kuliah adik' });
   if (lend) add({ type: 'receivable_collect', parentId: lend.id, date: addMonths(lendDate, 2), time: '18:00', amount: 750_000, accountId: GOPAY, description: '' });
@@ -187,10 +186,16 @@ export function buildSampleData(profile: AppData['profile']): AppData {
     funding: 'opening', ref: nextRef([], 'AST', motorDate), createdAt: 1750000400000,
   });
 
-  const budgets: Budget[] = [
+  const budgetSeeds: [string, number][] = [
     ['acc-food', 2_000_000], ['acc-groceries', 1_800_000], ['acc-transport', 700_000], ['acc-entertainment', 600_000],
     ['acc-shopping', 900_000], ['acc-utilities', 950_000], ['acc-subscription', 300_000], ['acc-health', 400_000],
-  ].map(([c, a], i) => ({ id: 'bg' + i, categoryId: c as string, amount: a as number, createdAt: 1750000000000 + i }));
+  ];
+  const budgets: Budget[] = budgetSeeds.map(([categoryId, amount], i) => ({
+    id: 'bg' + i,
+    categoryId,
+    amount,
+    createdAt: 1750000000000 + i,
+  }));
 
   const goals: Goal[] = [
     { id: 'goal-darurat', name: 'Dana darurat', target: 30_000_000, targetDate: endOfMonth(addMonths(today, 6)), accountIds: [MANDIRI], icon: 'shield', color: '#2E7F80', createdAt: 1750000600000 },

@@ -8,7 +8,7 @@
 import { SUBTYPE_META } from './coa';
 import { buildJournal, journalizeTx, makeCtx, TX_META } from './engine';
 import { computeStock } from './stock';
-import type { AppData, Transaction } from './types';
+import type { Account, AppData, Transaction } from './types';
 import { formatDate, formatMoney, isZero, round2 } from '../lib/format';
 
 export type IssueLevel = 'error' | 'warn';
@@ -114,9 +114,12 @@ function computeIntegrity(data: AppData): IntegrityIssue[] {
   // Laba Rugi periode itu nol dan laba tahun berjalan pindah ke saldo laba.
   for (const t of data.transactions) {
     if (t.type !== 'journal' || !t.lines?.length) continue;
-    const subs = t.lines.filter((l) => (l.debit || 0) || (l.credit || 0)).map((l) => ctx.acc.get(l.accountId)).filter(Boolean);
-    const touchesSummary = subs.some((a) => a!.subtype === 'income_summary');
-    const plToRetained = subs.some((a) => a!.type === 'revenue' || a!.type === 'expense') && subs.some((a) => a!.subtype === 'retained_earnings');
+    const subs = t.lines
+      .filter((l) => (l.debit || 0) || (l.credit || 0))
+      .map((l) => ctx.acc.get(l.accountId))
+      .filter((a): a is Account => Boolean(a));
+    const touchesSummary = subs.some((a) => a.subtype === 'income_summary');
+    const plToRetained = subs.some((a) => a.type === 'revenue' || a.type === 'expense') && subs.some((a) => a.subtype === 'retained_earnings');
     if (touchesSummary || plToRetained)
       issues.push({
         level: 'warn',
@@ -262,30 +265,29 @@ function computeIntegrity(data: AppData): IntegrityIssue[] {
         message: `Transfer ${m.ref} tidak memiliki lokasi tujuan yang berbeda.`,
       });
   }
-  // qty negatif per lokasi
-  {
-    const snap = computeStock(data.stockMoves ?? []);
-    for (const [itemId, st] of snap.byItem) {
-      if (st.qty < -0.005) {
+  const snap = computeStock(data.stockMoves ?? []);
+  for (const sf of snap.shortfalls) {
+    const name = itemById.get(sf.itemId)?.name ?? sf.itemId;
+    issues.push({
+      level: 'error',
+      code: 'stock-negative',
+      stockMoveId: sf.moveId,
+      stockItemId: sf.itemId,
+      ref: sf.ref,
+      message: `Mutasi ${sf.ref} mengeluarkan ${sf.requested} ${name}, melebihi stok tersedia (${sf.available}; kurang ${sf.shortfall}).`,
+    });
+  }
+  for (const [itemId, st] of snap.byItem) {
+    for (const [loc, q] of st.byLocation) {
+      if (q < -0.005) {
         const name = itemById.get(itemId)?.name ?? itemId;
+        const locName = locById.get(loc) ?? loc;
         issues.push({
-          level: 'error',
-          code: 'stock-negative',
+          level: 'warn',
+          code: 'stock-loc-negative',
           stockItemId: itemId,
-          message: `Stok ${name} negatif (${st.qty}).`,
+          message: `Stok ${name} di lokasi ${locName} negatif (${q}).`,
         });
-      }
-      for (const [loc, q] of st.byLocation) {
-        if (q < -0.005) {
-          const name = itemById.get(itemId)?.name ?? itemId;
-          const locName = locById.get(loc) ?? loc;
-          issues.push({
-            level: 'warn',
-            code: 'stock-loc-negative',
-            stockItemId: itemId,
-            message: `Stok ${name} di lokasi ${locName} negatif (${q}).`,
-          });
-        }
       }
     }
   }

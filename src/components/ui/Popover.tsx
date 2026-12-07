@@ -2,12 +2,12 @@ import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffe
 import { createPortal } from 'react-dom';
 import { AnimatePresence, m as motion } from 'framer-motion';
 import { useTransformFrom } from '../../lib/motion';
-
-/** Posisi diam popover — daftar fungsi transform harus sama dengan nilai awal/keluar (lihat lib/motion.ts). */
-const REST = 'translateY(0px) scale(1)';
 import { Check, ChevronRight, type Glyph } from '../../lib/glyphs';
 import { focusNoScroll } from '../../lib/focus';
 import { useLayer } from '../../lib/layers';
+
+/** Posisi diam popover — daftar fungsi transform harus sama dengan nilai awal/keluar (lihat lib/motion.ts). */
+const REST = 'translateY(0px) scale(1)';
 
 const ParentPopoverCtx = createContext<string | null>(null);
 
@@ -504,6 +504,7 @@ export function MenuList({
             {it.icon && <it.icon />}
             <span className="grow">{it.label}</span>
             {it.hint && <span className="menu-hint">{it.hint}</span>}
+            {it.kbd && <span className="kbd">{it.kbd}</span>}
             {it.checked && <Check className="menu-check" aria-hidden />}
             {it.submenu && <ChevronRight className="menu-sub-chev" aria-hidden />}
           </button>

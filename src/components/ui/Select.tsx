@@ -235,8 +235,6 @@ export function Select<T extends string>({
           } else if (isSearch && e.key.length === 1 && /\S/.test(e.key) && !e.metaKey && !e.ctrlKey && !e.altKey) {
             e.preventDefault();
             openList(e.key);
-          } else if ((e.key === 'Backspace' || e.key === 'Delete') && !open) {
-            // tidak menghapus nilai wajib; biarkan
           }
         }}
       >

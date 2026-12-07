@@ -18,12 +18,25 @@ export interface ItemStockState {
   byLocation: Map<string, number>;
 }
 
+export interface StockShortfall {
+  moveId: string;
+  itemId: string;
+  ref: string;
+  requested: number;
+  available: number;
+  shortfall: number;
+}
+
 export interface StockSnapshot {
   byItem: Map<string, ItemStockState>;
   /** running state setelah setiap move (urutan kronologis) */
   afterMove: Map<string, { qty: number; value: number; avgCost: number }>;
   /** biaya rata-rata tepat sebelum setiap move diproses — untuk jurnal keluar/opname turun dalam O(N log N) */
   beforeAvgCost: Map<string, number>;
+  /** nilai persediaan aktual yang dipindahkan setiap move — sumber kebenaran tunggal untuk sub-ledger & GL */
+  moveValue: Map<string, number>;
+  /** mutasi keluar/opname turun yang melebihi stok tersedia */
+  shortfalls: StockShortfall[];
 }
 
 function emptyState(): ItemStockState {
@@ -62,6 +75,8 @@ export function computeStock(moves: StockMove[]): StockSnapshot {
   const byItem = new Map<string, ItemStockState>();
   const afterMove = new Map<string, { qty: number; value: number; avgCost: number }>();
   const beforeAvgCost = new Map<string, number>();
+  const moveValue = new Map<string, number>();
+  const shortfalls: StockShortfall[] = [];
 
   const state = (itemId: string) => {
     let s = byItem.get(itemId);
@@ -99,10 +114,16 @@ export function computeStock(moves: StockMove[]): StockSnapshot {
       s.value = round2(s.value + addVal);
       s.avgCost = s.qty > 0.0005 ? round2(s.value / s.qty) : 0;
       bumpLoc(s, m.locationId, signed);
+      moveValue.set(m.id, addVal);
     } else if (signed < 0) {
-      const take = Math.min(q, Math.max(0, s.qty));
+      const avail = Math.max(0, s.qty);
+      const take = Math.min(q, avail);
+      const shortfall = round2(q - take);
+      if (shortfall > 0.0005) {
+        shortfalls.push({ moveId: m.id, itemId: m.itemId, ref: m.ref, requested: q, available: avail, shortfall });
+      }
       const avg = s.avgCost;
-      const takeVal = round2(take * avg);
+      const takeVal = take >= avail && avail > 0 ? s.value : round2(take * avg);
       s.qty = round2(s.qty - take);
       s.value = round2(Math.max(0, s.value - takeVal));
       if (s.qty <= 0.0005) {
@@ -113,12 +134,13 @@ export function computeStock(moves: StockMove[]): StockSnapshot {
         s.avgCost = round2(s.value / s.qty);
       }
       bumpLoc(s, m.locationId, -take);
+      moveValue.set(m.id, takeVal);
     }
 
     afterMove.set(m.id, { qty: s.qty, value: s.value, avgCost: s.avgCost });
   }
 
-  const snap: StockSnapshot = { byItem, afterMove, beforeAvgCost };
+  const snap: StockSnapshot = { byItem, afterMove, beforeAvgCost, moveValue, shortfalls };
   stockCache.set(moves, snap);
   return snap;
 }

@@ -200,7 +200,6 @@ export function incomeStatement(b: Books, periods: Period[], _entityName: string
   const net = opInc.map((v, i) => v + other[i]);
   rows.push(row('t-net', 'LABA (RUGI) BERSIH', 'grandtotal', net, 0, { formula: { plus: ['t-op', 'st-other'] } }));
 
-  // cross-check with direct computation
   const checks = periods.map((p, i) => {
     const d = netIncome(b, p.from, p.to);
     return { label: `Laba bersih ${p.label} sesuai buku besar`, ok: isZero(d - net[i]), diff: round2(d - net[i]) };
@@ -312,8 +311,6 @@ export function balanceSheet(b: Books, dates: { to: string; label: string }[], _
   };
 }
 
-/* ───────── LAPORAN ARUS KAS ───────── */
-
 /* ───────── LAPORAN PERUBAHAN EKUITAS ───────── */
 
 export function equityStatement(b: Books, p: Period, _entityName: string): Report {
@@ -387,7 +384,29 @@ export function equityStatement(b: Books, p: Period, _entityName: string): Repor
 
 /* ───────── NERACA SALDO ───────── */
 
-export function trialBalance(b: Books, to: string, _entityName: string): Report {
+/** Saldo bersih (debit − kredit) per akun setelah penutupan virtual laba periode sebelumnya. */
+function virtualClosingNet(
+  b: Books,
+  mCurrent: Map<string, DC>,
+  mPrior: Map<string, DC>,
+  priorNI: number,
+  reTarget: Account | undefined,
+): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const a of b.accounts) {
+    let x = mCurrent.get(a.id) ?? { d: 0, c: 0 };
+    if (isPL(a)) {
+      const pr = mPrior.get(a.id) ?? { d: 0, c: 0 };
+      x = { d: x.d - pr.d, c: x.c - pr.c };
+    }
+    let net = x.d - x.c;
+    if (reTarget && a.id === reTarget.id) net -= priorNI;
+    out.set(a.id, round2(net));
+  }
+  return out;
+}
+
+export function trialBalance(b: Books, to: string, _entityName?: string): Report {
   const fy = fiscalYearStart(to, b.fyStartMonth);
   const m = balancesAt(b, to);
   const mPrior = balancesAt(b, addDays(fy, -1));
@@ -395,19 +414,13 @@ export function trialBalance(b: Books, to: string, _entityName: string): Report 
   // Laba tahun-tahun lalu digabung ke SATU akun saldo laba (kode terkecil) — tidak ke setiap akun
   // bersubjenis saldo laba, dan tidak disuntikkan dua kali bila saldo akun itu kebetulan nol.
   const reTarget = retainedTarget(b);
+  const closedNet = virtualClosingNet(b, m, mPrior, priorNI, reTarget);
   const rows: ReportRow[] = [];
   let td = 0;
   let tc = 0;
   const accRows: ReportRow[] = [];
   for (const a of b.accounts) {
-    let x = m.get(a.id) ?? { d: 0, c: 0 };
-    if (isPL(a)) {
-      const p = mPrior.get(a.id) ?? { d: 0, c: 0 };
-      x = { d: x.d - p.d, c: x.c - p.c };
-    }
-    let net = x.d - x.c;
-    if (reTarget && a.id === reTarget.id) net -= priorNI;
-    net = round2(net);
+    const net = closedNet.get(a.id) ?? 0;
     if (isZero(net)) continue;
     const d = net > 0 ? net : 0;
     const c = net < 0 ? -net : 0;
@@ -447,20 +460,14 @@ export function worksheet(b: Books, p: Period, _entityName: string): Report {
   const mAdj = sumByAccount(b.entries.filter(isAdj));
   const priorNI = netIncome(b, undefined, addDays(p.from, -1));
   const reTarget = retainedTarget(b);
+  const closedUnadj = virtualClosingNet(b, mUnadj, mPrior, priorNI, reTarget);
 
   const rows: ReportRow[] = [];
   const tot = Array(10).fill(0) as number[];
   const split = (v: number): [number, number] => (v > 0 ? [v, 0] : [0, -v]);
 
   for (const a of b.accounts) {
-    let u = mUnadj.get(a.id) ?? { d: 0, c: 0 };
-    if (isPL(a)) {
-      const pr = mPrior.get(a.id) ?? { d: 0, c: 0 };
-      u = { d: u.d - pr.d, c: u.c - pr.c };
-    }
-    let uNet = u.d - u.c;
-    if (reTarget && a.id === reTarget.id) uNet -= priorNI;
-    uNet = round2(uNet);
+    const uNet = closedUnadj.get(a.id) ?? 0;
     const ad = mAdj.get(a.id) ?? { d: 0, c: 0 };
     const adjD = round2(ad.d);
     const adjC = round2(ad.c);
@@ -485,12 +492,12 @@ export function worksheet(b: Books, p: Period, _entityName: string): Report {
   const ni = round2(tot[7] - tot[6]);
   const niRow = [0, 0, 0, 0, 0, 0, ni > 0 ? ni : 0, ni < 0 ? -ni : 0, ni < 0 ? -ni : 0, ni > 0 ? ni : 0];
   rows.push(row('t-ni', ni >= 0 ? 'Laba Bersih' : 'Rugi Bersih', 'account', niRow.map((v) => v || null), 0, { italic: true }));
+  const f = tot.map((v, i) => v + niRow[i]);
   rows.push(
-    row('t-final', 'JUMLAH SETELAH LABA (RUGI)', 'grandtotal', tot.map((v, i) => v + niRow[i]), 0, {
+    row('t-final', 'JUMLAH SETELAH LABA (RUGI)', 'grandtotal', f, 0, {
       formula: { plus: ['t-sum', 't-ni'] },
     }),
   );
-  const f = tot.map((v, i) => v + niRow[i]);
   return {
     id: 'worksheet',
     title: 'Neraca Lajur',
@@ -534,7 +541,7 @@ export interface ClosingEntry {
 export function closingEntries(b: Books, p: Period): ClosingEntry[] {
   const act = activity(b, p.from, p.to);
   const summary = b.accounts.find((a) => a.subtype === 'income_summary');
-  const re = b.accounts.find((a) => a.subtype === 'retained_earnings');
+  const re = retainedTarget(b);
   const drawing = b.accounts.filter((a) => a.subtype === 'drawing');
   const capital = b.accounts.find((a) => a.subtype === 'capital');
   const sName = summary?.name ?? 'Ikhtisar Laba Rugi';
@@ -673,15 +680,18 @@ export function ledger(b: Books, accountId: string, from: string, to: string): L
 
 export const AGING_BUCKETS = ['Belum jatuh tempo', '1–30 hari', '31–60 hari', '61–90 hari', '> 90 hari'];
 
+export function agingBucketIndex(daysToDue: number | null): number {
+  const over = daysToDue === null ? 0 : -daysToDue;
+  return over <= 0 ? 0 : over <= 30 ? 1 : over <= 60 ? 2 : over <= 90 ? 3 : 4;
+}
+
 export function agingReport(data: AppData, kind: 'payable' | 'receivable', asOf: string, _entityName: string): Report {
   const list = debtInfos(data, asOf).filter((d) => d.kind === kind && d.remaining > 0.005);
   const rows: ReportRow[] = [];
   const tot = Array(6).fill(0) as number[];
   for (const d of list) {
     const b = Array(5).fill(0) as number[];
-    const over = d.daysToDue === null ? 0 : -d.daysToDue;
-    const idx = over <= 0 ? 0 : over <= 30 ? 1 : over <= 60 ? 2 : over <= 90 ? 3 : 4;
-    b[idx] = d.remaining;
+    b[agingBucketIndex(d.daysToDue)] = d.remaining;
     const vals = [d.remaining, ...b];
     vals.forEach((v, i) => (tot[i] += v));
     rows.push(
@@ -802,8 +812,6 @@ export function budgetReport(b: Books, p: Period, _entityName?: string): Report 
     ...(notes.length ? { notes } : {}),
   };
 }
-
-export type StatementKey = 'laba-rugi' | 'neraca' | 'arus-kas' | 'ekuitas' | 'lajur' | 'umur-piutang' | 'umur-hutang' | 'anggaran';
 
 /** Bangun laporan terstruktur berdasarkan kunci katalog laporan. */
 export function buildReport(b: Books, key: string, from: string, to: string, compare: boolean): Report | null {

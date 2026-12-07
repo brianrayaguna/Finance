@@ -149,11 +149,6 @@ function monthPortions(from: string, to: string): { month: string; portion: numb
   });
 }
 
-export function prorateMonths(from: string, to: string): number {
-  const total = monthPortions(from, to).reduce((sum, p) => sum + p.portion, 0);
-  return total || 1;
-}
-
 /** Total anggaran satu target pada rentang `from`–`to`: nominal tiap bulan dikali porsi harinya. */
 export function budgetAmountOver(budgets: Budget[], key: string, from: string, to: string): number {
   let total = 0;
@@ -228,20 +223,18 @@ function sumDebtActual(b: Books, txById: Map<string, Transaction>, from: string,
 
 /** Apakah sebuah transaksi termasuk dalam anggaran pembayaran hutang (agregat atau per-hutang). */
 export function matchesDebtPaymentBudget(b: Books, tx: Transaction, debtId?: string): boolean {
-  const entry = b.entries.find((e) => e.txId === tx.id);
+  const entry = b.entryByTxId.get(tx.id);
   if (!entry) return false;
-  const txById = new Map(b.data.transactions.map((t) => [t.id, t]));
-  return debtPaymentEntryContribution(b, entry, txById, debtId) !== null;
+  return debtPaymentEntryContribution(b, entry, b.txById, debtId) !== null;
 }
 
 export function budgetVsActual(b: Books, from: string, to: string, actualTo = to): BudgetLine[] {
   const budgets = b.data.budgets;
   const singleMonth = from.slice(0, 7) === to.slice(0, 7) ? from.slice(0, 7) : null;
   const act = activity(b, from, actualTo);
-  const txById = new Map(b.data.transactions.map((t) => [t.id, t]));
+  const txById = b.txById;
   const hasDebtBudget = b.data.budgets.some((bg) => bg.kind === 'debt');
 
-  // Hitung info hutang sekali saja bila ada anggaran pembayaran hutang
   const debtAsOfMap = hasDebtBudget ? new Map(debtInfos(b.data, actualTo).map((d) => [d.tx.id, d])) : null;
   const debtBeforeMap = hasDebtBudget ? new Map(debtInfos(b.data, addDays(from, -1)).map((d) => [d.tx.id, d])) : null;
   const contactCount = new Map<string, number>();
@@ -407,7 +400,6 @@ export function budgetThreeMonthAverage(
   target: BudgetTarget,
   month: string,
 ): { average: number; activeMonths: number } {
-  const txById = target.kind === 'debt' ? new Map(b.data.transactions.map((t) => [t.id, t])) : null;
   let sum = 0;
   let activeMonths = 0;
 
@@ -419,7 +411,7 @@ export function budgetThreeMonthAverage(
       const x = activity(b, mFrom, mTo).get(target.categoryId);
       val = round2(x ? x.d - x.c : 0);
     } else {
-      val = sumDebtActual(b, txById!, mFrom, mTo, target.debtId);
+      val = sumDebtActual(b, b.txById, mFrom, mTo, target.debtId);
     }
     if (val > 0.005) {
       sum += val;
@@ -435,7 +427,7 @@ export function budgetThreeMonthAverage(
 
 /** Rincian entri penyusun realisasi anggaran dalam [from, actualTo] yang jumlahnya sama persis dengan `line.actual`. */
 export function budgetBreakdown(b: Books, line: BudgetLine, from: string, actualTo: string): BudgetBreakdownItem[] {
-  const txById = new Map(b.data.transactions.map((t) => [t.id, t]));
+  const txById = b.txById;
   const items: BudgetBreakdownItem[] = [];
 
   if (line.kind === 'expense') {
@@ -488,13 +480,17 @@ export function budgetBreakdown(b: Books, line: BudgetLine, from: string, actual
       if (!contrib) continue;
 
       const tx = e.txId ? txById.get(e.txId) : undefined;
-      const wallet =
-        (tx?.accountId ? b.acc.get(tx.accountId)?.name : undefined) ??
-        e.lines
-          .filter((l) => l.credit > 0 && WALLET_SUBTYPE_SET.has(b.acc.get(l.accountId)?.subtype as AccountSubtype))
-          .map((l) => b.acc.get(l.accountId)?.name)
-          .find(Boolean) ??
-        '';
+      let wallet = tx?.accountId ? b.acc.get(tx.accountId)?.name ?? '' : '';
+      if (!wallet) {
+        for (const l of e.lines) {
+          if (l.credit <= 0) continue;
+          const acc = b.acc.get(l.accountId);
+          if (acc && WALLET_SUBTYPE_SET.has(acc.subtype)) {
+            wallet = acc.name;
+            break;
+          }
+        }
+      }
       const parts: string[] = [];
       if (contrib.interest > 0) parts.push(`Pokok ${formatMoney(contrib.principal)} · Bunga ${formatMoney(contrib.interest)}`);
       if (wallet) parts.push(wallet);

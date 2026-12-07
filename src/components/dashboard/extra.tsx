@@ -553,7 +553,7 @@ export function StockMovesWidget({ settings }: WidgetProps) {
 }
 
 /** Barang di bawah stok minimum. */
-export function StockLowWidget(_p: WidgetProps) {
+export function StockLowWidget() {
   const data = useData((s) => s.data);
   const snap = useMemo(() => computeStock(data.stockMoves), [data.stockMoves]);
   const low = useMemo(() => lowStockItems(data.stockItems, snap), [data.stockItems, snap]);
@@ -595,7 +595,7 @@ export function StockLowWidget(_p: WidgetProps) {
 }
 
 /** Ringkasan nilai & jumlah SKU. */
-export function StockSummaryWidget(_p: WidgetProps) {
+export function StockSummaryWidget() {
   const data = useData((s) => s.data);
   const nav = useNavigate();
   const snap = useMemo(() => computeStock(data.stockMoves), [data.stockMoves]);
@@ -639,6 +639,3 @@ export function StockSummaryWidget(_p: WidgetProps) {
     </WCard>
   );
 }
-
-/** Alias untuk kompatibilitas galeri/widget lama. */
-export const StockWidget = StockSummaryWidget;

@@ -22,8 +22,6 @@ import type {
 import { normalizeTime, round2, uid } from '../lib/format';
 import { remapColor, remapIcon } from '../lib/icons';
 
-export { budgetKind, budgetTargetKey };
-
 /** Bulan YYYY-MM yang sah, atau undefined. */
 const yearMonth = (v: unknown): string | undefined =>
   typeof v === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(v) ? v : undefined;
@@ -111,7 +109,8 @@ export function normalizeData(input: AppData): AppData {
     for (const t of arr) if (keep === 'last' || !m.has(key(t))) m.set(key(t), t);
     return [...m.values()];
   };
-  const seeds = new Map(defaultAccounts().map((a) => [a.id, a]));
+  const defaults = defaultAccounts();
+  const seeds = new Map(defaults.map((a) => [a.id, a]));
 
   const accounts: Account[] = uniqBy(
     list<Account>(d.accounts).filter((a) => typeof a.id === 'string' && a.id),
@@ -126,13 +125,13 @@ export function normalizeData(input: AppData): AppData {
       name: String(a.name ?? '').trim() || seed?.name || 'Akun tanpa nama',
       code: String(a.code ?? '').trim() || seed?.code || '',
       system: SYSTEM_IDS.has(a.id) || !!a.system,
-      color: remapColor(a.color) ?? a.color ?? '#78736A',
-      icon: remapIcon(a.icon) ?? a.icon ?? 'tag',
+      color: remapColor(a.color) || a.color || '#78736A',
+      icon: remapIcon(a.icon) || a.icon || 'tag',
       createdAt: num(a.createdAt, Date.now()),
     };
   });
   const have = new Set(accounts.map((a) => a.id));
-  for (const a of defaultAccounts()) if (a.system && !have.has(a.id)) accounts.push(a);
+  for (const a of defaults) if (a.system && !have.has(a.id)) accounts.push(a);
   for (const a of accounts) if (!a.code) a.code = nextCode(accounts, a.subtype);
 
   const transactions: Transaction[] = uniqBy(
@@ -172,7 +171,7 @@ export function normalizeData(input: AppData): AppData {
       const amount = num(b.amount);
       const scoped = 'month' in budgetMonthScope(b) || 'from' in budgetMonthScope(b);
       if (!(amount > 0) && !(scoped && amount === 0)) return false;
-      if (budgetKind(b) === 'debt') return b.debtId === undefined || b.debtId === '' || typeof b.debtId === 'string';
+      if (budgetKind(b) === 'debt') return b.debtId === undefined || typeof b.debtId === 'string';
       return typeof b.categoryId === 'string' && b.categoryId.trim().length > 0;
     }),
     (b) => {

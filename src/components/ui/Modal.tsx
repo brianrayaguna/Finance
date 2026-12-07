@@ -4,8 +4,9 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type CSSProperties,
   type ReactNode,
-} from "react";
+} from 'react';
 import { createPortal } from "react-dom";
 import { X } from "../../lib/glyphs";
 import { focusField, focusNoScroll } from "../../lib/focus";
@@ -154,41 +155,49 @@ interface ModalProps {
   role?: "dialog" | "alertdialog";
 }
 
-export function Modal({
+export function DialogSurface({
   open,
   onClose,
-  title,
-  subtitle,
-  icon,
-  children,
-  footer,
-  size = "md",
-  initialFocus,
-  headerExtra,
-  className = "",
-  bodyClassName = "",
+  dialogClassName,
+  backdropClassName = 'modal-backdrop',
+  panelClassName,
+  panelStyle,
+  role = 'dialog',
+  ariaLabelledBy,
   ariaLabel,
-  role = "dialog",
-}: ModalProps) {
+  initialFocus,
+  dismissOnBackdrop = true,
+  children,
+}: {
+  open: boolean;
+  onClose: () => void;
+  dialogClassName: string;
+  backdropClassName?: string;
+  panelClassName: string;
+  panelStyle?: CSSProperties;
+  role?: 'dialog' | 'alertdialog';
+  ariaLabelledBy?: string;
+  ariaLabel?: string;
+  initialFocus?: string;
+  dismissOnBackdrop?: boolean;
+  children: ReactNode;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   const backdropDown = useRef(false);
-  const titleId = useId();
   const { dlg, present, closing } = useDialogTopLayer(open);
   useLayer(open, onClose);
   useFocusTrap(open, ref, initialFocus);
 
   if (!present) return null;
 
-  const hasHead = !!(title || icon);
-
   return createPortal(
     <dialog
       ref={dlg}
-      className={`modal-dialog${closing ? " is-closing" : ""}`}
-      role={role === "alertdialog" ? "alertdialog" : undefined}
+      className={`${dialogClassName}${closing ? ' is-closing' : ''}`}
+      role={role === 'alertdialog' ? 'alertdialog' : undefined}
       aria-modal="true"
-      aria-labelledby={title ? titleId : undefined}
-      aria-label={title ? undefined : ariaLabel}
+      aria-labelledby={ariaLabelledBy}
+      aria-label={ariaLabel}
       onCancel={(e) => {
         // Escape ditangani berlapis oleh useLayer (LIFO) agar popover di dalam dialog ditutup terlebih dahulu.
         e.preventDefault();
@@ -197,66 +206,81 @@ export function Modal({
         if (open) onClose();
       }}
     >
-      <>
-        <div
-          className="modal-backdrop"
-          onPointerDown={(e) => {
-            backdropDown.current = e.target === e.currentTarget;
-          }}
-          onClick={(e) => {
-            if (
-              role !== "alertdialog" &&
-              open &&
-              backdropDown.current &&
-              e.target === e.currentTarget
-            )
-              onClose();
-            backdropDown.current = false;
-          }}
-        />
-        <div
-          ref={ref}
-          className={`modal ${size !== "md" ? `modal-${size}` : ""} ${className}`}
-        >
-          {hasHead ? (
-            <div className="modal-head">
-              {icon}
-              <div className="grow">
-                {title && (
-                  <h2 className="modal-title" id={titleId}>
-                    {title}
-                  </h2>
-                )}
-                {subtitle && <div className="modal-sub">{subtitle}</div>}
-              </div>
-              {headerExtra}
-              <button
-                type="button"
-                className="close-btn"
-                onClick={onClose}
-                aria-label="Tutup"
-              >
-                <X />
-              </button>
-            </div>
-          ) : (
-            role !== "alertdialog" && (
-              <button
-                type="button"
-                className="close-btn modal-float-close"
-                onClick={onClose}
-                aria-label="Tutup"
-              >
-                <X />
-              </button>
-            )
-          )}
-          <div className={`modal-body ${bodyClassName}`}>{children}</div>
-          {footer && <div className="modal-foot">{footer}</div>}
-        </div>
-      </>
+      <div
+        className={backdropClassName}
+        onPointerDown={(e) => {
+          backdropDown.current = e.target === e.currentTarget;
+        }}
+        onClick={(e) => {
+          if (dismissOnBackdrop && open && backdropDown.current && e.target === e.currentTarget) onClose();
+          backdropDown.current = false;
+        }}
+      />
+      <div ref={ref} className={panelClassName} style={panelStyle}>
+        {children}
+      </div>
     </dialog>,
     document.body,
+  );
+}
+
+export function Modal({
+  open,
+  onClose,
+  title,
+  subtitle,
+  icon,
+  children,
+  footer,
+  size = 'md',
+  initialFocus,
+  headerExtra,
+  className = '',
+  bodyClassName = '',
+  ariaLabel,
+  role = 'dialog',
+}: ModalProps) {
+  const titleId = useId();
+  const hasHead = !!(title || icon);
+
+  return (
+    <DialogSurface
+      open={open}
+      onClose={onClose}
+      dialogClassName="modal-dialog"
+      panelClassName={`modal ${size !== 'md' ? `modal-${size}` : ''} ${className}`}
+      role={role}
+      ariaLabelledBy={title ? titleId : undefined}
+      ariaLabel={title ? undefined : ariaLabel}
+      initialFocus={initialFocus}
+      dismissOnBackdrop={role !== 'alertdialog'}
+    >
+      {hasHead ? (
+        <div className="modal-head">
+          {icon}
+          <div className="grow">
+            {title && (
+              <h2 className="modal-title" id={titleId}>
+                {title}
+              </h2>
+            )}
+            {subtitle && <div className="modal-sub">{subtitle}</div>}
+          </div>
+          {headerExtra}
+          <button type="button" className="close-btn" onClick={onClose} aria-label="Tutup">
+            <X />
+          </button>
+        </div>
+      ) : (
+        role !== 'alertdialog' && (
+          <button type="button" className="close-btn modal-float-close" onClick={onClose} aria-label="Tutup">
+            <X />
+          </button>
+        )
+      )}
+      <div className={`modal-body ${bodyClassName}`}>{children}</div>
+      {footer && <div className="modal-foot">{footer}</div>}
+    </DialogSurface>
   );
 }
 
@@ -273,48 +297,17 @@ export function Sheet({
   width?: number;
   ariaLabel?: string;
 }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const backdropDown = useRef(false);
-  const { dlg, present, closing } = useDialogTopLayer(open);
-  useLayer(open, onClose);
-  useFocusTrap(open, ref);
-
-  if (!present) return null;
-
-  return createPortal(
-    <dialog
-      ref={dlg}
-      className={`sheet-dialog${closing ? " is-closing" : ""}`}
-      aria-modal="true"
-      aria-label={ariaLabel}
-      onCancel={(e) => {
-        e.preventDefault();
-      }}
-      onClose={() => {
-        if (open) onClose();
-      }}
+  return (
+    <DialogSurface
+      open={open}
+      onClose={onClose}
+      dialogClassName="sheet-dialog"
+      backdropClassName="modal-backdrop sheet-backdrop"
+      panelClassName="sheet"
+      panelStyle={width ? { width: `min(${width}px, calc(100vw - 20px))` } : undefined}
+      ariaLabel={ariaLabel}
     >
-      <div
-        className="modal-backdrop sheet-backdrop"
-        onPointerDown={(e) => {
-          backdropDown.current = e.target === e.currentTarget;
-        }}
-        onClick={(e) => {
-          if (open && backdropDown.current && e.target === e.currentTarget)
-            onClose();
-          backdropDown.current = false;
-        }}
-      />
-      <div
-        ref={ref}
-        className="sheet"
-        style={
-          width ? { width: `min(${width}px, calc(100vw - 20px))` } : undefined
-        }
-      >
-        {children}
-      </div>
-    </dialog>,
-    document.body,
+      {children}
+    </DialogSurface>
   );
 }

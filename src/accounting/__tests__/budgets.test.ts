@@ -3,8 +3,6 @@ import {
   accountUsage,
   addAccount,
   addTransaction,
-  budgetKind,
-  budgetTargetKey,
   deleteAccount,
   deleteTransactions,
   emptyData,
@@ -12,6 +10,7 @@ import {
   upsertBudget,
   useData,
 } from '../../store/data';
+import { budgetKind, budgetTargetKey } from '../budgets';
 import type { Budget } from '../types';
 
 describe('model anggaran & store (pengeluaran dan pembayaran hutang)', () => {

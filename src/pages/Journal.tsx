@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Plus, Search, Download, NotebookPen, CircleCheck, TriangleAlert, Lock } from '../lib/glyphs';
 import { useBooks, useToday } from '../hooks/useApp';
-import { useUI, toast } from '../store/ui';
+import { useExcelExport } from '../hooks/useExcelExport';
+import { useUI } from '../store/ui';
 import { entryTotals } from '../accounting/engine';
 import { closingEntries } from '../accounting/reports';
 import type { JournalEntry } from '../accounting/types';
@@ -30,9 +31,8 @@ export default function Journal() {
   const [period, setPeriod] = useState<PeriodValue>(() => resolvePreset(params.get('cari') ? 'all' : 'this_month', b.fyStartMonth, today));
   const [closingPeriod, setClosingPeriod] = useState<PeriodValue>(() => resolvePreset('fiscal_year', b.fyStartMonth, today));
   const [limit, setLimit] = useState(PAGE);
-  const [exporting, setExporting] = useState(false);
-
-  const txById = useMemo(() => new Map(b.data.transactions.map((t) => [t.id, t])), [b]);
+  const { exporting, run: runExport } = useExcelExport();
+  const txById = b.txById;
 
   const entries = useMemo(() => {
     const n = normalize(q.trim());
@@ -73,18 +73,7 @@ export default function Journal() {
     } else if (e.assetId) nav('/aset');
   };
 
-  const doExport = async () => {
-    setExporting(true);
-    try {
-      const { exportJournal } = await import('../export/excel');
-      await exportJournal(b, entries.slice().reverse(), period);
-    } catch (err) {
-      console.error(err);
-      toast('Ekspor gagal', { tone: 'danger' });
-    } finally {
-      setExporting(false);
-    }
-  };
+  const doExport = () => runExport(({ exportJournal }) => exportJournal(b, entries.slice().reverse(), period));
 
   return (
     <div>

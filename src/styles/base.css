@@ -322,22 +322,13 @@ textarea:focus-visible {
 
 /* ─────────────────────────────────────────────────────────────
    Mode hemat (data-perf="lite"): diaktifkan otomatis di perangkat ber-RAM/CPU rendah
-   atau lewat Pengaturan › Tampilan. Efek kaca (backdrop-filter) dihitung ulang setiap
-   frame saat menggulir — diganti latar solid; bayangan besar disederhanakan.
+   atau lewat Pengaturan › Tampilan. Efek kaca hanya aktif di desktop non-lite (topbar/dashboard);
+   di mode hemat latar menjadi solid dan bayangan besar disederhanakan.
    ───────────────────────────────────────────────────────────── */
-:root[data-perf='lite'] *,
-:root[data-perf='lite'] *::before,
-:root[data-perf='lite'] *::after {
-  -webkit-backdrop-filter: none !important;
-  backdrop-filter: none !important;
-}
 :root[data-perf='lite'] {
   --glass: var(--canvas);
   --dur-2: 160ms;
   --dur-3: 220ms;
-}
-:root[data-perf='lite'] .tabbar {
-  background: var(--surface) !important;
 }
 /* APK / perangkat lemah: kurangi bayangan & blur sisa, nonaktifkan stagger berat */
 :root[data-perf='lite'] .card,
@@ -349,26 +340,14 @@ textarea:focus-visible {
 }
 html {
   scroll-padding-bottom: calc(4.5rem + var(--safe-bottom));
-  scroll-padding-top: calc(var(--topbar-total) + 12px);
 }
 
-/* Ponsel & layar sentuh: tanpa efek kaca, apa pun mode hematnya. Tab bar (fixed) dan topbar (sticky)
-   ber-backdrop-filter dihitung ulang setiap frame saat menggulir — sumber utama gulir patah-patah di
-   WebView Android. Token --glass disamakan dengan --canvas agar latar topbar solid 100%. */
+/* Ponsel & layar sentuh: token --glass disamakan dengan --canvas agar latar topbar solid 100%. */
 @media (pointer: coarse), (width < 1024px) {
   :root,
   :root[data-theme='light'],
   :root[data-theme='dark'] {
     --glass: var(--canvas);
-  }
-  *,
-  *::before,
-  *::after {
-    -webkit-backdrop-filter: none !important;
-    backdrop-filter: none !important;
-  }
-  .tabbar {
-    background: var(--surface) !important;
   }
 }
 }

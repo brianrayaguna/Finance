@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { SYS } from '../coa';
 import { buildJournal, entryTotals, stockEntries, makeCtx } from '../engine';
-import { avgCostBefore, computeStock, defaultLocations, moveSignedQty, poLineRemaining, stockHealth, stockMarginPct } from '../stock';
+import { checkIntegrity } from '../integrity';
+import { avgCostBefore, computeStock, defaultLocations, inventoryValue, moveSignedQty, poLineRemaining, stockHealth, stockMarginPct } from '../stock';
 import { emptyData, normalizeData } from '../../store/data';
 import type { AppData, StockItem, StockMove } from '../types';
 
@@ -103,6 +104,33 @@ describe('stock journal', () => {
     const ctx = makeCtx(emptyData());
     const e = stockEntries(move({ id: '1', type: 'transfer', qty: 3, toLocationId: 'loc-b' }), item(), ctx, []);
     expect(e).toBeNull();
+  });
+
+  it('keeps GL inventory aligned with sub-ledger and reports stock-negative integrity error on oversell', () => {
+    const data: AppData = {
+      ...emptyData(),
+      stockItems: [item()],
+      stockMoves: [
+        move({ id: '1', type: 'in', qty: 2, unitCost: 1000 }),
+        move({ id: '2', type: 'out', qty: 5, date: '2026-01-12', createdAt: 2 }),
+      ],
+    };
+    const snap = computeStock(data.stockMoves);
+    expect(inventoryValue(snap)).toBe(0);
+    expect(snap.shortfalls).toHaveLength(1);
+    expect(snap.shortfalls[0]).toMatchObject({ itemId: 'it1', requested: 5, available: 2, shortfall: 3 });
+
+    const stockJournal = buildJournal(data).filter((e) => e.source === 'stock');
+    let glInv = 0;
+    for (const e of stockJournal) {
+      for (const l of e.lines) {
+        if (l.accountId === SYS.inventory) glInv += l.debit - l.credit;
+      }
+    }
+    expect(glInv).toBe(0);
+
+    const issues = checkIntegrity(data);
+    expect(issues.some((i) => i.code === 'stock-negative' && i.level === 'error')).toBe(true);
   });
 });
 

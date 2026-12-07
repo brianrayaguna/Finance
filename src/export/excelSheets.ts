@@ -411,7 +411,7 @@ export function writeAssets(wb: Workbook, ctx: Ctx, b: Books, to: string) {
       const row = ws.getRow(r++);
       vals.forEach((v, ci) => {
         const c = row.getCell(ci + 1);
-        c.value = (typeof v === 'string' ? safeExcelText(v) : v) as ExcelJS.CellValue;
+        c.value = typeof v === 'string' ? safeExcelText(v) : v;
         c.font = font({ size: 9.5, color: { argb: INK_3 } });
         c.border = { bottom: hair };
         if (ci === 3) {

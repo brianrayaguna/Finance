@@ -71,7 +71,7 @@ export function GoalRow({ p, onClick }: { p: GoalProgress; onClick?: () => void 
         </span>
         <Progress value={p.pct} thin color={color} label={`Kemajuan ${g.name}`} />
         <span className="goal-sub">
-          <Badge tone={st.tone === 'default' ? 'default' : st.tone}>{st.label}</Badge>
+          <Badge tone={st.tone}>{st.label}</Badge>
           <span className="muted truncate">{goalNote(p)}</span>
         </span>
       </span>

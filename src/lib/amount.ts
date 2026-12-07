@@ -122,7 +122,6 @@ export function amountToDisplay(n: number | null | undefined): string {
   if (n === null || n === undefined || !Number.isFinite(n) || n === 0 || Math.abs(n) >= 1e20) return '';
   const neg = n < 0;
   const v = Math.abs(Math.round(n * 100) / 100);
-  if (!Number.isFinite(v) || v >= 1e20) return '';
   const [i, d = ''] = v.toFixed(2).split('.');
   const dec = d.replace(/0+$/, '');
   return (neg ? '-' : '') + groupThousands(i) + (dec ? ',' + dec : '');

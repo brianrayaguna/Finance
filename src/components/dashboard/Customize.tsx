@@ -2,7 +2,8 @@
  * Mode "Sesuaikan" dasbor: bingkai widget dengan pegangan seret, ukuran, pengaturan, dan sembunyikan;
  * bilah mode sunting; serta galeri widget & tata letak siap pakai.
  */
-import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useId, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { usePointerReorder } from '../../hooks/usePointerReorder';
 import { m as motion } from 'framer-motion';
 import { enter, useTransformFrom } from '../../lib/motion';
 import { Check, ChevronDown, EyeOff, GripVertical, LayoutDashboard, Plus, RotateCcw, SlidersHorizontal, X } from '../../lib/glyphs';
@@ -37,77 +38,22 @@ export type LayoutUpdate = (fn: (l: DashLayout) => DashLayout) => void;
  * `onMove` mengembalikan true bila urutan benar-benar berubah.
  */
 export function useWidgetDrag(onMove: (id: WidgetId, target: WidgetId, after: boolean) => boolean) {
-  const [dragId, setDragId] = useState<WidgetId | null>(null);
-  const stopRef = useRef<(() => void) | null>(null);
-  const moveRef = useRef(onMove);
-  moveRef.current = onMove;
-
-  useEffect(() => () => stopRef.current?.(), []);
-
-  const start = (id: WidgetId, e: React.PointerEvent<HTMLElement>) => {
-    if (e.button !== 0) return;
-    e.preventDefault();
-    stopRef.current?.();
-    const activePointerId = e.pointerId;
-    let x = e.clientX;
-    let y = e.clientY;
-    let lock = 0;
-    let raf = 0;
-    const hitTest = () => {
-      if (performance.now() < lock) return;
-      const hit = document
-        .elementsFromPoint(x, y)
-        .find((el): el is HTMLElement => el instanceof HTMLElement && !!el.dataset.widget && el.dataset.widget !== id);
-      if (!hit) return;
-      // Sisi target menentukan sebelum/sesudah (tidak berayun saat ukuran berbeda): kiri/kanan untuk
-      // panel sebaris, atas/bawah untuk panel selebar baris (layar sempit, ukuran Penuh).
-      const r = hit.getBoundingClientRect();
-      const grid = hit.parentElement?.getBoundingClientRect();
+  return usePointerReorder<WidgetId>({
+    bodyClass: 'dragging-widget',
+    cooldownMs: 180,
+    autoScroll: true,
+    findTarget: (els, id) => {
+      const hit = els.find((el): el is HTMLElement => el instanceof HTMLElement && !!el.dataset.widget && el.dataset.widget !== id);
+      return hit ? { key: hit.dataset.widget as WidgetId, element: hit } : null;
+    },
+    isAfter: (el, x, y) => {
+      const r = el.getBoundingClientRect();
+      const grid = el.parentElement?.getBoundingClientRect();
       const fullRow = !!grid && r.width >= grid.width - 4;
-      const after = fullRow ? y > r.top + r.height / 2 : x > r.left + r.width / 2;
-      if (moveRef.current(id, hit.dataset.widget as WidgetId, after)) lock = performance.now() + 180;
-    };
-    const move = (ev: PointerEvent) => {
-      if (ev.pointerId !== activePointerId) return;
-      x = ev.clientX;
-      y = ev.clientY;
-      hitTest();
-    };
-    // gulir otomatis saat penunjuk berada di tepi atas/bawah layar
-    const tick = () => {
-      const edge = 84;
-      const vh = window.innerHeight;
-      const dy = y < edge ? -Math.ceil((edge - y) / 5) : y > vh - edge ? Math.ceil((y - (vh - edge)) / 5) : 0;
-      if (dy) {
-        // 'instant': html memakai scroll-behavior smooth yang akan memperlambat gulir per bingkai
-        window.scrollBy({ top: dy, behavior: 'instant' });
-        hitTest();
-      }
-      raf = requestAnimationFrame(tick);
-    };
-    const cleanup = () => {
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', onEnd);
-      window.removeEventListener('pointercancel', onEnd);
-      cancelAnimationFrame(raf);
-      document.body.classList.remove('dragging-widget');
-      stopRef.current = null;
-      setDragId(null);
-    };
-    const onEnd = (ev: PointerEvent) => {
-      if (ev.pointerId !== activePointerId) return;
-      cleanup();
-    };
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', onEnd);
-    window.addEventListener('pointercancel', onEnd);
-    raf = requestAnimationFrame(tick);
-    document.body.classList.add('dragging-widget');
-    stopRef.current = cleanup;
-    setDragId(id);
-  };
-
-  return { dragId, start };
+      return fullRow ? y > r.top + r.height / 2 : x > r.left + r.width / 2;
+    },
+    onMove,
+  });
 }
 
 /* ───────── Bingkai widget ───────── */

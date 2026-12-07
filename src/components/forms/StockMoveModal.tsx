@@ -79,10 +79,6 @@ export function StockMoveModal({
     if (it?.costPrice != null && it.costPrice > 0) setUnitCost(it.costPrice);
   }, [item, type, activeItems]);
 
-  useEffect(() => {
-    if (type === 'in' && funding === 'none') setFunding('wallet');
-  }, [type, funding]);
-
   const dateLock = isLocked(date, lockDate);
   const errs = {
     item: !item ? 'Pilih barang' : null,

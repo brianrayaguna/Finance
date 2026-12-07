@@ -63,9 +63,14 @@ export default function Stock() {
   const snap = useMemo(() => computeStock(data.stockMoves), [data.stockMoves]);
   const low = useMemo(() => lowStockItems(data.stockItems, snap), [data.stockItems, snap]);
   const value = inventoryValue(snap);
-  const cats = data.stockCategories ?? [];
+  const cats = useMemo(() => data.stockCategories ?? [], [data.stockCategories]);
   const catMap = useMemo(() => new Map(cats.map((c) => [c.id, c])), [cats]);
-  const activeItems = data.stockItems.filter((it) => !it.archived);
+  const itemById = useMemo(() => new Map(data.stockItems.map((it) => [it.id, it])), [data.stockItems]);
+  const activeItems = useMemo(() => data.stockItems.filter((it) => !it.archived), [data.stockItems]);
+  const sortedMoves = useMemo(
+    () => [...data.stockMoves].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.createdAt - a.createdAt)),
+    [data.stockMoves],
+  );
 
   const matchedScan = useMemo(() => {
     const q = scan.trim().toLowerCase();
@@ -368,10 +373,8 @@ export default function Stock() {
                   </tr>
                 </thead>
                 <tbody>
-                  {[...data.stockMoves]
-                    .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.createdAt - a.createdAt))
-                    .map((m) => {
-                      const it = data.stockItems.find((x) => x.id === m.itemId);
+                  {sortedMoves.map((m) => {
+                      const it = itemById.get(m.itemId);
                       const label =
                         m.type === 'in' ? 'Masuk' : m.type === 'out' ? 'Keluar' : m.type === 'adjust' ? (m.adjustSign === -1 ? 'Opname −' : 'Opname +') : 'Transfer';
                       return (
@@ -406,7 +409,7 @@ export default function Stock() {
                                 },
                               ]}
                               trigger={(p) => (
-                                <button type="button" className="tb-btn" ref={p.ref} onClick={p.onClick} aria-label="Menu">
+                                <button type="button" className="tb-btn" ref={p.ref} onClick={p.onClick} aria-expanded={p['aria-expanded']} aria-haspopup={p['aria-haspopup']} aria-label="Menu">
                                   <Ellipsis />
                                 </button>
                               )}
@@ -489,7 +492,7 @@ export default function Stock() {
                                     },
                                   ]}
                                   trigger={(p) => (
-                                    <button type="button" className="tb-btn" ref={p.ref} onClick={p.onClick} aria-label="Menu">
+                                    <button type="button" className="tb-btn" ref={p.ref} onClick={p.onClick} aria-expanded={p['aria-expanded']} aria-haspopup={p['aria-haspopup']} aria-label="Menu">
                                       <Ellipsis />
                                     </button>
                                   )}
@@ -562,25 +565,29 @@ export default function Stock() {
                               ...(p.status !== 'received' && p.status !== 'cancelled'
                                 ? [
                                     { label: 'Terima barang…', icon: Download, onSelect: () => setReceivePo(p) },
+                                    ...(p.status === 'draft'
+                                      ? [
+                                          {
+                                            label: 'Tandai dipesan',
+                                            icon: NotebookPen,
+                                            onSelect: () => {
+                                              const hid = updatePurchaseOrder(p.id, { status: 'ordered' });
+                                              if (hid) notify('PO dipesan', hid);
+                                            },
+                                          },
+                                        ]
+                                      : []),
                                     {
-                                      label: 'Tandai dipesan',
-                                      icon: NotebookPen,
+                                      label: 'Batalkan',
+                                      icon: Trash2,
+                                      danger: true,
                                       onSelect: () => {
-                                        const hid = updatePurchaseOrder(p.id, { status: 'ordered' });
-                                        if (hid) notify('PO dipesan', hid);
+                                        const hid = updatePurchaseOrder(p.id, { status: 'cancelled' }, 'Batalkan PO');
+                                        if (hid) notify('PO dibatalkan', hid, { tone: 'danger' });
                                       },
                                     },
                                   ]
                                 : []),
-                              {
-                                label: 'Batalkan',
-                                icon: Trash2,
-                                danger: true,
-                                onSelect: () => {
-                                  const hid = updatePurchaseOrder(p.id, { status: 'cancelled' }, 'Batalkan PO');
-                                  if (hid) notify('PO dibatalkan', hid, { tone: 'danger' });
-                                },
-                              },
                               {
                                 label: 'Hapus',
                                 icon: Trash2,
@@ -594,7 +601,7 @@ export default function Stock() {
                               },
                             ]}
                             trigger={(pr) => (
-                              <button type="button" className="tb-btn" ref={pr.ref} onClick={pr.onClick} aria-label="Menu">
+                              <button type="button" className="tb-btn" ref={pr.ref} onClick={pr.onClick} aria-expanded={pr['aria-expanded']} aria-haspopup={pr['aria-haspopup']} aria-label="Menu">
                                 <Ellipsis />
                               </button>
                             )}

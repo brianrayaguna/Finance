@@ -43,7 +43,7 @@ function cleanTx(tx: Transaction): Transaction {
   if (t.type === 'opening') t.amount = round2(tx.amount || 0);
   if (t.type === 'journal') t.amount = journalAmount(t.lines);
   (Object.keys(t) as (keyof Transaction)[]).forEach((k) => {
-    if (t[k] === undefined || t[k] === '') delete t[k];
+    if (t[k] === undefined || (k !== 'description' && t[k] === '')) delete t[k];
   });
   return t;
 }
@@ -59,7 +59,7 @@ export function addTxTo(s: AppData, input: TxInput): { data: AppData; tx: Transa
     ref: input.ref || issued!.ref,
     createdAt: now,
     updatedAt: now,
-  } as Transaction);
+  });
   return {
     tx,
     data: {
@@ -74,7 +74,7 @@ export function updateTxIn(s: AppData, id: string, patch: Partial<Transaction>):
   let profile = s.profile;
   const transactions = s.transactions.map((t) => {
     if (t.id !== id) return t;
-    const merged = { ...t, ...patch, updatedAt: Date.now() } as Transaction;
+    const merged: Transaction = { ...t, ...patch, updatedAt: Date.now() };
     const prevPre = refPrefix(t);
     const nextPre = refPrefix(merged);
     if (patch.ref === undefined && prevPre !== nextPre) {
@@ -110,18 +110,10 @@ export function addIncomeWithStockTo(
   input: TxInput,
   stock: { itemId: string; qty: number; locationId?: string },
 ): { data: AppData; tx: Transaction; move: StockMove } {
-  const now = Date.now();
-  const issued = input.ref ? null : issueRef(s, refPrefix(input), input.date);
-  const tx = cleanTx({
-    ...input,
-    id: uid('tx'),
-    ref: input.ref || issued!.ref,
-    createdAt: now,
-    updatedAt: now,
-  } as Transaction);
-  let profile = issued ? withSeq(s.profile, issued.head, issued.n) : s.profile;
-  const moveIssued = issueRef({ ...s, profile }, 'STK', input.date, s.stockMoves);
-  profile = withSeq(profile, moveIssued.head, moveIssued.n);
+  const added = addTxTo(s, input);
+  const { tx } = added;
+  const moveIssued = issueRef(added.data, 'STK', input.date, added.data.stockMoves);
+  const profile = withSeq(added.data.profile, moveIssued.head, moveIssued.n);
   const move: StockMove = {
     id: uid('smv'),
     date: input.date,
@@ -133,16 +125,15 @@ export function addIncomeWithStockTo(
     ref: moveIssued.ref,
     saleTxId: tx.id,
     note: `Penjualan ${tx.ref}`,
-    createdAt: now + 1,
+    createdAt: tx.createdAt + 1,
   };
   return {
     tx,
     move,
     data: {
-      ...s,
+      ...added.data,
       profile,
-      transactions: [...s.transactions, tx],
-      stockMoves: [...s.stockMoves, move],
+      stockMoves: [...added.data.stockMoves, move],
     },
   };
 }
@@ -242,8 +233,8 @@ export function createWalletIn(
 ): { data: AppData; account: Account } {
   const { opening, openingDate, ...rest } = input;
   const type = SUBTYPE_META[rest.subtype].type;
-  const account: Account = { ...rest, type, id: uid('acc'), code: nextCode(s.accounts, rest.subtype), createdAt: Date.now() };
   const now = Date.now();
+  const account: Account = { ...rest, type, id: uid('acc'), code: nextCode(s.accounts, rest.subtype), createdAt: now };
   const txs: Transaction[] = [];
   let issued: ReturnType<typeof issueRef> | null = null;
   if (opening) {

@@ -137,21 +137,18 @@ export const usePrefs = create<Prefs>()(
       setLayout: (fn) => set((s) => ({ dashboard: fn(s.dashboard) })),
       setNav: (fn) => set((s) => ({ nav: fn(s.nav) })),
       markReminderRead: (id) =>
-        set((s) => {
-          const cur = Array.isArray(s.readReminders) ? s.readReminders : [];
-          return cur.includes(id) ? (cur === s.readReminders ? s : { readReminders: cur }) : { readReminders: [...cur, id] };
-        }),
+        set((s) => (s.readReminders.includes(id) ? s : { readReminders: [...s.readReminders, id] })),
     }),
     {
       // Nama kunci 'neraca.*' dipertahankan agar preferensi tersimpan tetap terbaca.
       name: 'neraca.prefs',
       version: 4,
-      storage: createSafeJsonStorage<Prefs>('neraca.prefs'),
+      storage: createSafeJsonStorage<Partial<PrefsState>>('neraca.prefs'),
       migrate: (persisted) => {
         const p = { ...(persisted as Record<string, unknown>) };
         // Warna aksen yang tidak dikenal kembali ke bawaan.
         if (!ACCENT_KEYS.includes(String(p.accent))) p.accent = 'forest';
-        return sanitizePrefs(p) as unknown as Prefs;
+        return sanitizePrefs(p);
       },
       // Data tersimpan selalu dibersihkan sebelum digabung dengan nilai bawaan.
       merge: (persisted, current) => {
@@ -164,13 +161,25 @@ export const usePrefs = create<Prefs>()(
           return current;
         }
       },
-      partialize: ({ set: _s, setLayout: _l, setNav: _n, markReminderRead: _m, ...rest }) => {
-        void _s;
-        void _l;
-        void _n;
-        void _m;
-        return rest as Prefs;
-      },
+      partialize: (s): PrefsState => ({
+        theme: s.theme,
+        accent: s.accent,
+        sidebarCollapsed: s.sidebarCollapsed,
+        density: s.density,
+        reduceMotion: s.reduceMotion,
+        perfMode: s.perfMode,
+        saveFolders: s.saveFolders,
+        hideAmounts: s.hideAmounts,
+        dashboard: s.dashboard,
+        nav: s.nav,
+        mode: s.mode,
+        weekStart: s.weekStart,
+        landing: s.landing,
+        reportPreset: s.reportPreset,
+        compactNumbers: s.compactNumbers,
+        onboardingDismissed: s.onboardingDismissed,
+        readReminders: s.readReminders,
+      }),
     },
   ),
 );
@@ -183,9 +192,8 @@ export function markReminderRead(id: string) {
 /** Buang ID pengingat yang sudah tidak aktif agar tidak menumpuk di penyimpanan. */
 export function pruneReadReminders(activeIds: ReadonlySet<string>) {
   const cur = usePrefs.getState().readReminders;
-  const list = Array.isArray(cur) ? cur : [];
-  const next = list.filter((id) => activeIds.has(id));
-  if (next.length !== list.length || !Array.isArray(cur)) usePrefs.getState().set({ readReminders: next });
+  const next = cur.filter((id) => activeIds.has(id));
+  if (next.length !== cur.length) usePrefs.getState().set({ readReminders: next });
 }
 
 /* ───────── Ephemeral UI state ───────── */

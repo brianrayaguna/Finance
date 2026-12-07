@@ -2,7 +2,7 @@ import { SYS } from './coa';
 import { issueRef, withSeq } from './book';
 import { stockMovePrefix } from './normalize';
 import { DEFAULT_LOCATION_ID } from './stock';
-import type { AppData, PurchaseOrder, StockBatch, StockCategory, StockItem, StockLocation, StockMove } from './types';
+import type { AppData, PurchaseOrder, StockCategory, StockItem, StockLocation, StockMove } from './types';
 import { round2, uid } from '../lib/format';
 
 function cleanItemFields(it: StockItem): StockItem {
@@ -51,14 +51,6 @@ export function updateStockCategoryIn(s: AppData, id: string, patch: Partial<Sto
   };
 }
 
-export function deleteStockCategoryFrom(s: AppData, id: string): AppData {
-  return {
-    ...s,
-    stockCategories: (s.stockCategories ?? []).filter((c) => c.id !== id),
-    stockItems: s.stockItems.map((it) => (it.categoryId === id ? { ...it, categoryId: undefined } : it)),
-  };
-}
-
 export function addStockItemTo(s: AppData, input: Omit<StockItem, 'id' | 'createdAt'>): { data: AppData; item: StockItem } {
   const item = cleanItemFields({
     ...input,
@@ -86,7 +78,7 @@ export function updateStockItemIn(s: AppData, id: string, patch: Partial<StockIt
       if (patch.unit !== undefined) next.unit = patch.unit.trim() || 'pcs';
       if (patch.minQty !== undefined) next.minQty = Math.max(0, round2(patch.minQty));
       if (patch.sellPrice !== undefined) next.sellPrice = round2(Math.max(0, patch.sellPrice));
-      if (patch.categoryId === null || patch.categoryId === '') next.categoryId = undefined;
+      if (patch.categoryId === '') next.categoryId = undefined;
       next = cleanItemFields(next);
       return next;
     }),
@@ -108,23 +100,11 @@ export function addStockLocationTo(s: AppData, name: string): { data: AppData; l
   return { location, data: { ...s, stockLocations: [...s.stockLocations, location] } };
 }
 
-export function updateStockLocationIn(s: AppData, id: string, patch: Partial<StockLocation>): AppData {
-  return {
-    ...s,
-    stockLocations: s.stockLocations.map((l) => (l.id === id ? { ...l, ...patch, name: patch.name !== undefined ? patch.name.trim() || l.name : l.name } : l)),
-  };
-}
-
 export function deleteStockLocationFrom(s: AppData, id: string): AppData | null {
   if (id === DEFAULT_LOCATION_ID) return null;
   if (s.stockMoves.some((m) => m.locationId === id || m.toLocationId === id)) return null;
   if (s.purchaseOrders.some((p) => p.locationId === id)) return null;
   return { ...s, stockLocations: s.stockLocations.filter((l) => l.id !== id) };
-}
-
-export function addStockBatchTo(s: AppData, input: Omit<StockBatch, 'id' | 'createdAt'>): { data: AppData; batch: StockBatch } {
-  const batch: StockBatch = { ...input, id: uid('bat'), lot: input.lot.trim() || 'LOT', createdAt: Date.now() };
-  return { batch, data: { ...s, stockBatches: [...s.stockBatches, batch] } };
 }
 
 export function addStockMoveTo(s: AppData, input: Omit<StockMove, 'id' | 'ref' | 'createdAt'> & { ref?: string }): { data: AppData; move: StockMove } {
@@ -146,21 +126,6 @@ export function addStockMoveTo(s: AppData, input: Omit<StockMove, 'id' | 'ref' |
       profile: issued ? withSeq(s.profile, issued.head, issued.n) : s.profile,
       stockMoves: [...s.stockMoves, move],
     },
-  };
-}
-
-export function updateStockMoveIn(s: AppData, id: string, patch: Partial<StockMove>): AppData {
-  return {
-    ...s,
-    stockMoves: s.stockMoves.map((m) => {
-      if (m.id !== id) return m;
-      const next: StockMove = { ...m, ...patch };
-      if (patch.qty !== undefined) next.qty = round2(Math.abs(patch.qty));
-      if (patch.unitCost !== undefined) next.unitCost = round2(Math.max(0, patch.unitCost));
-      if (patch.type === 'adjust' || (patch.adjustSign !== undefined && next.type === 'adjust'))
-        next.adjustSign = next.adjustSign === -1 ? -1 : 1;
-      return next;
-    }),
   };
 }
 

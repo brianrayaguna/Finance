@@ -3,8 +3,23 @@
 const MINUS = '−';
 
 const nf0 = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 });
+const nf1 = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 1 });
 const nf2 = new Intl.NumberFormat('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+const nf1fixed = new Intl.NumberFormat('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const nf2fixed = new Intl.NumberFormat('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const nfMaxCache = new Map<number, Intl.NumberFormat>([
+  [0, nf0],
+  [1, nf1],
+  [2, nf2],
+]);
+const nfMax = (digits: number) => {
+  let nf = nfMaxCache.get(digits);
+  if (!nf) {
+    nf = new Intl.NumberFormat('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: digits });
+    nfMaxCache.set(digits, nf);
+  }
+  return nf;
+};
 
 /**
  * Pembulatan 2 desimal yang simetris (half away from zero): round2(-2.345) === -round2(2.345).
@@ -70,7 +85,7 @@ const COMPACT_UNITS: [number, string][] = [
 /** 1.250.000 → "1,25 jt". Pembulatan yang menembus satuan berikutnya naik satuan: 999.999 → "1 jt", bukan "1.000 rb". */
 export function compactNumber(abs: number): string {
   const digits = (x: number) => (x < 10 ? 2 : x < 100 ? 1 : 0);
-  const fmt = (x: number) => new Intl.NumberFormat('id-ID', { maximumFractionDigits: digits(x) }).format(x);
+  const fmt = (x: number) => nfMax(digits(x)).format(x);
   for (let i = 0; i < COMPACT_UNITS.length; i++) {
     const [base, unit] = COMPACT_UNITS[i];
     if (abs < base) continue;
@@ -86,16 +101,14 @@ export function formatRatio(value: number | null, unit: 'x' | '%' | 'bulan'): st
   if (value === null || !Number.isFinite(value)) return '—';
   if (unit === '%') return formatPercent(value);
   const big = Math.abs(value) >= 100;
-  const digits = unit === 'bulan' ? (big ? 0 : 1) : big ? 0 : 2;
-  const s = new Intl.NumberFormat('id-ID', { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(Math.abs(value));
+  const nf = big ? nf0 : unit === 'bulan' ? nf1fixed : nf2fixed;
+  const s = nf.format(Math.abs(value));
   return `${value < 0 ? MINUS : ''}${s}${unit === 'bulan' ? ' bln' : 'x'}`;
 }
 
 export function formatPercent(n: number, digits = 1): string {
   if (!Number.isFinite(n)) return '–';
-  const s = new Intl.NumberFormat('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: digits }).format(
-    Math.abs(n * 100),
-  );
+  const s = nfMax(digits).format(Math.abs(n * 100));
   return `${n < 0 ? MINUS : ''}${s}%`;
 }
 

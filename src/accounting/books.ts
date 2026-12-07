@@ -12,6 +12,8 @@ export interface Books {
   entries: JournalEntry[];
   accounts: Account[];
   acc: Map<string, Account>;
+  txById: Map<string, Transaction>;
+  entryByTxId: Map<string, JournalEntry>;
   fyStartMonth: number;
   cashIds: Set<string>;
 }
@@ -23,11 +25,15 @@ export function getBooks(data: AppData): Books {
   const hit = booksCache.get(data);
   if (hit && hit.entries === entries) return hit;
   const accounts = sortAccounts(data.accounts);
+  const entryByTxId = new Map<string, JournalEntry>();
+  for (const e of entries) if (e.txId) entryByTxId.set(e.txId, e);
   const b: Books = {
     data,
     entries,
     accounts,
     acc: new Map(accounts.map((a) => [a.id, a])),
+    txById: new Map(data.transactions.map((t) => [t.id, t])),
+    entryByTxId,
     fyStartMonth: data.profile.fiscalYearStartMonth || 1,
     cashIds: new Set(accounts.filter((a) => CASH_SUBTYPES.includes(a.subtype)).map((a) => a.id)),
   };

@@ -596,8 +596,10 @@ export function DueRow({ d, today, onClick, showKind }: { d: ReturnType<typeof d
 export function HealthWidget() {
   const { b, from, asOf } = useDash();
   const rs = useMemo(() => ratios(b, { from: startOfMonth(addMonths(from, -2)), to: asOf, label: '' }), [b, from, asOf]);
-  const pick = (n: string) => rs.find((r) => r.name === n);
-  const health = [pick('Tingkat Tabungan'), pick('Cakupan Dana Darurat'), pick('Rasio Hutang terhadap Aset'), pick('Rasio Lancar')].filter(Boolean) as typeof rs;
+  const pick = (id: (typeof rs)[number]['id']) => rs.find((r) => r.id === id);
+  const health = [pick('savings_rate'), pick('emergency_fund'), pick('debt_to_asset'), pick('current_ratio')].filter(
+    (r): r is (typeof rs)[number] => Boolean(r),
+  );
   return (
     <WCard>
       <CardHead title="Kesehatan keuangan" sub="3 bulan terakhir" to="/laporan?r=rasio" link="Rasio" />

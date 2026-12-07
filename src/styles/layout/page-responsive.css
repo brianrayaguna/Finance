@@ -1,0 +1,657 @@
+@layer layout {
+/* ───────── Halaman ───────── */
+.page {
+  container: page / inline-size;
+  flex: 1;
+  width: 100%;
+  max-width: calc(var(--content-max) + var(--page-x) * 2);
+  margin: 0 auto;
+  padding: 10px var(--page-x) 80px;
+}
+
+.page-head {
+  display: flex;
+  align-items: flex-end;
+  gap: 14px 24px;
+  margin: 0 0 24px;
+  flex-wrap: wrap;
+}
+.ph-main {
+  min-width: 0;
+  flex: 1 1 320px;
+}
+.page-title {
+  font-size: 2rem;
+  line-height: 1.1;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  color: var(--text);
+}
+.page-meta {
+  display: none;
+}
+.page-sub {
+  margin-top: var(--space-2);
+  max-width: 680px;
+  font-size: var(--fs-md);
+  color: var(--text-3);
+}
+/* Aksi sejajar dengan dasar judul: toolbar (periode/filter), aksi sekunder, menu ⋯, lalu aksi utama */
+.page-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  min-height: 36px;
+}
+.pa-toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.page-tabs-row {
+  flex: 1 0 100%;
+  min-width: 0;
+}
+
+/* Tab halaman: satu baris yang bisa digeser; tepi memudar selama masih ada tab di luar layar */
+.page-tabs {
+  display: flex;
+  gap: var(--space-1);
+  margin-bottom: var(--space-7);
+  overflow-x: auto;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+  box-shadow: inset 0 -1px 0 var(--line);
+}
+.page-tabs-row .page-tabs {
+  margin-bottom: 0;
+}
+.page-tabs::-webkit-scrollbar {
+  display: none;
+}
+.page-tabs[data-start='fade'] {
+  mask-image: linear-gradient(90deg, transparent, #000 24px);
+}
+.page-tabs[data-end='fade'] {
+  mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent);
+}
+.page-tabs[data-start='fade'][data-end='fade'] {
+  mask-image: linear-gradient(90deg, transparent, #000 24px, #000 calc(100% - 24px), transparent);
+}
+.page-tab {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 2.75rem;
+  padding: 0 var(--space-5);
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  font-size: var(--fs-md);
+  font-weight: 600;
+  color: var(--text-3);
+  white-space: nowrap;
+  transition: color var(--dur-1);
+}
+.page-tab[aria-selected='true'] {
+  color: var(--text);
+  box-shadow: inset 0 -2px 0 var(--accent-ink);
+}
+.page-tab:focus-visible {
+  outline: 2px solid var(--accent-ink);
+  outline-offset: -2px;
+}
+@media (hover: hover) {
+  .page-tab:hover {
+    color: var(--text);
+  }
+}
+.page-tab-count {
+  min-width: 1.25rem;
+  padding: 1px 6px;
+  border-radius: var(--radius-pill);
+  background: var(--fill-2);
+  color: var(--neg);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+/* Judul bagian di dalam halaman */
+.section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-5);
+  margin: 28px 2px 12px;
+}
+.section-head .sh-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.section-head .btn {
+  flex: none;
+}
+.section-head h2,
+.section-head h3 {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  letter-spacing: -0.012em;
+}
+.section-head .muted {
+  font-size: var(--fs-sm);
+}
+
+/* Catatan kunci periode (formulir hanya-baca) */
+.lock-note {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-4);
+  margin: 2px 0 14px;
+  padding: 11px 13px;
+  border-radius: var(--radius-md);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  color: var(--text-2);
+  background: var(--warn-soft);
+}
+.lock-note .fi {
+  font-size: var(--icon-sm);
+  flex: none;
+  margin-top: 2px;
+  color: var(--warn);
+}
+.tx-form.is-locked {
+  opacity: 0.72;
+  pointer-events: none;
+}
+.lock-ctl {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.lock-ico {
+  font-size: 1rem;
+  color: var(--accent-ink);
+}
+
+/* ───────── Responsif: compact < 600px · medium 600–1023px · expanded ≥ 1024px (src/app/breakpoints.ts) ───────── */
+@media (width < 1024px) {
+  :root {
+    --page-x: 26px;
+  }
+  .crumbs .crumb-sec {
+    display: none;
+  }
+  .crumbs .crumb-sec + li::before {
+    display: none;
+  }
+  .sidebar {
+    padding-top: var(--safe-top);
+  }
+  .sb-item,
+  .sb-new .sb-item {
+    min-height: 38px;
+  }
+  .sb-new-more {
+    opacity: 1;
+  }
+  .sb-foot {
+    padding-bottom: calc(10px + var(--safe-bottom));
+  }
+  /* Laci menu menumpang di atas konten */
+  .app.nav-open .sidebar {
+    box-shadow: var(--shadow-lg);
+  }
+  .nav-scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 59;
+    background: var(--overlay);
+  }
+}
+@media (width >= 1024px) {
+  .nav-scrim {
+    display: none;
+  }
+}
+/* Medium: rail ikon tetap; laci penuh dibuka dari tombol di rail tanpa menggeser konten */
+@media (600px <= width < 1024px) {
+  .main {
+    margin-left: var(--sidebar-w-collapsed);
+  }
+}
+/* Compact: sidebar hanya berupa laci yang digeser masuk dari kiri */
+@media (width < 600px) {
+  .app,
+  .app.collapsed {
+    --sw: min(300px, 86vw);
+  }
+  .sidebar {
+    transform: translateX(calc(-100% - 12px));
+    box-shadow: var(--shadow-lg);
+    border-right: 0;
+  }
+  .app.nav-open .sidebar {
+    transform: none;
+  }
+  .main {
+    margin-left: 0;
+  }
+  .tb-logo {
+    display: grid;
+  }
+  .topbar .tb-search-icon {
+    display: grid;
+  }
+}
+/* Compact: navigasi bawah dengan tombol catat di tengah */
+.tabbar {
+  display: none;
+}
+@media (width < 600px) {
+  .crumbs li:not(.current) {
+    display: none;
+  }
+  .crumbs li + li::before {
+    display: none;
+  }
+  /* Laporan: jenis laporan sudah tampil sebagai tab aktif, bilah atas cukup "Laporan Keuangan" */
+  .crumbs-report .crumb-extra {
+    display: none;
+  }
+  .crumbs-report li.crumb-page {
+    display: block;
+  }
+  .crumbs-report .crumb-page a {
+    color: var(--text);
+    font-weight: 600;
+    text-decoration: none;
+  }
+  /* Pengaturan › bagian: tombol kembali ‹ lalu judul bagian */
+  .crumbs-sub ol {
+    align-items: center;
+  }
+  .crumbs-sub li.crumb-page {
+    display: block;
+  }
+  .crumbs-sub .crumb-page .crumb-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .crumbs-sub .crumb-page a {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    margin-left: -10px;
+    border-radius: var(--radius);
+    color: var(--text);
+  }
+  .crumbs-sub .crumb-back {
+    display: block;
+    font-size: 1.25rem;
+  }
+  .page {
+    padding-bottom: calc(104px + var(--safe-bottom));
+  }
+  /* Ringkasan: tanggal di bilah atas, tanpa judul besar & tanpa ikon mata */
+  .tb-privacy {
+    display: none !important;
+  }
+  .crumbs.crumbs-home {
+    display: none;
+  }
+  .tb-month {
+    display: flex;
+    min-width: 0;
+  }
+  /* Nama halaman sudah tertulis di bilah atas: judul & subjudul halaman hanya untuk pembaca layar */
+  .page-head .ph-main {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+  .page-head {
+    margin-bottom: var(--space-6);
+    gap: var(--space-3);
+    align-items: center;
+  }
+  .page-head:not(:has(.page-actions, .page-meta, .page-tabs-row)) {
+    margin: 0;
+  }
+  .page-meta {
+    display: block;
+    width: 100%;
+    margin: 0;
+    font-size: var(--fs-sm);
+    color: var(--text-3);
+    font-variant-numeric: tabular-nums;
+  }
+  /* Dialog terbuka: halaman di belakang dibekukan agar keyboard tidak memicu tata letak ulang tiap frame
+     (lihat useFreezeBackground di components/ui/Modal.tsx). `auto` mengingat ukuran terakhir → gulir tetap. */
+  .main {
+    contain-intrinsic-size: auto 100vw auto 100vh;
+  }
+  :root[data-freeze] .main {
+    content-visibility: hidden;
+  }
+  /* Baris alat halaman: kontrol periode/filter mengisi kiri; menu ⋯ dan aksi utama (ikon) di kanan */
+  .page-head .page-actions {
+    width: 100%;
+    flex-wrap: nowrap;
+    justify-content: flex-end;
+  }
+  .pa-toolbar {
+    flex: 1 1 auto;
+  }
+  .pa-toolbar > *,
+  .pa-toolbar .select-trigger {
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: none;
+  }
+  .pa-toolbar .tb-date > * {
+    width: 100%;
+  }
+  .pa-toolbar .ms-label {
+    flex: 1;
+    min-width: 0;
+  }
+  /* Sakelar tampilan (mis. Daftar|Kalender) selebar isinya; kontrol periode mengisi sisa baris */
+  .pa-toolbar > .seg:not(.seg-block) {
+    flex: none;
+  }
+  /* Tanpa kontrol periode/filter tetapi ada tab: aksi menumpang di ujung kanan baris tab,
+     sehingga tidak ada baris yang hanya berisi satu tombol. */
+  .page-head:has(.page-tabs-row):not(:has(.pa-toolbar)) .page-actions {
+    order: 1;
+    width: auto;
+  }
+  .page-head:has(.page-tabs-row):not(:has(.pa-toolbar)) .page-tabs-row {
+    flex: 1 1 0;
+  }
+  /* Tanpa kontrol periode/filter dan tanpa tab: info singkat (`meta`) mengisi kiri baris aksi. */
+  .page-head:has(.page-meta):not(:has(.pa-toolbar, .page-tabs-row)) .page-meta {
+    flex: 1 1 0;
+    width: auto;
+  }
+  .page-head:has(.page-meta):not(:has(.pa-toolbar, .page-tabs-row)) .page-actions {
+    width: auto;
+  }
+  .btn-collapse {
+    width: var(--ctl-h);
+    padding: 0;
+  }
+  /* Aksi utama bermenu di compact: ikon saja, tanpa panah */
+  .btn-collapse .btn-label ~ .fi {
+    display: none;
+  }
+  .btn-collapse .btn-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+  /* Ringkasan: pemilih bulan sudah pindah ke bilah atas */
+  .dash-head {
+    margin: 0;
+  }
+  .dash-head .page-actions {
+    display: none;
+  }
+  .tabbar {
+    position: fixed;
+    z-index: 58;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    align-items: end;
+    height: calc(56px + var(--safe-bottom));
+    padding: 0 6px var(--safe-bottom);
+    background: var(--surface);
+    border-top: 1px solid var(--line);
+  }
+  .tab {
+    height: 56px;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    padding-inline: 2px;
+    font-size: var(--fs-xs);
+    font-weight: 600;
+    color: var(--text-3);
+    transition: color var(--dur-1);
+    container-type: inline-size;
+  }
+  /* Label dibatasi lebar tabnya (cqi) agar tidak menempel ke tab sebelah saat huruf diperbesar;
+     label yang lebih panjang dari label bawaan diberi elipsis. */
+  .tab-label {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: min(var(--fs-xs), 19cqi);
+  }
+  .tab-ico {
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 26px;
+    border-radius: var(--radius-pill);
+    transition: background-color var(--dur-2) var(--ease), color var(--dur-2) var(--ease);
+  }
+  .tab .fi {
+    font-size: 1.1875rem;
+  }
+  .tab.active {
+    color: var(--text);
+  }
+  .tab.active .tab-ico {
+    color: var(--on-accent);
+    background: var(--accent);
+  }
+  .tab-add {
+    justify-content: flex-start;
+  }
+  .tab-fab {
+    width: 44px;
+    height: 44px;
+    margin-top: -12px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    color: var(--on-accent);
+    background: var(--accent);
+    box-shadow: 0 0 0 4px var(--canvas);
+    transition: transform var(--dur-2) var(--ease-spring);
+  }
+  .tab-add:active .tab-fab {
+    transform: scale(0.92);
+  }
+  .tab-fab .fi {
+    font-size: 1.3125rem;
+  }
+  .toast-stack,
+  .toast-stack[popover] {
+    bottom: calc(70px + var(--safe-bottom));
+  }
+  /* Bilah aksi massal duduk di atas tab bar, bukan menutupinya */
+  .bulk-bar.bulk-bar {
+    bottom: calc(68px + var(--safe-bottom));
+    max-width: calc(100vw - 16px);
+  }
+}
+@media (width < 600px) {
+  :root {
+    --page-x: 16px;
+  }
+  .page {
+    padding-top: var(--space-3);
+  }
+  .tb-undo-group {
+    display: none !important;
+  }
+}
+
+/* ───────── Cetak ───────── */
+@media (pointer: coarse) {
+  .tb-btn {
+    width: 40px;
+    height: 40px;
+  }
+  .app:not(.collapsed) .sb-icon {
+    width: 40px;
+    height: 40px;
+  }
+  .sb-new .sb-item {
+    padding-right: 42px;
+  }
+  .sb-new-more {
+    width: 34px;
+    height: 34px;
+  }
+}
+
+@media (forced-colors: active) {
+  .sb-item.active,
+  .sb-item.active .sb-pill,
+  .sb-acct.active,
+  .tab.active .tab-ico,
+  .sb-icon.on,
+  .tb-btn.on {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  .sb-dot {
+    background: Highlight;
+    outline: 1px solid Highlight;
+  }
+}
+
+@page {
+  size: A4;
+  margin: 14mm 12mm;
+}
+@media print {
+  :root,
+  :root[data-theme='dark'] {
+    color-scheme: light;
+    --canvas: #ffffff;
+    --surface: #ffffff;
+    --surface-2: #f5f5f7;
+    --surface-3: #ececef;
+    --popover: #ffffff;
+    --text: #0e0f0c;
+    --text-2: #3a3c39;
+    --text-3: #5c5e5c;
+    --line: rgba(14, 15, 12, 0.14);
+    --line-2: rgba(14, 15, 12, 0.22);
+    --line-strong: rgba(14, 15, 12, 0.36);
+    --fill: rgba(14, 15, 12, 0.04);
+    --pos: #157a3e;
+    --neg: #cb272f;
+    --warn: #8f5d09;
+    --accent-ink: #163300;
+  }
+  .sidebar,
+  .topbar,
+  .tabbar,
+  .no-print,
+  .toast-stack,
+  .bulk-bar,
+  .nav-scrim,
+  .modal-root,
+  .sheet-root,
+  .modal-dialog,
+  .sheet-dialog,
+  .palette-dialog,
+  .palette-root,
+  .popover,
+  .tooltip,
+  .load-more,
+  .list-toolbar,
+  .filter-bar,
+  .settings-nav,
+  .ledger-accounts,
+  .add-tile,
+  .cat-tile.add,
+  .dr-actions,
+  .wc-top .tb-btn,
+  .card-link,
+  .tx-head .check,
+  .tx-check,
+  .page-actions {
+    display: none !important;
+  }
+  .main {
+    margin: 0 !important;
+  }
+  .page {
+    padding: 0 !important;
+    max-width: none;
+  }
+  body {
+    background: #fff !important;
+    color: #0e0f0c !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .card {
+    box-shadow: none !important;
+    border: 1px solid var(--line-2);
+  }
+  .hero-card {
+    background: #ffffff !important;
+    color: #0e0f0c !important;
+    border: 1.5px solid #163300 !important;
+  }
+  .hero-card .kpi-label {
+    color: #3a3c39 !important;
+  }
+  .hero-card .kpi-label .fi {
+    color: #163300 !important;
+  }
+  .hero-card .muted {
+    color: #5c5e5c !important;
+  }
+  .hero-value {
+    color: #0e0f0c !important;
+  }
+  .hero-value.is-neg {
+    color: #cb272f !important;
+  }
+  .hero-split {
+    background: #f5f5f7 !important;
+    border: 1px solid var(--line-2);
+  }
+  .hero-split .money-val {
+    color: #0e0f0c !important;
+  }
+  .hero-card svg text {
+    fill: #3a3c39 !important;
+  }
+}
+}

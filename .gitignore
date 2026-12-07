@@ -12,7 +12,11 @@ apk/
 # hasil uji tata letak & cakupan
 test-results/
 playwright-report/
+blob-report/
+playwright/.cache/
 coverage/
+*.tsbuildinfo
+.superpowers/
 
 # lingkungan, kunci penandatanganan, dan rahasia
 .env

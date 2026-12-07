@@ -4,14 +4,12 @@ import {
   BookOpen,
   ChevronRight,
   CircleCheck,
-  Flame,
   Handshake,
   Info,
   Pencil,
   Plus,
   Receipt,
   Trash2,
-  TriangleAlert,
   X,
 } from '../../lib/glyphs';
 import {
@@ -40,11 +38,9 @@ interface Props {
   onDelete: (line: BudgetLine) => void;
 }
 
-const STATUS_META = {
-  over: { tone: 'neg' as const, label: 'Melebihi', icon: Flame },
-  warn: { tone: 'warn' as const, label: 'Waspada', icon: TriangleAlert },
-  safe: { tone: 'pos' as const, label: 'Aman', icon: CircleCheck },
-};
+import { BUDGET_STATUS_META } from './BudgetModals';
+
+const STATUS_META = BUDGET_STATUS_META;
 
 export function BudgetBreakdownSheet({
   line,

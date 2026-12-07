@@ -6,7 +6,7 @@
   container-type: inline-size;
   container-name: stock-table;
 }
-@container stock-table (max-width: 640px) {
+@container stock-table (width <= 640px) {
   .table-responsive-cards thead {
     position: absolute;
     width: 1px;

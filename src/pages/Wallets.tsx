@@ -17,7 +17,7 @@ import { useBooks, useToday } from '../hooks/useApp';
 import { useUI } from '../store/ui';
 import { addTransaction, updateAccount } from '../store/data';
 import { notify } from '../store/history';
-import { SUBTYPE_META, SYS } from '../accounting/coa';
+import { CASH_SUBTYPES, SUBTYPE_META, SYS, WALLET_SUBTYPES } from '../accounting/coa';
 import { isLocked } from '../accounting/lock';
 import { accountBalanceSeries, walletBalances } from '../accounting/reports';
 import type { Account } from '../accounting/types';
@@ -33,8 +33,6 @@ import { AmountInput } from '../components/ui/AmountInput';
 import { DatePicker } from '../components/ui/DatePicker';
 import { useAccountModal } from '../components/forms/AccountModal';
 import '../styles/pages/wallets.css';
-
-const GROUP_ORDER = ['cash', 'bank', 'ewallet', 'investment', 'credit_card'] as const;
 
 export default function Wallets() {
   const b = useBooks();
@@ -59,7 +57,7 @@ export default function Wallets() {
   const active = list.filter((w) => !w.account.archived);
   const archived = list.filter((w) => w.account.archived);
   const sum = (pred: (a: Account) => boolean) => active.filter((w) => pred(w.account)).reduce((s, w) => s + w.balance, 0);
-  const cash = sum((a) => ['cash', 'bank', 'ewallet'].includes(a.subtype));
+  const cash = sum((a) => CASH_SUBTYPES.includes(a.subtype));
   const inv = sum((a) => a.subtype === 'investment');
   const cc = sum((a) => a.subtype === 'credit_card');
 
@@ -187,7 +185,7 @@ export default function Wallets() {
       ) : (
         <div className="wallet-grid">
           {[...active]
-            .sort((x, y) => GROUP_ORDER.indexOf(x.account.subtype as (typeof GROUP_ORDER)[number]) - GROUP_ORDER.indexOf(y.account.subtype as (typeof GROUP_ORDER)[number]) || x.account.code.localeCompare(y.account.code))
+            .sort((x, y) => WALLET_SUBTYPES.indexOf(x.account.subtype) - WALLET_SUBTYPES.indexOf(y.account.subtype) || x.account.code.localeCompare(y.account.code))
             .map(card)}
           <button type="button" className="add-tile in-grid" onClick={() => modal.openNew('wallet')}>
             <Plus />

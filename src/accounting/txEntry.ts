@@ -63,12 +63,15 @@ export function modeOf(t: TxType): [TxMode, TxSub] {
 export function typeOf(mode: TxMode, sub: TxSub): TxType {
   if (mode === 'payable') return sub === 'pay' ? 'payable_pay' : 'payable_new';
   if (mode === 'receivable') return sub === 'collect' ? 'receivable_collect' : sub === 'writeoff' ? 'receivable_writeoff' : 'receivable_new';
-  return mode as TxType;
+  return mode;
 }
 
 export function lastWalletIn(d: AppData, type: TxType): string {
-  const t = [...d.transactions].sort((a, b) => b.createdAt - a.createdAt).find((x) => x.type === type && x.accountId);
-  const acc = t?.accountId && d.accounts.find((a) => a.id === t.accountId && !a.archived);
+  let latest: Transaction | null = null;
+  for (const x of d.transactions) {
+    if (x.type === type && x.accountId && (!latest || x.createdAt > latest.createdAt)) latest = x;
+  }
+  const acc = latest?.accountId && d.accounts.find((a) => a.id === latest.accountId && !a.archived);
   if (acc) return acc.id;
   const any = d.accounts.find((a) => isWallet(a) && !a.archived && a.subtype !== 'credit_card');
   return any?.id ?? SYS.cash;
@@ -82,7 +85,7 @@ export function isRefundIn(d: AppData, mode: TxMode, categoryId?: string): boole
 
 export function initTxDraft(data: AppData, editing?: Transaction, defaults?: Partial<Transaction>, today = todayISO(), timeNow = nowTime()): TxDraft {
   const src = editing ?? defaults ?? {};
-  const [mode, sub] = modeOf((src.type as TxType) ?? 'expense');
+  const [mode, sub] = modeOf(src.type ?? 'expense');
   const type = typeOf(mode, sub);
   return {
     mode,
@@ -220,7 +223,7 @@ export function checkOverdraftWarning(
     (lines ?? []).reduce((s, l) => s + (l.accountId === id ? l.debit - l.credit : 0), 0);
   for (const id of new Set(preview.lines.filter((l) => l.credit > 0).map((l) => l.accountId))) {
     const acc = b.acc.get(id);
-    if (!acc || !['cash', 'bank', 'ewallet', 'investment'].includes(acc.subtype)) continue;
+    if (!acc || !isWallet(acc) || acc.subtype === 'credit_card') continue;
     const delta = effect(preview.lines, id) - effect(orig?.lines, id);
     if (delta >= -0.004) continue;
     const after = round2(bal(acc, m) + delta);
@@ -275,12 +278,13 @@ export function buildDescSuggestions(data: AppData, type: TxType): { value: stri
       if (t.createdAt > e.tx.createdAt) e.tx = t;
     } else m.set(k, { n: 1, tx: t });
   }
+  const accName = new Map(data.accounts.map((a) => [a.id, a.name]));
   return [...m.entries()]
     .sort((a, b) => b[1].n - a[1].n)
     .slice(0, 300)
     .map(([v, e]) => ({
       value: v,
-      meta: data.accounts.find((a) => a.id === e.tx.categoryId)?.name ?? (e.tx.amount ? formatMoney(e.tx.amount, { compact: true }) : undefined),
+      meta: (e.tx.categoryId ? accName.get(e.tx.categoryId) : undefined) ?? (e.tx.amount ? formatMoney(e.tx.amount, { compact: true }) : undefined),
       tx: e.tx,
     }));
 }
@@ -292,4 +296,45 @@ export function walletFieldLabel(mode: TxMode, sub: TxSub): string {
   if (mode === 'receivable' && sub === 'new') return 'Dana dikeluarkan dari';
   if (mode === 'opening') return 'Akun';
   return 'Dibayar dari';
+}
+
+export interface TxFormLayout {
+  isFlow: boolean;
+  isDebtMode: boolean;
+  isDebtNew: boolean;
+  isDebtSettle: boolean;
+  showCategory: boolean;
+  showDebtCategory: boolean;
+  categorySide: 'revenue' | 'expense';
+  showWallet: boolean;
+  showTransfer: boolean;
+  showInterest: boolean;
+  showStockSale: boolean;
+  showQuickCats: boolean;
+  positiveTone: boolean;
+}
+
+/** Visibilitas dan semantik kolom formulir transaksi diturunkan satu kali dari draf. */
+export function txFormLayout(d: Pick<TxDraft, 'mode' | 'sub' | 'counter' | 'refund'>): TxFormLayout {
+  const isFlow = d.mode === 'expense' || d.mode === 'income';
+  const isDebtMode = d.mode === 'payable' || d.mode === 'receivable';
+  const isDebtNew = isDebtMode && d.sub === 'new';
+  const isDebtSettle = d.sub === 'pay' || d.sub === 'collect' || d.sub === 'writeoff';
+  const incomeSide =
+    d.mode === 'income' ? !d.refund : d.mode === 'expense' ? d.refund : d.mode === 'receivable' && d.counter === 'category';
+  return {
+    isFlow,
+    isDebtMode,
+    isDebtNew,
+    isDebtSettle,
+    showCategory: isFlow,
+    showDebtCategory: isDebtNew && d.counter === 'category',
+    categorySide: incomeSide ? 'revenue' : 'expense',
+    showWallet: d.sub !== 'writeoff' && !(isDebtNew && d.counter !== 'wallet'),
+    showTransfer: d.mode === 'transfer',
+    showInterest: d.sub === 'pay' || d.sub === 'collect',
+    showStockSale: d.mode === 'income' && !d.refund,
+    showQuickCats: isFlow && !d.refund,
+    positiveTone: d.mode === 'income' || d.sub === 'collect',
+  };
 }

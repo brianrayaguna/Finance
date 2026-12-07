@@ -17,13 +17,12 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   iconRight?: Glyph;
   iconOnly?: boolean;
   block?: boolean;
-  kbd?: string[];
   /** Ponsel: tampil sebagai tombol ikon saja; label tetap dibaca pembaca layar. */
   collapse?: boolean;
 }
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
-  { variant = 'secondary', size = 'md', icon: I, iconRight: IR, iconOnly, block, kbd, collapse, className = '', children, type = 'button', ...rest },
+  { variant = 'secondary', size = 'md', icon: I, iconRight: IR, iconOnly, block, collapse, className = '', children, type = 'button', ...rest },
   ref,
 ) {
   const cls = [
@@ -45,12 +44,6 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     </button>
   );
 });
-
-/* ───────── Kbd ───────── */
-
-export function Kbd({ children }: { children: ReactNode }) {
-  return <span className="kbd">{children}</span>;
-}
 
 /* ───────── Icon tile ───────── */
 

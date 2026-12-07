@@ -4,7 +4,10 @@ import { addTxTo, upsertBudgetIn } from '../../accounting/book';
 import { getBooks } from '../../accounting/books';
 import { emptyData } from '../../accounting/normalize';
 import type { FileDeliveryAdapter } from '../../lib/saveFile';
+import ExcelJS from 'exceljs';
 import { buildPackageWorkbook, exportPackage, safeExcelText } from '../excel';
+import { writeReport } from '../excelReportSheet';
+import type { Report } from '../../accounting/types';
 
 describe('safeExcelText', () => {
   it('leaves normal strings untouched', () => {
@@ -85,6 +88,36 @@ describe('Excel workbook builders', () => {
       }),
     );
     expect(hasControl).toBe(true);
+  });
+
+  it('writes real control diff and failure status when report totals do not balance', () => {
+    const wb = new ExcelJS.Workbook();
+    const unbalanced: Report = {
+      id: 'balance-sheet',
+      title: 'Laporan Posisi Keuangan',
+      subtitle: 'Per 31 Jan 2026',
+      columns: [
+        { label: '31 Jan 2026', kind: 'value' },
+        { label: '31 Des 2025', kind: 'value' },
+      ],
+      rows: [
+        { key: 't-assets', label: 'TOTAL ASET', kind: 'grandtotal', indent: 0, values: [1_000_000, 900_000] },
+        { key: 't-le', label: 'TOTAL LIABILITAS & EKUITAS', kind: 'grandtotal', indent: 0, values: [900_000, 900_000] },
+      ],
+    };
+    const ws = writeReport(wb, { entity: 'Test', owner: 'Budi', refs: new Map() }, unbalanced, 'Posisi Keuangan', { tab: 'FF3B6A96' });
+    let diffResult: unknown = null;
+    let statusResult: unknown = null;
+    ws.eachRow((row) => {
+      if (row.getCell(1).value === 'Kontrol: Aset − (Liabilitas + Ekuitas)') {
+        const c2 = row.getCell(2).value as { result?: unknown };
+        const c3 = row.getCell(3).value as { result?: unknown };
+        diffResult = c2?.result;
+        statusResult = c3?.result;
+      }
+    });
+    expect(diffResult).toBe(100_000);
+    expect(statusResult).toBe('✗ Periksa');
   });
 
   it('delivers xlsx buffer through injectable FileDeliveryAdapter', async () => {

@@ -4,6 +4,7 @@
  * Perbandingan bulan berjalan memakai rentang tanggal yang sama pada bulan lalu agar adil.
  */
 import { addMonths, endOfMonth, formatMoney, formatPercent, startOfMonth } from '../lib/format';
+import { CASH_SUBTYPES } from './coa';
 import { activity, budgetVsActual, debtInfos, ratios, walletBalances, type Books } from './reports';
 
 export type InsightTone = 'neg' | 'warn' | 'pos' | 'info';
@@ -99,12 +100,12 @@ export function buildInsights(b: Books, month: string, today: string, limit = 5)
       out.push({ id: 'due-soon', tone: 'warn', text: `${soon.length} hutang jatuh tempo dalam 7 hari, total ${formatMoney(soon.reduce((s, d) => s + d.remaining, 0))}.`, to: '/hutang-piutang' });
 
     // 5. Dompet bersaldo negatif (biasanya saldo awal belum diisi)
-    const negative = walletBalances(b, today).filter((w) => ['cash', 'bank', 'ewallet'].includes(w.account.subtype) && !w.account.archived && w.balance < -0.005);
+    const negative = walletBalances(b, today).filter((w) => CASH_SUBTYPES.includes(w.account.subtype) && !w.account.archived && w.balance < -0.005);
     for (const w of negative.slice(0, 2))
       out.push({ id: 'neg-' + w.account.id, tone: 'neg', text: `Saldo ${w.account.name} negatif (${formatMoney(w.balance)}) — isi saldo awal atau catat pemasukannya.`, to: '/dompet' });
 
     // 6. Dana darurat
-    const em = ratios(b, { from: startOfMonth(addMonths(today, -2)), to: today, label: '' }).find((r) => r.name === 'Cakupan Dana Darurat');
+    const em = ratios(b, { from: startOfMonth(addMonths(today, -2)), to: today, label: '' }).find((r) => r.id === 'emergency_fund');
     if (em && em.value !== null && em.value >= 0 && em.value < 3)
       out.push({ id: 'emergency', tone: 'warn', text: `Dana darurat hanya cukup ${em.value.toFixed(1).replace('.', ',')} bulan beban tunai — sasaran minimal 3–6 bulan.`, to: '/laporan?r=rasio' });
   }

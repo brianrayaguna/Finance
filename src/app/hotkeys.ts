@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ALL_NAV } from './nav';
 import { currentWindowClass } from './breakpoints';
-import { isTypingTarget, layerCount } from '../lib/layers';
+import { isImeComposing, isTypingTarget, layerCount } from '../lib/layers';
 import { usePrefs, useUI } from '../store/ui';
 import { undo, redo } from '../store/history';
 
@@ -16,7 +16,7 @@ export function useGlobalHotkeys() {
       const ui = useUI.getState();
       const prefs = usePrefs.getState();
 
-      if (e.isComposing || e.keyCode === 229) return;
+      if (isImeComposing(e)) return;
       if (mod && k === 'k') {
         if (layerCount() > 0 && !ui.palette) return;
         e.preventDefault();

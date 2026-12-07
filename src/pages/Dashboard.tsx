@@ -17,7 +17,6 @@ import { DashCtx, type DashData } from '../components/dashboard/common';
 import { WIDGETS, widgetSettings } from '../components/dashboard/registry';
 import { EditBar, GallerySheet, WidgetFrame, useWidgetDrag } from '../components/dashboard/Customize';
 import { AttentionStrip } from '../components/dashboard/Focus';
-import { useGoalModal } from '../components/goals/GoalModal';
 
 const sameLayout = (a: DashLayout, b: DashLayout) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -52,7 +51,6 @@ export default function Dashboard() {
   const [draft, setDraft] = useState<DashLayout | null>(null);
   const [gallery, setGallery] = useState(false);
   const [announce, setAnnounce] = useState('');
-  const goalModal = useGoalModal();
   const [dashRef, width] = useWidth<HTMLDivElement>();
 
   const editing = draft !== null;
@@ -261,7 +259,6 @@ export default function Dashboard() {
       {editing && (
         <GallerySheet open={gallery} onClose={() => setGallery(false)} layout={layout} update={update} onAdded={onAdded} onPreset={applyPreset} onReset={reset} />
       )}
-      {goalModal.node}
     </div>
   );
 }

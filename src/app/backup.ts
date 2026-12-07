@@ -61,8 +61,8 @@ export function parseBackupText(text: string): ParsedBackup {
     data: normalized,
     prefs,
     summary: {
-      txCount: rawData.transactions.length,
-      accountCount: rawData.accounts.length,
+      txCount: normalized.transactions.length,
+      accountCount: normalized.accounts.length,
       hasPrefs: Object.keys(prefs).length > 0,
     },
   };

@@ -164,7 +164,7 @@ export function sanitizeNavPrefs(raw: unknown): NavPrefs {
   // 'favorit' & 'rekening' = kelompok khusus sidebar (bukan bagian dari NAV)
   const folded = Array.isArray(r.folded)
     ? [...new Set(r.folded.filter((x): x is string => SIDEBAR_GROUPS.includes(x) || NAV.some((s) => s.id === x)))]
-    : [];
+    : d.folded;
   const tabBar = sanitizeTabBar(r.tabBar);
   const disabledModules = Array.isArray(r.disabledModules)
     ? [...new Set(r.disabledModules.filter((x): x is AppModule => typeof x === 'string' && MODULE_IDS.has(x as AppModule)))]
@@ -173,9 +173,8 @@ export function sanitizeNavPrefs(raw: unknown): NavPrefs {
 }
 
 function sanitizeTabBar(raw: unknown): [TabBarRoute, TabBarRoute, TabBarRoute, TabBarRoute] {
-  const fallback = [...DEFAULT_TAB_BAR] as [TabBarRoute, TabBarRoute, TabBarRoute, TabBarRoute];
-  if (!Array.isArray(raw) || raw.length < 4) return fallback;
-  const slots = raw.slice(0, 4).map((x, i) => (typeof x === 'string' && TAB_SET.has(x) ? (x as TabBarRoute) : fallback[i]));
+  if (!Array.isArray(raw) || raw.length < 4) return [...DEFAULT_TAB_BAR];
+  const slots = raw.slice(0, 4).map((x, i) => (typeof x === 'string' && TAB_SET.has(x) ? (x as TabBarRoute) : DEFAULT_TAB_BAR[i]));
   return [slots[0], slots[1], slots[2], slots[3]];
 }
 

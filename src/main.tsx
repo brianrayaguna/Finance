@@ -7,11 +7,18 @@ import './styles/fonts.css';
 import './styles/uicons.css';
 import './styles/tokens.css';
 import './styles/base.css';
-import './styles/ui.css';
+import './styles/ui/controls.css';
+import './styles/ui/overlays.css';
+import './styles/ui/feedback.css';
+import './styles/ui/misc.css';
 import './styles/widgets.css';
-import './styles/layout.css';
+import './styles/layout/sidebar.css';
+import './styles/layout/topbar.css';
+import './styles/layout/page-responsive.css';
 import './styles/pages/shared.css';
-import './styles/dashboard.css';
+import './styles/dashboard/summary.css';
+import './styles/dashboard/core.css';
+import './styles/dashboard/widgets.css';
 import './styles/utilities.css';
 
 /**

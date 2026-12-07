@@ -197,21 +197,24 @@ export function writeReport(wb: Workbook, ctx: Ctx, report: Report, sheetName: s
   }
   const dataEnd = r - 1;
 
-  const check = (label: string, a: string, bRef: string) => {
+  const rowVal = (k: string, ci = 0) => report.rows.find((row) => row.key === k)?.values[ci] ?? 0;
+  const check = (label: string, a: string, bRef: string, actualDiff: number) => {
     r++;
     const x = ws.getRow(r);
+    const diff = round2(actualDiff);
+    const ok = Math.abs(diff) < 1;
     const lc = x.getCell(labelCol);
     lc.value = label;
     lc.font = font({ italic: true, size: 9.5, color: { argb: INK_3 } });
     const c = x.getCell(firstVal);
-    c.value = { formula: `${a}-${bRef}`, result: 0 };
+    c.value = { formula: `${a}-${bRef}`, result: diff };
     c.numFmt = NUM;
     c.font = font({ italic: true, size: 9.5, color: { argb: INK_3 } });
     c.alignment = { horizontal: 'right' };
     const s = x.getCell(firstVal + 1 <= lastCol ? firstVal + 1 : firstVal);
     if (firstVal + 1 <= lastCol) {
-      s.value = { formula: `IF(ABS(${colL(firstVal)}${r})<1,"✓ Seimbang","✗ Periksa")`, result: '✓ Seimbang' };
-      s.font = font({ bold: true, size: 9.5, color: { argb: POS } });
+      s.value = { formula: `IF(ABS(${colL(firstVal)}${r})<1,"✓ Seimbang","✗ Periksa")`, result: ok ? '✓ Seimbang' : '✗ Periksa' };
+      s.font = font({ bold: true, size: 9.5, color: { argb: ok ? POS : NEG } });
       s.alignment = { horizontal: 'right' };
     }
   };
@@ -219,10 +222,14 @@ export function writeReport(wb: Workbook, ctx: Ctx, report: Report, sheetName: s
     const n = rowOf.get(k);
     return n ? `${colL(firstVal + ci)}${n}` : null;
   };
-  if (report.id === 'balance-sheet' && ref('t-assets') && ref('t-le')) check('Kontrol: Aset − (Liabilitas + Ekuitas)', ref('t-assets')!, ref('t-le')!);
-  if (report.id === 'trial-balance' && ref('t-tb', 0)) check('Kontrol: Debit − Kredit', ref('t-tb', 0)!, ref('t-tb', 1)!);
-  if (report.id === 'cash-flow' && ref('st-op') && ref('ind-total')) check('Kontrol: Metode langsung − tidak langsung', ref('st-op')!, ref('ind-total')!);
-  if (isWS && ref('t-final', 8)) check('Kontrol: Kolom neraca Debit − Kredit', ref('t-final', 8)!, ref('t-final', 9)!);
+  if (report.id === 'balance-sheet' && ref('t-assets') && ref('t-le'))
+    check('Kontrol: Aset − (Liabilitas + Ekuitas)', ref('t-assets')!, ref('t-le')!, rowVal('t-assets') - rowVal('t-le'));
+  if (report.id === 'trial-balance' && ref('t-tb', 0))
+    check('Kontrol: Debit − Kredit', ref('t-tb', 0)!, ref('t-tb', 1)!, rowVal('t-tb', 0) - rowVal('t-tb', 1));
+  if (report.id === 'cash-flow' && ref('st-op') && ref('ind-total'))
+    check('Kontrol: Metode langsung − tidak langsung', ref('st-op')!, ref('ind-total')!, rowVal('st-op') - rowVal('ind-total'));
+  if (isWS && ref('t-final', 8))
+    check('Kontrol: Kolom neraca Debit − Kredit', ref('t-final', 8)!, ref('t-final', 9)!, rowVal('t-final', 8) - rowVal('t-final', 9));
   const fitEndRow = r;
 
   if (report.checks?.length || report.notes?.length) r++;

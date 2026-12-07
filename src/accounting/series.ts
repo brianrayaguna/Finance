@@ -2,14 +2,31 @@
  * Rasio keuangan dan seri deret waktu untuk dasbor serta peta panas kalender.
  */
 import { addDays, addMonths, daysBetween, endOfMonth, formatMonth, isZero, monthsBetween, round2, todayISO } from '../lib/format';
-import { SYS, normalSide } from './coa';
+import { isWallet, normalSide, SYS } from './coa';
 import { activity, bal, balancesAt, positionAt, type Books } from './books';
 import type { Period } from './periods';
 import type { AccountSubtype } from './types';
 
 /* ───────── Rasio keuangan ───────── */
 
+export type RatioId =
+  | 'current_ratio'
+  | 'quick_ratio'
+  | 'cash_ratio'
+  | 'debt_to_asset'
+  | 'debt_to_equity'
+  | 'tie'
+  | 'dsr'
+  | 'net_profit_margin'
+  | 'operating_margin'
+  | 'roa'
+  | 'roe'
+  | 'savings_rate'
+  | 'emergency_fund'
+  | 'wealth_liquidity';
+
 export interface Ratio {
+  id: RatioId;
   group: string;
   name: string;
   value: number | null;
@@ -89,20 +106,20 @@ export function ratios(b: Books, p: Period): Ratio[] {
   const liquidity = div(pos.cash, pos.netWorth);
 
   return [
-    { group: 'Likuiditas', name: 'Rasio Lancar', value: cr, unit: 'x', formula: 'Aset Lancar ÷ Liabilitas Jangka Pendek', benchmark: '≥ 1,5x', status: st(cr, (x) => x >= 1.5, (x) => x >= 1) },
-    { group: 'Likuiditas', name: 'Rasio Cepat', value: qr, unit: 'x', formula: '(Kas + Piutang + Investasi) ÷ Liabilitas Jangka Pendek', benchmark: '≥ 1x', status: st(qr, (x) => x >= 1, (x) => x >= 0.7) },
-    { group: 'Likuiditas', name: 'Rasio Kas', value: cashR, unit: 'x', formula: 'Kas & Setara Kas ÷ Liabilitas Jangka Pendek', benchmark: '≥ 0,5x', status: st(cashR, (x) => x >= 0.5, (x) => x >= 0.2) },
-    { group: 'Solvabilitas', name: 'Rasio Hutang terhadap Aset', value: dar, unit: '%', formula: 'Total Liabilitas ÷ Total Aset', benchmark: '≤ 40%', status: st(dar, (x) => x <= 0.4, (x) => x <= 0.6) },
-    { group: 'Solvabilitas', name: 'Rasio Hutang terhadap Ekuitas', value: der, unit: 'x', formula: 'Total Liabilitas ÷ Total Ekuitas', benchmark: '≤ 1x', status: st(der, (x) => x >= 0 && x <= 1, (x) => x >= 0 && x <= 2) },
-    { group: 'Solvabilitas', name: 'Cakupan Bunga (TIE)', value: tie, unit: 'x', formula: 'EBIT (Laba Bersih + Bunga + Pajak) ÷ Beban Bunga', benchmark: '≥ 3x', status: st(tie, (x) => x >= 3, (x) => x >= 1.5) },
-    { group: 'Solvabilitas', name: 'Rasio Pembayaran Hutang (DSR)', value: dsr, unit: '%', formula: '(Pokok + Bunga Dibayar) ÷ Total Pendapatan', benchmark: '≤ 30%', status: st(dsr, (x) => x <= 0.3, (x) => x <= 0.4) },
-    { group: 'Profitabilitas', name: 'Margin Laba Bersih', value: npm, unit: '%', formula: 'Laba Bersih ÷ Total Pendapatan', benchmark: '≥ 20%', status: st(npm, (x) => x >= 0.2, (x) => x >= 0.05) },
-    { group: 'Profitabilitas', name: 'Margin Operasional', value: opm, unit: '%', formula: '(Pendapatan Utama − Beban Operasional) ÷ Pendapatan Utama', benchmark: '≥ 20%', status: st(opm, (x) => x >= 0.2, (x) => x >= 0.05) },
-    { group: 'Profitabilitas', name: 'Imbal Hasil Aset (ROA)', value: roa, unit: '%', formula: 'Laba Bersih disetahunkan ÷ Total Aset', benchmark: '≥ 5% per tahun', status: st(roa, (x) => x >= 0.05, (x) => x >= 0) },
-    { group: 'Profitabilitas', name: 'Imbal Hasil Ekuitas (ROE)', value: roe, unit: '%', formula: 'Laba Bersih disetahunkan ÷ Total Ekuitas', benchmark: '≥ 10% per tahun', status: st(roe, (x) => x >= 0.1, (x) => x >= 0) },
-    { group: 'Kesehatan Keuangan', name: 'Tingkat Tabungan', value: saving, unit: '%', formula: '(Pendapatan − Beban) ÷ Pendapatan', benchmark: '≥ 20%', status: st(saving, (x) => x >= 0.2, (x) => x >= 0.1) },
-    { group: 'Kesehatan Keuangan', name: 'Cakupan Dana Darurat', value: emergency, unit: 'bulan', formula: 'Kas & Setara Kas ÷ Rata-rata Beban Operasional Tunai per Bulan', benchmark: '≥ 6 bulan', status: st(emergency, (x) => x >= 6, (x) => x >= 3) },
-    { group: 'Kesehatan Keuangan', name: 'Rasio Likuiditas Kekayaan', value: liquidity, unit: '%', formula: 'Kas & Setara Kas ÷ Kekayaan Bersih', benchmark: '≥ 15%', status: st(liquidity, (x) => x >= 0.15, (x) => x >= 0.05) },
+    { id: 'current_ratio', group: 'Likuiditas', name: 'Rasio Lancar', value: cr, unit: 'x', formula: 'Aset Lancar ÷ Liabilitas Jangka Pendek', benchmark: '≥ 1,5x', status: st(cr, (x) => x >= 1.5, (x) => x >= 1) },
+    { id: 'quick_ratio', group: 'Likuiditas', name: 'Rasio Cepat', value: qr, unit: 'x', formula: '(Kas + Piutang + Investasi) ÷ Liabilitas Jangka Pendek', benchmark: '≥ 1x', status: st(qr, (x) => x >= 1, (x) => x >= 0.7) },
+    { id: 'cash_ratio', group: 'Likuiditas', name: 'Rasio Kas', value: cashR, unit: 'x', formula: 'Kas & Setara Kas ÷ Liabilitas Jangka Pendek', benchmark: '≥ 0,5x', status: st(cashR, (x) => x >= 0.5, (x) => x >= 0.2) },
+    { id: 'debt_to_asset', group: 'Solvabilitas', name: 'Rasio Hutang terhadap Aset', value: dar, unit: '%', formula: 'Total Liabilitas ÷ Total Aset', benchmark: '≤ 40%', status: st(dar, (x) => x <= 0.4, (x) => x <= 0.6) },
+    { id: 'debt_to_equity', group: 'Solvabilitas', name: 'Rasio Hutang terhadap Ekuitas', value: der, unit: 'x', formula: 'Total Liabilitas ÷ Total Ekuitas', benchmark: '≤ 1x', status: st(der, (x) => x >= 0 && x <= 1, (x) => x >= 0 && x <= 2) },
+    { id: 'tie', group: 'Solvabilitas', name: 'Cakupan Bunga (TIE)', value: tie, unit: 'x', formula: 'EBIT (Laba Bersih + Bunga + Pajak) ÷ Beban Bunga', benchmark: '≥ 3x', status: st(tie, (x) => x >= 3, (x) => x >= 1.5) },
+    { id: 'dsr', group: 'Solvabilitas', name: 'Rasio Pembayaran Hutang (DSR)', value: dsr, unit: '%', formula: '(Pokok + Bunga Dibayar) ÷ Total Pendapatan', benchmark: '≤ 30%', status: st(dsr, (x) => x <= 0.3, (x) => x <= 0.4) },
+    { id: 'net_profit_margin', group: 'Profitabilitas', name: 'Margin Laba Bersih', value: npm, unit: '%', formula: 'Laba Bersih ÷ Total Pendapatan', benchmark: '≥ 20%', status: st(npm, (x) => x >= 0.2, (x) => x >= 0.05) },
+    { id: 'operating_margin', group: 'Profitabilitas', name: 'Margin Operasional', value: opm, unit: '%', formula: '(Pendapatan Utama − Beban Operasional) ÷ Pendapatan Utama', benchmark: '≥ 20%', status: st(opm, (x) => x >= 0.2, (x) => x >= 0.05) },
+    { id: 'roa', group: 'Profitabilitas', name: 'Imbal Hasil Aset (ROA)', value: roa, unit: '%', formula: 'Laba Bersih disetahunkan ÷ Total Aset', benchmark: '≥ 5% per tahun', status: st(roa, (x) => x >= 0.05, (x) => x >= 0) },
+    { id: 'roe', group: 'Profitabilitas', name: 'Imbal Hasil Ekuitas (ROE)', value: roe, unit: '%', formula: 'Laba Bersih disetahunkan ÷ Total Ekuitas', benchmark: '≥ 10% per tahun', status: st(roe, (x) => x >= 0.1, (x) => x >= 0) },
+    { id: 'savings_rate', group: 'Kesehatan Keuangan', name: 'Tingkat Tabungan', value: saving, unit: '%', formula: '(Pendapatan − Beban) ÷ Pendapatan', benchmark: '≥ 20%', status: st(saving, (x) => x >= 0.2, (x) => x >= 0.1) },
+    { id: 'emergency_fund', group: 'Kesehatan Keuangan', name: 'Cakupan Dana Darurat', value: emergency, unit: 'bulan', formula: 'Kas & Setara Kas ÷ Rata-rata Beban Operasional Tunai per Bulan', benchmark: '≥ 6 bulan', status: st(emergency, (x) => x >= 6, (x) => x >= 3) },
+    { id: 'wealth_liquidity', group: 'Kesehatan Keuangan', name: 'Rasio Likuiditas Kekayaan', value: liquidity, unit: '%', formula: 'Kas & Setara Kas ÷ Kekayaan Bersih', benchmark: '≥ 15%', status: st(liquidity, (x) => x >= 0.15, (x) => x >= 0.05) },
   ];
 }
 
@@ -182,7 +199,7 @@ export function categoryBreakdown(b: Books, from: string, to: string, type: 'exp
 export function walletBalances(b: Books, to = todayISO()) {
   const m = balancesAt(b, to);
   return b.accounts
-    .filter((a) => ['cash', 'bank', 'ewallet', 'investment', 'credit_card'].includes(a.subtype))
+    .filter(isWallet)
     .map((a) => ({ account: a, balance: bal(a, m) }));
 }
 

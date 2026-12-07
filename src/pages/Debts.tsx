@@ -5,7 +5,7 @@ import { useBooks, useToday } from '../hooks/useApp';
 import { useUI, confirm } from '../store/ui';
 import { deleteTransactions, childCount } from '../store/data';
 import { notify } from '../store/history';
-import { debtInfos, AGING_BUCKETS, type DebtInfo } from '../accounting/reports';
+import { agingBucketIndex, debtInfos, AGING_BUCKETS, type DebtInfo } from '../accounting/reports';
 import { formatDate, formatMoney, initials, normalize, relativeDay } from '../lib/format';
 import { PALETTE } from '../lib/icons';
 import { PageHeader, PageTabs } from '../components/layout/Page';
@@ -55,7 +55,7 @@ export default function Debts() {
   const [detail, setDetail] = useState<string | null>(null);
 
   const all = useMemo(() => debtInfos(b.data, today), [b, today]);
-  const ofKind = all.filter((d) => d.kind === kind);
+  const ofKind = useMemo(() => all.filter((d) => d.kind === kind), [all, kind]);
   const list = ofKind.filter((d) => {
     if (status === 'active' && d.status === 'paid') return false;
     if (status === 'paid' && d.status !== 'paid') return false;
@@ -63,7 +63,7 @@ export default function Debts() {
     return true;
   });
 
-  const open = ofKind.filter((d) => d.status !== 'paid');
+  const open = useMemo(() => ofKind.filter((d) => d.status !== 'paid'), [ofKind]);
   const total = open.reduce((s, d) => s + d.remaining, 0);
   const overdue = open.filter((d) => d.status === 'overdue');
   const soon = open.filter((d) => d.daysToDue !== null && d.daysToDue >= 0 && d.daysToDue <= 30);
@@ -71,11 +71,7 @@ export default function Debts() {
 
   const aging = useMemo(() => {
     const buckets = [0, 0, 0, 0, 0];
-    for (const d of open) {
-      const over = d.daysToDue === null ? 0 : -d.daysToDue;
-      const i = over <= 0 ? 0 : over <= 30 ? 1 : over <= 60 ? 2 : over <= 90 ? 3 : 4;
-      buckets[i] += d.remaining;
-    }
+    for (const d of open) buckets[agingBucketIndex(d.daysToDue)] += d.remaining;
     return buckets;
   }, [open]);
   const overdueOf = (k: DebtInfo['kind']) => all.filter((d) => d.kind === k && d.status === 'overdue').length;

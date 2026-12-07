@@ -17,8 +17,6 @@ import { useToday } from '../../hooks/useApp';
 import { usePrefs } from '../../store/ui';
 import { useFieldCtx } from './primitives';
 
-export { monthMatrix };
-
 export function MiniCalendar({
   value,
   onSelect,

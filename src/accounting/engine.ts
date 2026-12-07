@@ -345,8 +345,7 @@ export function assetEntries(asset: FixedAsset, ctx: Ctx, through: string, seqNo
 
   // Pelepasan hanya berlaku bila benar-benar dijurnal (akun penerimaannya masih ada). Tanpa itu aset
   // tetap tercatat di buku, jadi penyusutannya pun tetap berjalan — bukan berhenti diam-diam.
-  const disposed = !!asset.disposal && ctx.acc.has(asset.disposal.accountId) ? disposalStop(asset) : undefined;
-  const stop = disposed;
+  const stop = !!asset.disposal && ctx.acc.has(asset.disposal.accountId) ? disposalStop(asset) : undefined;
   // Penyusutan diposting sampai akhir bulan berjalan. Bila pelepasan dijadwalkan sesudahnya, penyusutan
   // sampai tanggal pelepasan ikut diposting agar jurnal pelepasan (yang memakai akumulasi per tanggal
   // pelepasan) cocok dengan saldo akun akumulasi penyusutan.
@@ -369,7 +368,7 @@ export function assetEntries(asset: FixedAsset, ctx: Ctx, through: string, seqNo
     });
   }
 
-  if (asset.disposal && disposed) {
+  if (stop && asset.disposal) {
     const { date, accountId } = asset.disposal;
     const proceeds = round2(Math.max(0, asset.disposal.proceeds || 0));
     const accum = accumulatedAt(asset, date);
@@ -404,7 +403,7 @@ export function stockEntries(
   item: StockItem | undefined,
   ctx: Ctx,
   allMoves: StockMove[],
-  precomputedAvgCost?: number,
+  precomputedValue?: number,
 ): JournalEntry | null {
   if (!item || !ctx.acc.has(item.inventoryAccountId)) return null;
   if (move.type === 'transfer') return null; // transfer antar lokasi: qty saja, nilai GL tidak berubah
@@ -444,9 +443,10 @@ export function stockEntries(
       description = `Opname naik — ${name}`;
     }
   } else if (move.type === 'out' || (move.type === 'adjust' && signed < 0)) {
-    const avg = precomputedAvgCost ?? avgCostBefore(allMoves, move.id, move.itemId);
-    const qty = Math.abs(signed);
-    const value = round2(qty * avg);
+    const value =
+      precomputedValue !== undefined
+        ? precomputedValue
+        : (computeStock(allMoves).moveValue.get(move.id) ?? round2(Math.abs(signed) * avgCostBefore(allMoves, move.id, move.itemId)));
     if (!(value > 0)) return null;
     const expense = move.type === 'out' ? cogs : adjustAcc;
     lines.push(D(expense, value, 'O', name));
@@ -487,7 +487,7 @@ export function buildJournal(data: AppData): JournalEntry[] {
     const stockSnap = computeStock(rawMoves);
     const moves = sortMoves(rawMoves);
     for (const m of moves) {
-      const e = stockEntries(m, items.get(m.itemId), ctx, moves, stockSnap.beforeAvgCost.get(m.id));
+      const e = stockEntries(m, items.get(m.itemId), ctx, moves, stockSnap.moveValue.get(m.id));
       if (e) entries.push(e);
     }
   }

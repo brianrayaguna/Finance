@@ -4,7 +4,7 @@ import { addTxTo } from '../book';
 import { debtInfos } from '../books';
 import { journalizeTx, makeCtx } from '../engine';
 import { emptyData } from '../normalize';
-import { checkOverdraftWarning, draftToTx, findDuplicateTx, initTxDraft, isRefundIn, validateTxDraft } from '../txEntry';
+import { checkOverdraftWarning, draftToTx, findDuplicateTx, initTxDraft, isRefundIn, txFormLayout, validateTxDraft } from '../txEntry';
 
 describe('pure transaction-entry rules', () => {
   it('enforces period lock, transfer distinct accounts, and debt overpayment guards', () => {
@@ -71,5 +71,31 @@ describe('pure transaction-entry rules', () => {
 
     const dupDraft = initTxDraft(book, undefined, { type: 'expense', date: '2026-03-05', amount: 40_000, accountId: SYS.cash, categoryId: 'acc-food' });
     expect(findDuplicateTx(book, dupDraft)).not.toBeNull();
+  });
+
+  it('derives form field visibility cleanly via txFormLayout', () => {
+    expect(txFormLayout({ mode: 'income', sub: 'new', counter: 'wallet', refund: false })).toMatchObject({
+      isFlow: true,
+      categorySide: 'revenue',
+      showWallet: true,
+      showStockSale: true,
+      positiveTone: true,
+    });
+    expect(txFormLayout({ mode: 'income', sub: 'new', counter: 'wallet', refund: true })).toMatchObject({
+      categorySide: 'expense',
+      showStockSale: false,
+      showQuickCats: false,
+    });
+    expect(txFormLayout({ mode: 'payable', sub: 'new', counter: 'category', refund: false })).toMatchObject({
+      isDebtNew: true,
+      showDebtCategory: true,
+      categorySide: 'expense',
+      showWallet: false,
+    });
+    expect(txFormLayout({ mode: 'receivable', sub: 'writeoff', counter: 'wallet', refund: false })).toMatchObject({
+      isDebtSettle: true,
+      showWallet: false,
+      showInterest: false,
+    });
   });
 });

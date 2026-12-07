@@ -134,8 +134,8 @@ export function StockComboWidget(p: WidgetProps) {
       id="stock"
       tabs={[
         { key: 'moves', label: 'Mutasi', icon: ArrowLeftRight, node: <StockMovesWidget {...p} /> },
-        { key: 'low', label: 'Rendah', icon: TriangleAlert, node: <StockLowWidget {...p} /> },
-        { key: 'summary', label: 'Ringkas', icon: Package, node: <StockSummaryWidget {...p} /> },
+        { key: 'low', label: 'Rendah', icon: TriangleAlert, node: <StockLowWidget /> },
+        { key: 'summary', label: 'Ringkas', icon: Package, node: <StockSummaryWidget /> },
       ]}
     />
   );

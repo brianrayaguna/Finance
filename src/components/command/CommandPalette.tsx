@@ -1,5 +1,4 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import {
   Search,
@@ -25,11 +24,11 @@ import {
 import { ALL_NAV } from '../../app/nav';
 import { useData } from '../../store/data';
 import { usePrefs, useUI } from '../../store/ui';
-import { isImeComposing, useLayer } from '../../lib/layers';
+import { isImeComposing } from '../../lib/layers';
 import { formatDate, formatMoney, normalize } from '../../lib/format';
 import { TX_META } from '../../accounting/engine';
 import { TYPE_LABEL } from '../../accounting/coa';
-import { useDialogTopLayer, useFocusTrap } from '../ui/Modal';
+import { DialogSurface } from '../ui/Modal';
 import { IconTile } from '../ui/primitives';
 import { runTemplate } from '../tx/templates';
 
@@ -64,43 +63,19 @@ export function CommandPalette() {
   const open = useUI((s) => s.palette);
   const setOpen = useUI((s) => s.setPalette);
   const close = () => setOpen(false);
-  const ref = useRef<HTMLDivElement>(null);
-  const backdropDown = useRef(false);
-  const { dlg, present, closing } = useDialogTopLayer(open);
-  useLayer(open, close);
-  useFocusTrap(open, ref, 'input');
 
-  if (!present) return null;
-
-  return createPortal(
-    <dialog
-      ref={dlg}
-      className={`palette-dialog${closing ? ' is-closing' : ''}`}
-      aria-modal="true"
-      aria-label="Cari transaksi, akun, atau perintah"
-      onCancel={(e) => {
-        // Escape dikelola terpusat oleh useLayer (LIFO).
-        e.preventDefault();
-      }}
-      onClose={() => {
-        if (open) close();
-      }}
+  return (
+    <DialogSurface
+      open={open}
+      onClose={close}
+      dialogClassName="palette-dialog"
+      backdropClassName="modal-backdrop palette-backdrop"
+      panelClassName="palette"
+      ariaLabel="Cari transaksi, akun, atau perintah"
+      initialFocus="input"
     >
-      <div
-        className="modal-backdrop palette-backdrop"
-        onPointerDown={(e) => {
-          backdropDown.current = e.target === e.currentTarget;
-        }}
-        onClick={(e) => {
-          if (open && backdropDown.current && e.target === e.currentTarget) close();
-          backdropDown.current = false;
-        }}
-      />
-      <div ref={ref} className="palette">
-        <PaletteBody onClose={close} />
-      </div>
-    </dialog>,
-    document.body,
+      <PaletteBody onClose={close} />
+    </DialogSurface>
   );
 }
 

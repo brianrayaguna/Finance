@@ -5,14 +5,12 @@ import { useTransformFrom } from '../../lib/motion';
 
 export function Tooltip({
   label,
-  kbd,
   side = 'bottom',
   delay = 450,
   disabled,
   children,
 }: {
   label: ReactNode;
-  kbd?: string[];
   side?: 'bottom' | 'top' | 'right';
   delay?: number;
   disabled?: boolean;
@@ -90,7 +88,7 @@ export function Tooltip({
     left = Math.max(8, Math.min(left, vw - w - 8));
     top = Math.max(8, Math.min(top, vh - h - 8));
     setCoords((c) => (c && Math.abs(c.left - left) < 0.5 && Math.abs(c.top - top) < 0.5 ? c : { left, top }));
-  }, [anchor, side, label, kbd]);
+  }, [anchor, side, label]);
 
   const triggerNode = isValidElement(children)
     ? cloneElement(children as React.ReactElement<Record<string, unknown>>, {
@@ -138,15 +136,6 @@ export function Tooltip({
               exit={{ opacity: 0, transition: { duration: 0.08 } }}
             >
               <span>{label}</span>
-              {kbd && kbd.length > 0 && (
-                <span className="tip-kbd">
-                  {kbd.map((k, i) => (
-                    <kbd key={i} className="kbd">
-                      {k}
-                    </kbd>
-                  ))}
-                </span>
-              )}
             </motion.div>
           )}
         </AnimatePresence>,

@@ -21,14 +21,16 @@ const METRICS = ['offScaleMedia', 'important', 'fixedHeight', 'inlineStyle'];
 
 /** Media query yang memakai lebar di luar batas kelas ukuran jendela, dengan nomor barisnya. */
 export function offScaleMedia(css) {
+  const code = css.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' '));
   const found = [];
-  for (const m of css.matchAll(/@media([^{]*)\{/g)) {
+  for (const m of code.matchAll(/@media([^{]*)\{/g)) {
     const prelude = m[1];
     if (!/width/.test(prelude)) continue;
     const legacy = /\b(?:min|max)-width\b/.test(prelude);
     const values = [...prelude.matchAll(/(\d+(?:\.\d+)?)px/g)].map((v) => Number(v[1]));
-    if (legacy || values.some((v) => !WINDOW_BOUNDS.has(v))) {
-      found.push({ line: css.slice(0, m.index).split('\n').length, query: prelude.trim() });
+    const nonPx = /\d+(?:\.\d+)?(?:r?em|ch|vw|svw|dvw)\b/.test(prelude);
+    if (legacy || nonPx || values.some((v) => !WINDOW_BOUNDS.has(v))) {
+      found.push({ line: code.slice(0, m.index).split('\n').length, query: prelude.trim() });
     }
   }
   return found;

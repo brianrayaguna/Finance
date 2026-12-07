@@ -21,7 +21,11 @@ self.addEventListener('activate', function (event) {
       .then(function () { return self.registration.unregister(); })
       .then(function () { return self.clients.matchAll({ type: 'window' }); })
       .then(function (clients) {
-        clients.forEach(function (client) { client.navigate(client.url); });
+        return Promise.all(
+          clients.map(function (client) {
+            return 'navigate' in client ? client.navigate(client.url).catch(function () {}) : undefined;
+          }),
+        );
       })
   );
 });
@@ -47,7 +51,6 @@ export default defineConfig(({ mode }) => ({
       disable: mode === 'native',
       registerType: 'autoUpdate',
       injectRegister: 'auto',
-      includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       manifest: {
         name: 'Keuanganku',
         short_name: 'Keuanganku',
@@ -57,7 +60,6 @@ export default defineConfig(({ mode }) => ({
         start_url: '/',
         scope: '/',
         display: 'standalone',
-        orientation: 'portrait-primary',
         background_color: '#F5F5F7',
         theme_color: '#F5F5F7',
         icons: [
@@ -87,15 +89,22 @@ export default defineConfig(({ mode }) => ({
       },
       workbox: {
         navigateFallback: '/index.html',
+        navigateFallbackDenylist: [/^\/webview-update\.html$/, /^\/assets\//],
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
-        // exceljs (±1 MB) hanya untuk ekspor; diambil saat dibutuhkan, bukan saat instal pertama.
-        // webview-update.html hanya dipakai APK (server.errorPath di capacitor.config.ts).
-        globIgnores: ['**/excel-*.js', 'webview-update.html'],
+        // exceljs (±1 MB) dan recharts (±415 KB) tetap lazy; diambil saat dibutuhkan, bukan saat instal awal.
+        // inter-latin-ext tidak dipakai bahasa Indonesia; webview-update.html khusus APK; pwa-*.png otomatis dari manifest.
+        globIgnores: [
+          '**/excel-*.js',
+          '**/RechartsCharts-*.js',
+          '**/inter-latin-ext-*.woff2',
+          'webview-update.html',
+          'pwa-*.png',
+        ],
         runtimeCaching: [
           {
-            urlPattern: /\/assets\/excel-.*\.js$/,
+            urlPattern: /\/assets\/(?:excel|RechartsCharts)-.*\.js$/,
             handler: 'CacheFirst',
-            options: { cacheName: 'keuanganku-excel', expiration: { maxEntries: 2 } },
+            options: { cacheName: 'keuanganku-lazy', expiration: { maxEntries: 4 } },
           },
         ],
       },
@@ -105,19 +114,20 @@ export default defineConfig(({ mode }) => ({
   build: {
     // Batas bawah mengikuti fitur CSS yang dipakai (color-mix, oklch, :has, container query).
     // APK menolak WebView di bawah 111 lewat android.minWebViewVersion di capacitor.config.ts.
-    target: ['es2020', 'chrome111', 'safari16.4', 'firefox113', 'edge111'],
-    cssTarget: ['chrome111', 'safari16.4', 'firefox113', 'edge111'],
-    chunkSizeWarningLimit: 2000,
+    target: ['es2020', 'chrome111', 'safari16.4', 'firefox121', 'edge111'],
+    cssTarget: ['chrome111', 'safari16.4', 'firefox121', 'edge111'],
+    chunkSizeWarningLimit: 1100,
     sourcemap: false,
     rollupOptions: {
       output: {
         manualChunks(id) {
-          if (!id.includes('node_modules')) return;
+          const norm = id.replace(/\\/g, '/');
+          if (!norm.includes('node_modules')) return;
           // recharts sengaja tidak dipaksa ke chunk sendiri: chunk manual ikut menampung helper bersama
           // sehingga terunduh & di-parse saat start. Biarkan ikut chunk lazy RechartsCharts.
           // framer-motion juga tidak dipaksa: fiturnya (domMax) dimuat lazy lewat <LazyMotion>.
-          if (id.includes('/react-router')) return 'vendor-router';
-          if (id.includes('/react-dom/') || id.includes('/react/') || id.includes('/scheduler/')) return 'vendor-react';
+          if (norm.includes('/react-router')) return 'vendor-router';
+          if (norm.includes('/react-dom/') || norm.includes('/react/') || norm.includes('/scheduler/')) return 'vendor-react';
         },
       },
     },

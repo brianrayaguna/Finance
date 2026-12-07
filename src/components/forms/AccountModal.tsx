@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Trash2, Archive, ArchiveRestore } from '../../lib/glyphs';
-import { SUBTYPE_META, WALLET_PRESETS, WALLET_SUBTYPES, TYPE_LABEL, nextCode } from '../../accounting/coa';
+import { SUBTYPE_META, WALLET_PRESETS, WALLET_SUBTYPES, TYPE_LABEL, nextCode, normalSide } from '../../accounting/coa';
 import type { Account, AccountSubtype, AccountType } from '../../accounting/types';
 import {
   accountUsage,
@@ -159,7 +159,7 @@ export function AccountModal({
       open={open}
       onClose={onClose}
       title={title}
-      subtitle={simple ? SUBTYPE_META[subtype].label : `${SUBTYPE_META[subtype].label}, saldo normal ${['asset', 'expense'].includes(SUBTYPE_META[subtype].type) && subtype !== 'accum_depreciation' ? 'debit' : 'kredit'}`}
+      subtitle={simple ? SUBTYPE_META[subtype].label : `${SUBTYPE_META[subtype].label}, saldo normal ${normalSide({ type: SUBTYPE_META[subtype].type, subtype }) === 'debit' ? 'debit' : 'kredit'}`}
       icon={<IconTile icon={icon} color={color} size="lg" solid />}
       size="lg"
       headerExtra={

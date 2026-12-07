@@ -1,0 +1,296 @@
+@layer layout {
+/* ───────── Kolom utama ───────── */
+.main {
+  position: relative;
+  margin-left: var(--sw);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--canvas);
+  transition: margin-left var(--dur-3) var(--ease-out);
+}
+
+/* ───────── Bilah atas ───────── */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  height: var(--topbar-total);
+  padding: var(--safe-top) calc(var(--page-x) + var(--safe-right)) 0 calc(var(--page-x) + var(--safe-left));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-7);
+  border-bottom: 1px solid transparent;
+  transition: border-color var(--dur-3) var(--ease), background-color var(--dur-3) var(--ease);
+}
+.topbar::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--glass);
+  opacity: 0;
+  transition: opacity var(--dur-3) var(--ease);
+}
+@media (hover: hover) and (width >= 1024px) {
+  :root:not([data-perf='lite']) .topbar::before {
+    backdrop-filter: blur(16px) saturate(180%);
+    -webkit-backdrop-filter: blur(16px) saturate(180%);
+  }
+}
+.topbar.scrolled {
+  border-bottom-color: var(--line);
+}
+.topbar.scrolled::before {
+  opacity: 1;
+}
+.tb-logo {
+  display: none;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.tb-logo:focus-visible {
+  outline: 2px solid var(--accent-ink);
+  outline-offset: 2px;
+}
+.tb-left {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-width: 0;
+  flex: 1;
+}
+/* Pemilih bulan di bilah atas (hanya ponsel, halaman Ringkasan) */
+.tb-month {
+  display: none;
+}
+/* Jejak halaman */
+.crumbs {
+  min-width: 0;
+}
+.crumb-back {
+  display: none;
+}
+.crumbs ol {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-md);
+  min-width: 0;
+}
+.crumbs li {
+  white-space: nowrap;
+  color: var(--text-3);
+}
+.crumbs li + li::before {
+  content: '/';
+  margin-right: var(--space-3);
+  color: var(--text-4);
+  font-weight: 300;
+}
+.crumbs .current {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text);
+  font-weight: 600;
+}
+.crumbs a {
+  color: var(--text-2);
+  border-radius: 4px;
+}
+.crumbs a:hover {
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.tb-right {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: none;
+}
+/* Ikon cari di bilah atas hanya di compact; rail dan sidebar penuh sudah memuatnya */
+.topbar .tb-search-icon {
+  display: none;
+}
+/* Lonceng pengingat */
+.tb-bell {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  color: var(--text-2);
+}
+.tb-bell.on {
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+}
+.tb-count {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  min-width: 17px;
+  min-height: 17px;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-pill);
+  display: grid;
+  place-items: center;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+  background: var(--warn);
+  box-shadow: 0 0 0 2px var(--canvas);
+}
+.tb-count.neg {
+  background: var(--neg);
+}
+:root[data-theme='dark'] .tb-count {
+  color: #111112;
+}
+/* Daftar pengingat */
+.rem {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-height: min(70vh, 460px);
+  overflow: hidden;
+}
+/* Popover sudah membatasi tinggi — rem mengisi sisa, gulir hanya di .rem-list */
+.popover > .rem {
+  max-height: none;
+  flex: 1 1 auto;
+}
+.rem-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-5) var(--space-6) var(--space-4);
+  border-bottom: 1px solid var(--line);
+  font-size: var(--fs-md);
+  flex: none;
+}
+.rem-head .muted {
+  font-size: var(--fs-xs);
+}
+.rem-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  padding: var(--space-2);
+}
+.rem-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 9px 8px;
+  border-radius: var(--radius);
+  text-align: left;
+  transition: background var(--dur-1);
+}
+.rem-item:hover,
+.rem-item:focus-visible {
+  background: var(--fill);
+}
+.rem-item .grow {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 1px;
+}
+.rem-item strong {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--text);
+}
+.rem-item[data-tone='neg'] .rem-when {
+  color: var(--neg);
+  font-weight: 600;
+}
+.rem-item[data-tone='warn'] .rem-when {
+  color: var(--warn);
+  font-weight: 600;
+}
+.rem-item .muted {
+  font-size: var(--fs-xs);
+}
+.rem-chev {
+  font-size: 0.9375rem;
+  color: var(--text-4);
+  flex: none;
+}
+.rem-empty {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  padding: 18px 16px 20px;
+  font-size: var(--fs-sm);
+  color: var(--text-3);
+}
+.rem-empty .fi {
+  font-size: var(--icon-md);
+  flex: none;
+}
+.tb-cluster {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.tb-btn {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  color: var(--text-2);
+  transition: background var(--dur-1), color var(--dur-1), transform var(--dur-1);
+}
+@media (hover: hover) {
+  .tb-btn:hover:not(:disabled) {
+    background: var(--fill-2);
+    color: var(--text);
+  }
+}
+.tb-btn:active:not(:disabled) {
+  background: var(--fill-2);
+  transform: scale(0.92);
+}
+.tb-btn:disabled {
+  opacity: 0.32;
+}
+.tb-btn.on {
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+}
+.tb-btn .fi {
+  font-size: var(--icon-md);
+}
+.tb-sep {
+  width: 1px;
+  height: 18px;
+  background: var(--line-2);
+  margin: 0 3px;
+}
+}

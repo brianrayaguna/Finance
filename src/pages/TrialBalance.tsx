@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Download, CircleCheck, TriangleAlert } from '../lib/glyphs';
 import { useBooks, useToday } from '../hooks/useApp';
-import { toast } from '../store/ui';
+import { useExcelExport } from '../hooks/useExcelExport';
 import { TYPE_LABEL } from '../accounting/coa';
 import { trialBalance } from '../accounting/reports';
 import { checkIntegrity } from '../accounting/integrity';
@@ -18,7 +18,7 @@ export default function TrialBalance() {
   const today = useToday();
   const nav = useNavigate();
   const [to, setTo] = useState(today);
-  const [exporting, setExporting] = useState(false);
+  const { exporting, run: runExport } = useExcelExport();
   const rep = useMemo(() => trialBalance(b, to, b.data.profile.entityName), [b, to]);
   const rows = rep.rows.filter((r) => r.kind === 'account');
   const total = rep.rows.find((r) => r.kind === 'grandtotal');
@@ -27,18 +27,7 @@ export default function TrialBalance() {
 
   let lastType = '';
 
-  const doExport = async () => {
-    setExporting(true);
-    try {
-      const { exportReports } = await import('../export/excel');
-      await exportReports(b, [rep], `Neraca Saldo ${to}`);
-    } catch (e) {
-      console.error(e);
-      toast('Ekspor gagal', { tone: 'danger' });
-    } finally {
-      setExporting(false);
-    }
-  };
+  const doExport = () => runExport(({ exportReports }) => exportReports(b, [rep], `Neraca Saldo ${to}`));
 
   return (
     <div>

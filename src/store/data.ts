@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { SYS } from '../accounting/coa';
 import { lockViolations } from '../accounting/lock';
-import { budgetKind, budgetTargetKey, emptyData, isValidData, journalAmount, normalizeData } from '../accounting/normalize';
+import { emptyData, isValidData, journalAmount, normalizeData } from '../accounting/normalize';
 import {
   accountUsageIn,
   addAccountTo,
@@ -31,13 +31,11 @@ import {
 } from '../accounting/book';
 import {
   addPurchaseOrderTo,
-  addStockBatchTo,
   addStockCategoryTo,
   addStockItemTo,
   addStockLocationTo,
   addStockMoveTo,
   deletePurchaseOrderFrom,
-  deleteStockCategoryFrom,
   deleteStockItemFrom,
   deleteStockLocationFrom,
   deleteStockMoveFrom,
@@ -45,8 +43,6 @@ import {
   updatePurchaseOrderIn,
   updateStockCategoryIn,
   updateStockItemIn,
-  updateStockLocationIn,
-  updateStockMoveIn,
 } from '../accounting/stockMutations';
 import type {
   Account,
@@ -57,10 +53,8 @@ import type {
   Goal,
   Profile,
   PurchaseOrder,
-  StockBatch,
   StockCategory,
   StockItem,
-  StockLocation,
   StockMove,
   Transaction,
   TxTemplate,
@@ -70,7 +64,7 @@ import { toast } from './ui';
 import { deferStorage } from './deferred';
 import { createSafeJsonStorage } from './storage';
 
-export { budgetKind, budgetTargetKey, canDuplicateTransaction, emptyData, isValidData, journalAmount, normalizeData, SYS };
+export { canDuplicateTransaction, emptyData, isValidData, journalAmount, normalizeData, SYS };
 export type { TxInput };
 
 interface Snapshot {
@@ -98,7 +92,7 @@ interface DataState {
 
 const HISTORY = 80;
 
-const safeStorage = createSafeJsonStorage<DataState>('neraca.data', () => {
+const safeStorage = createSafeJsonStorage<Pick<DataState, 'data'>>('neraca.data', () => {
   toast('Penyimpanan lokal penuh', {
     tone: 'danger',
     detail: 'Ekspor cadangan JSON di Pengaturan agar perubahan tidak hilang saat tab ditutup.',
@@ -180,7 +174,7 @@ export const useData = create<DataState>()(
       name: 'neraca.data',
       version: 1,
       storage: dataStorage,
-      partialize: (s) => ({ data: s.data }) as unknown as DataState,
+      partialize: (s) => ({ data: s.data }),
       merge: (persisted, current) => {
         try {
           const p = persisted as Partial<DataState> | undefined;
@@ -258,16 +252,6 @@ export const deleteAccount = (id: string) => commitIf('Hapus akun', (s) => delet
 export const updateWallet = (id: string, patch: Partial<Account>, opening: { amount: number; date: string }, label = 'Ubah dompet') =>
   commit(label, (s) => updateWalletIn(s, id, patch, opening));
 
-export function setOpeningBalance(accountId: string, amount: number, date: string, label = 'Saldo awal') {
-  const existing = getData().transactions.find((t) => t.type === 'opening' && t.accountId === accountId);
-  if (existing) {
-    if (!amount) return deleteTransactions([existing.id], label);
-    return updateTransaction(existing.id, { amount, date }, label);
-  }
-  if (!amount) return null;
-  return addTransaction({ type: 'opening', date, amount, accountId, description: '' }, label).historyId;
-}
-
 export const createWallet = (input: Omit<Account, 'id' | 'code' | 'createdAt' | 'type'> & { opening?: number; openingDate?: string }) =>
   commitWith('Tambah dompet', (s) => createWalletIn(s, input));
 
@@ -297,22 +281,16 @@ export const addStockCategory = (input: { name: string; icon?: string; color?: s
   commitWith('Tambah kategori stok', (s) => addStockCategoryTo(s, input));
 export const updateStockCategory = (id: string, patch: Partial<StockCategory>, label = 'Ubah kategori stok') =>
   commit(label, (s) => updateStockCategoryIn(s, id, patch));
-export const deleteStockCategory = (id: string) => commit('Hapus kategori stok', (s) => deleteStockCategoryFrom(s, id));
 
 export const addStockItem = (input: Omit<StockItem, 'id' | 'createdAt'>) => commitWith('Tambah barang', (s) => addStockItemTo(s, input));
 export const updateStockItem = (id: string, patch: Partial<StockItem>, label = 'Ubah barang') => commit(label, (s) => updateStockItemIn(s, id, patch));
 export const deleteStockItem = (id: string) => commit('Hapus barang', (s) => deleteStockItemFrom(s, id));
 
 export const addStockLocation = (name: string) => commitWith('Tambah lokasi stok', (s) => addStockLocationTo(s, name));
-export const updateStockLocation = (id: string, patch: Partial<StockLocation>, label = 'Ubah lokasi stok') =>
-  commit(label, (s) => updateStockLocationIn(s, id, patch));
 export const deleteStockLocation = (id: string) => commitIf('Hapus lokasi stok', (s) => deleteStockLocationFrom(s, id));
 
-export const addStockBatch = (input: Omit<StockBatch, 'id' | 'createdAt'>) => commitWith('Tambah batch stok', (s) => addStockBatchTo(s, input));
 export const addStockMove = (input: Omit<StockMove, 'id' | 'ref' | 'createdAt'> & { ref?: string }) =>
   commitWith('Mutasi stok', (s) => addStockMoveTo(s, input));
-export const updateStockMove = (id: string, patch: Partial<StockMove>, label = 'Ubah mutasi stok') =>
-  commit(label, (s) => updateStockMoveIn(s, id, patch));
 export const deleteStockMove = (id: string) => commit('Hapus mutasi stok', (s) => deleteStockMoveFrom(s, id));
 
 export const addPurchaseOrder = (input: Omit<PurchaseOrder, 'id' | 'ref' | 'createdAt' | 'updatedAt'> & { ref?: string }) =>

@@ -80,7 +80,7 @@ export const isWallet = (a?: Account) => !!a && WALLET_SUBTYPES.includes(a.subty
 export const isPL = (a?: Account) => !!a && (a.type === 'revenue' || a.type === 'expense');
 
 /** Saldo normal: debit untuk aset/beban/prive; kredit untuk liabilitas/ekuitas/pendapatan/akumulasi penyusutan. */
-export function normalSide(a: Account): 'debit' | 'credit' {
+export function normalSide(a: Pick<Account, 'type' | 'subtype'>): 'debit' | 'credit' {
   if (a.subtype === 'accum_depreciation') return 'credit';
   if (a.subtype === 'drawing') return 'debit';
   return a.type === 'asset' || a.type === 'expense' ? 'debit' : 'credit';

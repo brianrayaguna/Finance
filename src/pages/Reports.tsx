@@ -13,7 +13,8 @@ import {
   TriangleAlert,
 } from '../lib/glyphs';
 import { useBooks, useToday } from '../hooks/useApp';
-import { toast, usePrefs } from '../store/ui';
+import { useExcelExport } from '../hooks/useExcelExport';
+import { usePrefs } from '../store/ui';
 import { buildReport, ratios, type Ratio } from '../accounting/reports';
 import { resolveBounds } from '../accounting/periods';
 import { formatDate, formatRatio, periodLabel } from '../lib/format';
@@ -27,8 +28,6 @@ import { ReportView } from '../components/report/ReportView';
 import { REPORTS, type ReportKey } from '../app/reports';
 import '../styles/pages/reports.css';
 
-export { REPORTS, buildReport, type ReportKey };
-
 export default function Reports() {
   const tf = useTransformFrom();
   const b = useBooks();
@@ -39,7 +38,7 @@ export default function Reports() {
   const reportPreset = usePrefs((s) => s.reportPreset);
   const [period, setPeriod] = useState<PeriodValue>(() => resolvePreset(reportPreset, b.fyStartMonth, today));
   const [compare, setCompare] = useState(false);
-  const [exporting, setExporting] = useState(false);
+  const { exporting, run: runExport } = useExcelExport();
   const [pack, setPack] = useState(params.get('ekspor') === '1');
 
   useEffect(() => {
@@ -60,34 +59,18 @@ export default function Reports() {
 
   const select = (k: ReportKey) => setParams({ r: k }, { replace: true });
 
-  const exportOne = async () => {
-    setExporting(true);
-    try {
-      const { exportReports, exportRatios } = await import('../export/excel');
+  const exportOne = () =>
+    runExport(async ({ exportReports, exportRatios }) => {
       if (key === 'rasio') await exportRatios(b, ratioList, { from, to: asOf });
       else if (report) await exportReports(b, [report], `${meta.label} ${describePeriod(period)}`);
-    } catch (e) {
-      console.error(e);
-      toast('Ekspor gagal', { tone: 'danger' });
-    } finally {
-      setExporting(false);
-    }
-  };
+    });
 
   /** Daftar transaksi periode terpilih (sebelumnya diunduh dari halaman Transaksi). */
-  const exportTx = async () => {
-    setExporting(true);
-    try {
-      const { exportTransactions } = await import('../export/excel');
+  const exportTx = () =>
+    runExport(async ({ exportTransactions }) => {
       const rows = b.data.transactions.filter((t) => t.date >= from && t.date <= asOf).sort((x, y) => y.date.localeCompare(x.date));
       await exportTransactions(b, rows, { from, to: asOf });
-    } catch (e) {
-      console.error(e);
-      toast('Ekspor gagal', { tone: 'danger' });
-    } finally {
-      setExporting(false);
-    }
-  };
+    });
 
   return (
     <div className="reports-page">
@@ -164,8 +147,6 @@ export default function Reports() {
   );
 }
 
-const fmtRatio = (r: Ratio) => formatRatio(r.value, r.unit);
-
 function RatiosView({ list, from, to, entity }: { list: Ratio[]; from: string; to: string; entity: string }) {
   const groups = [...new Set(list.map((r) => r.group))];
   const statusLabel = { good: 'Sehat', warn: 'Perlu perhatian', bad: 'Lemah', na: 'Tidak tersedia' };
@@ -192,7 +173,7 @@ function RatiosView({ list, from, to, entity }: { list: Ratio[]; from: string; t
                       {statusLabel[r.status]}
                     </Badge>
                   </div>
-                  <div className="rc-value num">{fmtRatio(r)}</div>
+                  <div className="rc-value num">{formatRatio(r.value, r.unit)}</div>
                   <div className="rc-formula">{r.formula}</div>
                   <div className="rc-bench">Acuan {r.benchmark}</div>
                 </div>
@@ -229,7 +210,7 @@ function PackModal({ onClose, initialPeriod }: { onClose: () => void; initialPer
   const [period, setPeriod] = useState(initialPeriod);
   const [compare, setCompare] = useState(true);
   const [sel, setSel] = useState<Set<string>>(new Set(PACK_ITEMS.map((i) => i.key)));
-  const [busy, setBusy] = useState(false);
+  const { exporting: busy, run: runExport } = useExcelExport();
   const [mode, setMode] = useState<'all' | 'main'>('all');
 
   const setPreset = (m: 'all' | 'main') => {
@@ -238,19 +219,12 @@ function PackModal({ onClose, initialPeriod }: { onClose: () => void; initialPer
   };
 
   const run = async () => {
-    setBusy(true);
-    try {
-      const { exportPackage } = await import('../export/excel');
+    const ok = await runExport(async ({ exportPackage }) => {
       const from = period.preset === 'all' ? (b.entries[0]?.date ?? today) : period.from;
       const to = period.preset === 'all' ? today : period.to;
       await exportPackage(b, { from, to, compare, include: sel });
-      onClose();
-    } catch (e) {
-      console.error(e);
-      toast('Ekspor gagal', { tone: 'danger' });
-    } finally {
-      setBusy(false);
-    }
+    });
+    if (ok) onClose();
   };
 
   const groups = [...new Set(PACK_ITEMS.map((i) => i.group))];

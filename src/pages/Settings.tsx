@@ -2,28 +2,18 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, NavLink, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { SlidePill } from '../components/ui/SlidePill';
 import { isLowEndDevice } from '../lib/perf';
-import { chooseSaveFolder, defaultFolderLabel, isNativeApp, resetSaveFolder } from '../lib/saveFile';
+import { isNativeApp } from '../lib/saveFile';
 import {
   Download,
   Upload,
   FlaskConical,
   RotateCcw,
   Keyboard,
-  Check,
   HardDrive,
-  ShieldCheck,
-  ShieldAlert,
   LayoutDashboard,
-  Star,
-  Eye,
-  EyeOff,
-  GripVertical,
   Lock,
   ChevronRight,
-  Folder,
 } from '../lib/glyphs';
-import { checkIntegrity } from '../accounting/integrity';
-import type { AppData } from '../accounting/types';
 import { useData, updateProfile, replaceData, resetAll, getData } from '../store/data';
 import { buildSampleData } from '../store/sample';
 import {
@@ -34,28 +24,13 @@ import {
   ACCENTS,
   LANDING_OPTIONS,
   REPORT_PRESET_OPTIONS,
-  type SaveKind,
   type ThemeMode,
 } from '../store/ui';
 import { SETTINGS_SECTIONS } from '../app/settings';
-import {
-  APP_MODULES,
-  DEFAULT_TAB_BAR,
-  NAV,
-  SIMPLE_HIDDEN,
-  TAB_BAR_CANDIDATES,
-  TAB_SHORT_LABEL,
-  defaultNavPrefs,
-  disabledRoutes,
-  navLabel,
-  orderedItems,
-  type AppModule,
-  type TabBarRoute,
-} from '../app/nav';
+import { disabledRoutes, navLabel } from '../app/nav';
 import { APP_VERSION, downloadBackup, parseBackupText } from '../app/backup';
 import { describePeriod } from '../components/ui/PeriodPicker';
 import { DatePicker } from '../components/ui/DatePicker';
-import { Tooltip } from '../components/ui/Tooltip';
 import { notify } from '../store/history';
 import { MONTHS, addMonths, endOfMonth, formatDate, isoFromTs, startOfMonth, todayISO } from '../lib/format';
 import { PageHeader } from '../components/layout/Page';
@@ -64,365 +39,13 @@ import { Select } from '../components/ui/Select';
 import { Segmented } from '../components/ui/Segmented';
 import { LogoMark } from '../components/brand/Logo';
 import { DiagnosticsPanel } from '../components/settings/DiagnosticsPanel';
+import { NavSettings } from '../components/settings/NavSettings';
+import { IntegrityPanel, Row, SaveLocationRows, SectionHead, ThemeTile } from '../components/settings/SettingsParts';
 import { useIsDark, useWindowClass } from '../hooks/useApp';
 import { isImeComposing, modKey } from '../lib/layers';
 import '../styles/pages/settings.css';
 
-const SECTIONS = SETTINGS_SECTIONS;
-const SECTION_IDS = new Set(SECTIONS.map((s) => s.id));
-
-/** Seret baris menu untuk mengubah urutan dalam satu kelompok. */
-function useNavRowDrag(onMove: (secId: string, from: string, to: string, after: boolean) => boolean) {
-  const [dragId, setDragId] = useState<string | null>(null);
-  const stopRef = useRef<(() => void) | null>(null);
-  const moveRef = useRef(onMove);
-  moveRef.current = onMove;
-
-  useEffect(() => () => stopRef.current?.(), []);
-
-  const start = (secId: string, route: string, e: React.PointerEvent<HTMLElement>) => {
-    if (e.button !== 0) return;
-    e.preventDefault();
-    stopRef.current?.();
-    let lock = 0;
-    const onMovePtr = (ev: PointerEvent) => {
-      if (performance.now() < lock) return;
-      const hit = document
-        .elementsFromPoint(ev.clientX, ev.clientY)
-        .find(
-          (el): el is HTMLElement =>
-            el instanceof HTMLElement && !!el.dataset.navRoute && el.dataset.navSec === secId && el.dataset.navRoute !== route,
-        );
-      if (!hit?.dataset.navRoute) return;
-      const r = hit.getBoundingClientRect();
-      const after = ev.clientY > r.top + r.height / 2;
-      if (moveRef.current(secId, route, hit.dataset.navRoute, after)) lock = performance.now() + 160;
-    };
-    const stop = () => {
-      window.removeEventListener('pointermove', onMovePtr);
-      window.removeEventListener('pointerup', stop);
-      window.removeEventListener('pointercancel', stop);
-      document.body.classList.remove('dragging-nav');
-      stopRef.current = null;
-      setDragId(null);
-    };
-    window.addEventListener('pointermove', onMovePtr);
-    window.addEventListener('pointerup', stop);
-    window.addEventListener('pointercancel', stop);
-    document.body.classList.add('dragging-nav');
-    stopRef.current = stop;
-    setDragId(route);
-  };
-
-  return { dragId, start };
-}
-
-/** Atur tab bawah, modul, dan menu sidebar. */
-function NavSettings() {
-  const nav = usePrefs((s) => s.nav);
-  const mode = usePrefs((s) => s.mode);
-  const setNav = usePrefs((s) => s.setNav);
-  const landing = usePrefs((s) => s.landing);
-  const setPrefs = usePrefs((s) => s.set);
-  const hidden = new Set(nav.hidden);
-  const pinned = new Set(nav.pinned);
-  const modOff = disabledRoutes(nav.disabledModules ?? []);
-  const tabBar = nav.tabBar?.length === 4 ? nav.tabBar : DEFAULT_TAB_BAR;
-  const disabled = new Set(nav.disabledModules ?? []);
-  const toggle = (key: 'hidden' | 'pinned', to: string) =>
-    setNav((n) => ({ ...n, [key]: n[key].includes(to) ? n[key].filter((x) => x !== to) : [...n[key], to] }));
-  const reorder = (secId: string, from: string, to: string, after: boolean) => {
-    let changed = false;
-    setNav((n) => {
-      const sec = NAV.find((s) => s.id === secId);
-      if (!sec) return n;
-      const prev = orderedItems(sec, n).map((i) => i.to);
-      const fromI = prev.indexOf(from);
-      const toI0 = prev.indexOf(to);
-      if (fromI < 0 || toI0 < 0 || from === to) return n;
-      const list = [...prev];
-      list.splice(fromI, 1);
-      const toI = list.indexOf(to);
-      if (toI < 0) return n;
-      list.splice(after ? toI + 1 : toI, 0, from);
-      if (list.every((x, i) => x === prev[i])) return n;
-      changed = true;
-      return { ...n, order: { ...n.order, [secId]: list } };
-    });
-    return changed;
-  };
-  const { dragId, start } = useNavRowDrag(reorder);
-  const setTab = (idx: number, to: TabBarRoute) =>
-    setNav((n) => {
-      const next = [...(n.tabBar?.length === 4 ? n.tabBar : DEFAULT_TAB_BAR)] as [TabBarRoute, TabBarRoute, TabBarRoute, TabBarRoute];
-      next[idx] = to;
-      return { ...n, tabBar: next };
-    });
-  const toggleModule = (id: AppModule, on: boolean) => {
-    setNav((n) => {
-      const cur = n.disabledModules ?? [];
-      const disabledModules = on ? cur.filter((x) => x !== id) : cur.includes(id) ? cur : [...cur, id];
-      return { ...n, disabledModules };
-    });
-    if (!on) {
-      const routes = APP_MODULES.find((m) => m.id === id)?.routes ?? [];
-      if (routes.includes(landing)) setPrefs({ landing: '/' });
-    }
-  };
-  const tabOptions = TAB_BAR_CANDIDATES.filter((to) => !modOff.has(to)).map((to) => ({
-    value: to,
-    label: TAB_SHORT_LABEL[to] ?? navLabel(to),
-  }));
-  const custom =
-    nav.hidden.length > 0 ||
-    nav.pinned.length > 0 ||
-    Object.keys(nav.order).length > 0 ||
-    (nav.disabledModules?.length ?? 0) > 0 ||
-    tabBar.some((t, i) => t !== DEFAULT_TAB_BAR[i]);
-  return (
-    <div className="navset">
-      <div className="navset-group" role="group" aria-label="Tab bawah">
-        <div className="label-caps">Tab bawah</div>
-        <div className="tabbar-edit">
-          {(['Kiri 1', 'Kiri 2', 'Kanan 1', 'Kanan 2'] as const).map((slot, i) => (
-            <div key={slot} className="tabbar-edit-slot">
-              <span className="muted">{slot}</span>
-              <Select
-                compact
-                value={tabBar[i]}
-                onChange={(v) => setTab(i, v as TabBarRoute)}
-                options={tabOptions}
-                ariaLabel={slot}
-              />
-            </div>
-          ))}
-        </div>
-        <div className="tabbar-preview" aria-hidden>
-          {tabBar.slice(0, 2).map((t, i) => (
-            <span key={i}>{TAB_SHORT_LABEL[t] ?? t}</span>
-          ))}
-          <span className="tabbar-preview-fab">+</span>
-          {tabBar.slice(2, 4).map((t, i) => (
-            <span key={i}>{TAB_SHORT_LABEL[t] ?? t}</span>
-          ))}
-        </div>
-      </div>
-
-      <div className="navset-group" role="group" aria-label="Modul">
-        <div className="label-caps">Modul</div>
-        {APP_MODULES.map((m) => (
-          <div key={m.id} className="navset-row">
-            <span className="grow navset-label">{m.label}</span>
-            <Switch checked={!disabled.has(m.id)} onChange={(on) => toggleModule(m.id, on)} label={m.label} />
-          </div>
-        ))}
-      </div>
-
-      {NAV.map((sec) => {
-        const items = orderedItems(sec, nav).filter((it) => !modOff.has(it.to));
-        if (items.length === 0) return null;
-        return (
-          <div key={sec.id} className="navset-group" role="group" aria-label={sec.section}>
-            <div className="label-caps">{sec.section}</div>
-            {items.map((it) => {
-              const isHidden = hidden.has(it.to);
-              const bySimple = mode === 'simple' && SIMPLE_HIDDEN.includes(it.to);
-              const isPinned = pinned.has(it.to);
-              return (
-                <div
-                  key={it.to}
-                  data-nav-sec={sec.id}
-                  data-nav-route={it.to}
-                  className={`navset-row${isHidden || bySimple ? ' off' : ''}${dragId === it.to ? ' dragging' : ''}`}
-                >
-                  <button
-                    type="button"
-                    className="navset-btn navset-grip"
-                    aria-label={`Ubah urutan ${it.label} (seret atau tekan panah atas/bawah)`}
-                    onPointerDown={(e) => start(sec.id, it.to, e)}
-                    onKeyDown={(e) => {
-                      const idx = items.findIndex((x) => x.to === it.to);
-                      if (e.key === 'ArrowUp' && idx > 0) {
-                        e.preventDefault();
-                        reorder(sec.id, it.to, items[idx - 1].to, false);
-                      } else if (e.key === 'ArrowDown' && idx < items.length - 1) {
-                        e.preventDefault();
-                        reorder(sec.id, it.to, items[idx + 1].to, true);
-                      }
-                    }}
-                  >
-                    <GripVertical aria-hidden />
-                  </button>
-                  <it.icon className="navset-ico" aria-hidden />
-                  <span className="grow navset-label">
-                    {it.label}
-                    {bySimple && <span className="navset-note">Mode Sederhana</span>}
-                  </span>
-                  <Tooltip label={isPinned ? 'Lepas dari Favorit' : 'Sematkan ke Favorit'}>
-                    <button type="button" className={`navset-btn star${isPinned ? ' on' : ''}`} aria-pressed={isPinned} aria-label={`Favorit: ${it.label}`} onClick={() => toggle('pinned', it.to)}>
-                      <Star solid={isPinned} aria-hidden />
-                    </button>
-                  </Tooltip>
-                  <Tooltip label={it.to === '/' ? 'Ringkasan selalu tampil' : isHidden ? 'Tampilkan di bilah sisi' : 'Sembunyikan dari bilah sisi'}>
-                    <button
-                      type="button"
-                      className="navset-btn"
-                      aria-pressed={!isHidden}
-                      aria-label={`Tampilkan ${it.label} di bilah sisi`}
-                      onClick={() => toggle('hidden', it.to)}
-                      disabled={it.to === '/'}
-                    >
-                      {isHidden ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
-                    </button>
-                  </Tooltip>
-                </div>
-              );
-            })}
-          </div>
-        );
-      })}
-      <div className="navset-foot">
-        <span className="muted">Menu yang disembunyikan tetap bisa dibuka lewat pencarian ({modKey('K')}).</span>
-        <Button size="sm" variant="ghost" icon={RotateCcw} disabled={!custom} onClick={() => setNav((n) => ({ ...defaultNavPrefs(), folded: n.folded }))}>
-          Kembalikan bawaan
-        </Button>
-      </div>
-    </div>
-  );
-}
-
-function ThemeTile({ mode, active, onClick }: { mode: ThemeMode; active: boolean; onClick: () => void }) {
-  const label = mode === 'light' ? 'Terang' : mode === 'dark' ? 'Gelap' : 'Ikuti sistem';
-  return (
-    <button type="button" className={`theme-tile${active ? ' active' : ''}`} onClick={onClick} aria-pressed={active}>
-      <span className={`tt-preview ${mode}`}>
-        <span className="tt-side" />
-        <span className="tt-main">
-          <span className="tt-bar" />
-          <span className="tt-card" />
-          <span className="tt-card sm" />
-        </span>
-      </span>
-      <span className="tt-label">
-        {active && <Check size={13} />}
-        {label}
-      </span>
-    </button>
-  );
-}
-
-function Row({ title, desc, children, className }: { title: string; desc?: string; children: React.ReactNode; className?: string }) {
-  return (
-    <div className={className ? `set-row ${className}` : 'set-row'}>
-      <div className="grow">
-        <div className="set-title">{title}</div>
-        {desc && <div className="set-desc">{desc}</div>}
-      </div>
-      <div className="set-ctl">{children}</div>
-    </div>
-  );
-}
-
-/** Lokasi simpan laporan & cadangan. APK: bisa dipilih per jenis; web: folder unduhan peramban. */
-function SaveLocationRows() {
-  const folders = usePrefs((s) => s.saveFolders);
-  if (!isNativeApp())
-    return (
-      <Row title="Lokasi simpan" desc="Laporan dan cadangan masuk ke folder unduhan peramban. Lokasinya diatur di pengaturan peramban.">
-        <span className="muted">Folder unduhan</span>
-      </Row>
-    );
-  const rows: { kind: SaveKind; title: string }[] = [
-    { kind: 'report', title: 'Lokasi simpan laporan' },
-    { kind: 'backup', title: 'Lokasi simpan cadangan' },
-  ];
-  return (
-    <>
-      {rows.map(({ kind, title }) => {
-        const f = folders[kind];
-        return (
-          <Row key={kind} title={title} desc={f ? f.label : `${defaultFolderLabel(kind)} (bawaan)`}>
-            {f && (
-              <Button variant="ghost" onClick={() => resetSaveFolder(kind)}>
-                Bawaan
-              </Button>
-            )}
-            <Button icon={Folder} onClick={() => void chooseSaveFolder(kind)}>
-              Ubah
-            </Button>
-          </Row>
-        );
-      })}
-    </>
-  );
-}
-
-function SectionHead({ title, desc }: { title: string; desc: string }) {
-  return (
-    <div className="set-head">
-      <div>
-        <h2>{title}</h2>
-        <p>{desc}</p>
-      </div>
-    </div>
-  );
-}
-
-function IntegrityPanel({ data }: { data: AppData }) {
-  const issues = useMemo(() => checkIntegrity(data), [data]);
-  const editTx = useUI((s) => s.editTx);
-  const nav = useNavigate();
-  const [open, setOpen] = useState(false);
-  const errors = issues.filter((i) => i.level === 'error').length;
-  const warns = issues.length - errors;
-  const tone = errors ? 'bad' : warns ? 'warn' : 'ok';
-  return (
-    <div className={`integrity ${tone}`} id="integritas">
-      <div className="integrity-head">
-        {tone === 'ok' ? <ShieldCheck size={18} /> : <ShieldAlert size={18} />}
-        <span className="grow">
-          <strong>Integritas buku</strong>
-          <span className="integrity-sum">
-            {issues.length === 0
-              ? 'Semua transaksi terjurnal, debit = kredit, dan tidak ada data yatim.'
-              : [errors && `${errors} masalah`, warns && `${warns} peringatan`].filter(Boolean).join(', ')}
-          </span>
-        </span>
-        {issues.length > 0 && (
-          <Button size="sm" variant="ghost" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
-            {open ? 'Sembunyikan' : 'Lihat rincian'}
-          </Button>
-        )}
-      </div>
-      {open && issues.length > 0 && (
-        <ul className="integrity-list">
-          {issues.map((i, k) => (
-            <li key={k} className={i.level}>
-              <span className="grow">{i.message}</span>
-              {i.txId && (
-                <button
-                  type="button"
-                  className="link-btn"
-                  onClick={() => {
-                    const t = data.transactions.find((x) => x.id === i.txId);
-                    if (t) editTx(t);
-                  }}
-                >
-                  Perbaiki
-                </button>
-              )}
-              {!i.txId && i.assetId && (
-                <button type="button" className="link-btn" onClick={() => nav('/aset')}>
-                  Lihat aset
-                </button>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}
+const SECTION_IDS = new Set(SETTINGS_SECTIONS.map((s) => s.id));
 
 export default function Settings() {
   const navigate = useNavigate();
@@ -436,7 +59,7 @@ export default function Settings() {
   const { bagian } = useParams();
   const { hash } = useLocation();
   const isPhone = useWindowClass() === 'compact';
-  const active = bagian ?? SECTIONS[0].id;
+  const active = bagian ?? SETTINGS_SECTIONS[0].id;
   const fileRef = useRef<HTMLInputElement>(null);
 
   // Sinkronkan isian bila profil berubah dari luar (simpan, urungkan, pulihkan cadangan).
@@ -445,7 +68,7 @@ export default function Settings() {
     setEntity(profile.entityName);
   }, [profile.name, profile.entityName]);
 
-  const size = useMemo(() => new Blob([JSON.stringify(data)]).size, [data]);
+  const size = useMemo(() => (active === 'data' ? new Blob([JSON.stringify(data)]).size : 0), [active, data]);
   const dirty = name !== profile.name || entity !== profile.entityName;
 
   const saveProfile = () => {
@@ -523,7 +146,7 @@ export default function Settings() {
   }
   if (bagian && !SECTION_IDS.has(bagian)) return <Navigate to="/pengaturan" replace />;
 
-  const current = SECTIONS.find((x) => x.id === active) ?? SECTIONS[0];
+  const current = SETTINGS_SECTIONS.find((x) => x.id === active) ?? SETTINGS_SECTIONS[0];
 
   // Ponsel: /pengaturan berupa daftar menu, setiap bagian di halaman sendiri.
   if (isPhone && !bagian)
@@ -531,7 +154,7 @@ export default function Settings() {
       <div>
         <PageHeader title="Pengaturan" subtitle="Profil buku, tampilan, menu, dan pengelolaan data" />
         <nav className="card settings-index" aria-label="Bagian pengaturan">
-          {SECTIONS.map((s) => (
+          {SETTINGS_SECTIONS.map((s) => (
             <Link key={s.id} to={`/pengaturan/${s.id}`} className="si-row">
               <span className="si-ico" aria-hidden>
                 <s.icon />
@@ -554,7 +177,7 @@ export default function Settings() {
       <div className={isPhone ? 'settings-layout paged' : 'settings-layout'}>
         {!isPhone && (
           <nav className="settings-nav" data-pill-root aria-label="Bagian pengaturan">
-            {SECTIONS.map((s) => (
+            {SETTINGS_SECTIONS.map((s) => (
               <NavLink key={s.id} to={`/pengaturan/${s.id}`} replace className={`sn-item${active === s.id ? ' active' : ''}`} aria-current={active === s.id ? 'page' : undefined}>
                 {active === s.id && <SlidePill group="sn-pill" className="sn-pill" />}
                 <s.icon />

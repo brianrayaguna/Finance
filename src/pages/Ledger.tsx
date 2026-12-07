@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Download, Search, BookOpenText, FileSpreadsheet, Layers } from '../lib/glyphs';
 import { useBooks, useToday } from '../hooks/useApp';
-import { useUI, toast } from '../store/ui';
+import { useExcelExport } from '../hooks/useExcelExport';
+import { useUI } from '../store/ui';
 import { SUBTYPE_META, TYPE_LABEL, TYPE_ORDER, normalSide } from '../accounting/coa';
 import { displayBalances, ledger } from '../accounting/reports';
 import { formatDate, formatMoney, normalize } from '../lib/format';
@@ -21,7 +22,7 @@ export default function Ledger() {
   const [sel, setSel] = useState(params.get('akun') ?? b.accounts.find((a) => a.subtype === 'bank')?.id ?? b.accounts[0]?.id ?? '');
   const [q, setQ] = useState('');
   const [period, setPeriod] = useState<PeriodValue>(() => resolvePreset('this_month', b.fyStartMonth, today));
-  const [exporting, setExporting] = useState(false);
+  const { exporting, run: runExport } = useExcelExport();
 
   useEffect(() => {
     const a = params.get('akun');
@@ -48,30 +49,8 @@ export default function Ledger() {
     setParams({ akun: id }, { replace: true });
   };
 
-  const doExport = async () => {
-    setExporting(true);
-    try {
-      const { exportLedger } = await import('../export/excel');
-      await exportLedger(b, period, sel ? [sel] : undefined);
-    } catch (e) {
-      console.error(e);
-      toast('Ekspor gagal', { tone: 'danger' });
-    } finally {
-      setExporting(false);
-    }
-  };
-  const exportAll = async () => {
-    setExporting(true);
-    try {
-      const { exportLedger } = await import('../export/excel');
-      await exportLedger(b, period);
-    } catch (e) {
-      console.error(e);
-      toast('Ekspor gagal', { tone: 'danger' });
-    } finally {
-      setExporting(false);
-    }
-  };
+  const doExport = () => runExport(({ exportLedger }) => exportLedger(b, period, sel ? [sel] : undefined));
+  const exportAll = () => runExport(({ exportLedger }) => exportLedger(b, period));
 
   return (
     <div>
