@@ -1,7 +1,5 @@
 /* Amount input engine: live thousand separators, decimal comma, inline arithmetic. */
 
-const OPS = '+-*/';
-
 function groupThousands(intDigits: string): string {
   const clean = intDigits.replace(/^0+(?=\d)/, '');
   return clean.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
@@ -130,13 +128,6 @@ export function amountToDisplay(n: number | null | undefined): string {
   return (neg ? '-' : '') + groupThousands(i) + (dec ? ',' + dec : '');
 }
 
-/** Counts meaningful characters (not thousand dots) before caret. */
-export function meaningfulCount(s: string, caret: number): number {
-  let c = 0;
-  for (let k = 0; k < Math.min(caret, s.length); k++) if (s[k] !== '.') c++;
-  return c;
-}
-
 /** Position in formatted string after `count` meaningful characters. */
 export function caretFromCount(s: string, count: number): number {
   if (count <= 0) return 0;
@@ -166,5 +157,3 @@ export function normalizePasted(raw: string): string | null {
   if (/^-?[\d.,+\-*/()×x÷:]+$/i.test(t)) return t;
   return null;
 }
-
-export const AMOUNT_OPS = OPS;

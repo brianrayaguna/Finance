@@ -66,12 +66,6 @@ export function focusNext(from: HTMLElement, dir: 1 | -1 = 1): boolean {
   return false;
 }
 
-export function focusFirst(scope: ParentNode | null | undefined) {
-  if (!scope) return;
-  const list = fields(scope);
-  focusField(list[0]);
-}
-
 /** Gulir opsi ke dalam listbox saja — tidak merembes ke modal-body. */
 export function scrollChildIntoContainer(container: HTMLElement | null | undefined, child: HTMLElement | null | undefined) {
   if (!container || !child || !container.contains(child)) return;

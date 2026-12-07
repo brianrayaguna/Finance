@@ -58,7 +58,6 @@ export default function CalendarPage() {
 
   useEffect(() => {
     if (params.get('tanggal')) setParams({ tampil: 'kalender' }, { replace: true });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const [dir, setDir] = useState(0);
 
@@ -150,7 +149,6 @@ export default function CalendarPage() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view, sel, month, today, openTx]);
 
   const selAgg = byDay.get(sel);

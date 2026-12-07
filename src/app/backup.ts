@@ -135,7 +135,7 @@ export async function exportEmergencyBackup(opts: {
     else if (isNativeApp()) notify(`Cadangan darurat disimpan di:\n${path}`);
     return path;
   } catch (err) {
-    console.error('Emergency backup failed:', err);
+    console.error('Cadangan darurat gagal:', err);
     notify('Cadangan darurat gagal dibuat.');
     return null;
   }

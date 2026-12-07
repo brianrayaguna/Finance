@@ -15,11 +15,6 @@ const Heavy = {
 
 type HeavyModule = typeof import('./RechartsCharts');
 
-/** Muat modul grafik lebih awal (mis. saat browser senggang) tanpa merendernya. */
-export function preloadCharts() {
-  return import('./RechartsCharts');
-}
-
 function Placeholder({ width = '100%', height }: { width?: number | string; height: number }) {
   return <div className="chart-placeholder" style={{ '--w': typeof width === 'number' ? `${width}px` : width, '--h': `${height}px` } as React.CSSProperties} aria-hidden />;
 }

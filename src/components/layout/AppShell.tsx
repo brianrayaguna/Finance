@@ -66,7 +66,6 @@ export function AppShell({ children }: { children: ReactNode }) {
       /* penyimpanan sesi tidak tersedia */
     }
     if (!landed && pathname === '/' && landing !== '/') nav(landing, { replace: true });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Tautan #bagian (mis. /pengaturan#data, /anggaran#target) menggulir ke bagian tersebut.

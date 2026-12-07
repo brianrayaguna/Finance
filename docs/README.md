@@ -1,10 +1,9 @@
-# Dokumen desain
+# Dokumentasi Teknis
 
-Keputusan desain yang membentuk aplikasi, ditulis sebelum fitur dibangun. Kode tetap menjadi sumber kebenaran; dokumen ini menjelaskan alasan di balik bentuknya.
+Dokumen arsitektur, keputusan desain, dan acuan keamanan untuk **Keuanganku**. Kode sumber merupakan acuan utama; dokumen di bawah mencatat dasar teknis dan batasan sistem.
 
-| Dokumen | Isi |
+| Dokumen | Cakupan |
 |---|---|
-| [Paritas APK dan sistem tata letak](design/apk-parity-and-layout-system.md) | Runtime APK yang sama dengan web, kelas ukuran jendela, lapisan CSS, token tahan pembesaran teks, dan uji tata letak |
-| [Perencanaan anggaran per bulan](design/monthly-budget-planning.md) | Anggaran rutin dan khusus bulan, cakupan perubahan, dan perhitungan Anggaran vs Realisasi |
-| [Anggaran pembayaran hutang dan perapian sistem](design/debt-budgets-and-system-polish.md) | Anggaran cicilan hutang, rincian anggaran, area aman Android, dan perbaikan lintas sistem |
-| [Riset audit keamanan, higienitas repo, dan arsitektur](research/security-and-architecture-audit.md) | Acuan sumber primer untuk higienitas GitHub/Capacitor, keamanan Android/ExcelJS/Vercel, dan ketahanan penyimpanan lokal |
+| [Paritas APK dan Sistem Tata Letak](design/apk-parity-and-layout-system.md) | Runtime APK Android, kelas ukuran jendela, lapisan CSS, token skala huruf, dan matriks uji tata letak |
+| [Perencanaan Anggaran per Bulan](design/monthly-budget-planning.md) | Model anggaran rutin dan khusus bulan, cakupan perubahan, serta perhitungan Anggaran vs Realisasi |
+| [Riset Audit Keamanan, Higienitas Repositori, dan Arsitektur](research/security-and-architecture-audit.md) | Acuan sumber primer untuk higienitas GitHub/Capacitor, keamanan Android/ExcelJS/Vercel, dan ketahanan penyimpanan lokal |

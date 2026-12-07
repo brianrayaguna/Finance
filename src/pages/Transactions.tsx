@@ -121,7 +121,6 @@ export default function Transactions() {
         },
         { replace: true },
       );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params]);
 
   // Filter akun tercermin di URL sehingga sidebar menyorot rekening yang sedang dilihat.
@@ -136,7 +135,6 @@ export default function Transactions() {
       },
       { replace: true },
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [account]);
 
   const txById = useMemo(() => new Map(b.data.transactions.map((t) => [t.id, t])), [b]);
@@ -328,7 +326,6 @@ export default function Transactions() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible, focusId, selected, editTx, toggle]);
 
   useEffect(() => {

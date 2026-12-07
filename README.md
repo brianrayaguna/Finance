@@ -1,212 +1,155 @@
-# Keuanganku — Catatan Keuangan & Akuntansi
+# Keuanganku
 
-Aplikasi web pengelola keuangan dengan **mesin akuntansi double-entry**. Setiap pemasukan, pengeluaran, transfer, hutang, dan piutang otomatis dijurnal (debit = kredit), lalu buku besar, neraca saldo, dan seluruh laporan keuangan tersusun sendiri — lengkap dengan ekspor Excel berstandar pelaporan.
+Aplikasi pengelolaan keuangan pribadi berbasis **pembukuan berpasangan (*double-entry accounting*)** yang berjalan sepenuhnya di sisi klien (*local-first*). Setiap transaksi menghasilkan jurnal seimbang (debit = kredit) yang secara otomatis menyusun buku besar, neraca saldo, laporan keuangan lengkap, serta buku kerja Excel siap cetak.
 
-Tampilan **putih galeri** dengan kartu datar berbingkai garis rambut, tinta **hijau hutan `#163300`**, dan satu warna aksi, **lime `#9FE870`**, untuk tindakan utama dan menu aktif. Tombol dan tag berbentuk pil. Antarmuka, judul, dan seluruh angka nominal memakai Inter dengan angka tabular agar kolom rupiah rata dan tegas. Tersedia tema terang, gelap (hijau-hitam), dan otomatis. Aplikasi langsung terbuka di halaman Ringkasan — tanpa layar sambutan.
-
----
-
-## Fitur
-
-**Pencatatan**
-- Pemasukan, pengeluaran, pengembalian dana (refund), transfer (dengan biaya admin), hutang & piutang (baru, pembayaran, bunga/denda, hapus buku)
-- Hutang/piutang dari uang tunai, dari pembelian/penjualan kredit, atau saldo lama
-- Jurnal umum manual & jurnal penyesuaian (AJP) dengan pengecekan keseimbangan
-- Aset tetap dengan penyusutan otomatis bulanan (garis lurus / saldo menurun ganda), opsi *tidak disusutkan* untuk tanah, dan pelepasan aset (laba/rugi otomatis)
-- Anggaran bulanan per kategori dengan penanda laju waktu
-- Penyesuaian saldo (rekonsiliasi) dompet
-
-**Akuntansi & laporan**
-- Jurnal umum, jurnal penutup, buku besar dengan saldo berjalan, neraca saldo
-- **Kunci periode (tutup buku)**: setelah laporan final, kunci buku sampai tanggal tertentu — transaksi, saldo awal, dan aset tetap di periode itu tidak dapat ditambah, diubah, atau dihapus dari formulir mana pun
-- Laporan Laba Rugi, Posisi Keuangan (Neraca), Arus Kas (metode langsung + rekonsiliasi tidak langsung), Perubahan Ekuitas
-- Neraca Lajur 10 kolom, Analisis Rasio Keuangan, Umur Piutang & Hutang, Anggaran vs Realisasi
-- Kolom komparatif periode sebelumnya / periode yang sama tahun lalu
-- Uji keseimbangan otomatis di setiap laporan
-- **Pemeriksaan integritas buku** (Pengaturan › Data): transaksi yang tidak dapat dijurnal, jurnal manual tidak seimbang, pembayaran yatim/melebihi pokok, nomor bukti atau kode akun ganda, kemungkinan catatan ganda, transfer ke akun yang sama, aset atau pelepasan aset tidak valid — lengkap dengan tombol *Perbaiki*
-
-**Ekspor Excel**
-- Paket laporan satu buku kerja: sampul, ikhtisar (rujukan antar-lembar), daftar isi berhyperlink
-- Format akuntansi (negatif dalam kurung), subtotal & total memakai rumus aktif, SUBTOTAL yang mengikuti filter
-- Baris kontrol berbasis rumus (Aset − Liabilitas & Ekuitas, Debit − Kredit, metode langsung − tidak langsung)
-- Kop laporan, judul berulang saat dicetak, nomor halaman, panel beku, filter otomatis, A4 siap cetak
-
-**Dasbor yang dapat disesuaikan**
-- Mode *Sesuaikan*: seret widget (mouse, sentuh, atau tombol panah), ubah ukuran (kecil/sedang/lebar/penuh), atur isi, sembunyikan — baris selalu terisi rapi tanpa celah
-- 20 widget: kekayaan bersih, indikator utama (4 kartu pilihan dari 10 metrik), arus kas & komposisi (satu kartu bertab), dompet-anggaran-hutang (satu kartu bertab), transaksi terbaru, kesehatan keuangan, jatuh tempo, kategori teratas, kalender pengeluaran, transaksi favorit, target tabungan, saldo kas harian, wawasan otomatis, integritas buku, persediaan — plus versi terpisah untuk pendapatan & beban, komposisi, dompet, anggaran, dan hutang-piutang
-- **Persediaan**: katalog barang (kategori, merk, barcode, harga beli/jual, reorder), mutasi masuk/keluar/opname/transfer, multi-lokasi, PO multi-baris, penjualan terikat stok (HPP otomatis, rata-rata tertimbang), alert stok rendah. Belum: multi-varian, konversi multi-satuan, PPN/HSN, foto, impor CSV
-- **Navigasi ponsel**: tab bawah 4 slot dapat diganti (mis. Transaksi → Persediaan); modul Persediaan/Aset/Anggaran/Hutang/Pembukuan teknis dapat dimatikan di Pengaturan → Menu
-- Tata letak siap pakai *Lengkap*, *Sederhana*, *Akuntan*; panduan *Mulai di sini* untuk pengguna baru
-- **Target tabungan** yang kemajuannya dihitung dari saldo dompet tertaut, dengan saran setoran per bulan
-- **Transaksi favorit**: simpan dari formulir, catat ulang dengan sekali klik dari tombol *Catat*, dasbor, atau palet perintah
-
-**Pengalaman pengguna**
-- Sidebar: *Cari* (⌘/Ctrl + K) dan *Catat transaksi* di atas, menu berkelompok yang dapat dilipat dengan bagian *Favorit* dan lencana (jatuh tempo, anggaran terlampaui), daftar **saldo tiap rekening**, dan profil di bawah
-- Menu profil berisi Pengaturan (⌘/Ctrl + ,), Tampilan (tema terang/gelap/sistem, Mode Sederhana/Akuntan), pintasan keyboard, sembunyikan nominal, dan cadangkan data
-- Bilah atas ramping: jejak halaman, urungkan/ulangi, dan lonceng pengingat; di tablet & ponsel tombol cari dan catat pindah ke bilah atas / navigasi bawah
-- Menu dapat disesuaikan: sematkan ke Favorit, sembunyikan, ubah urutan; **Mode Sederhana** menyembunyikan halaman pembukuan teknis
-- Preferensi awal pekan (Senin/Minggu), halaman pembuka, periode laporan bawaan, dan angka ringkas
-- Bilah sisi yang dapat diciutkan (⌘/Ctrl + B), palet perintah & pencarian global (⌘/Ctrl + K)
-- Urungkan / ulangi (⌘/Ctrl + Z, ⌘/Ctrl + ⇧ + Z) dan tombol *Urungkan* di setiap notifikasi
-- Input nominal dengan titik ribuan otomatis, kalkulator (+ − × ÷), `k` = ribu, `j` = juta
-- Navigasi formulir dengan Enter, simpan dengan ⌘/Ctrl + Enter
-- Kalender bulanan (intensitas pengeluaran, jatuh tempo) dan tampilan tahunan — tab *Kalender* di halaman Transaksi
-- Kategori & akun dapat ditambah, diubah, diarsipkan, dengan ikon dan warna kustom
-- Tema terang/gelap/otomatis, 5 warna utama yang diturunkan dari satu rumus warna (hutan & lime bawaan), kepadatan tampilan, mode sembunyikan nominal
-- Cadangkan & pulihkan data (JSON) — termasuk tata letak dasbor, menu, dan preferensi
+| Atribut | Spesifikasi |
+|---|---|
+| Versi | `1.5.1` |
+| Platform | Web PWA (luring) & Android APK (Capacitor 8) |
+| Tumpukan Teknologi | React 19, TypeScript 5.9, Vite 8, Zustand 5, Recharts 3, ExcelJS 4, Framer Motion 13 |
+| Dukungan Browser | Chrome/Edge 111+, Safari 16.4+, Firefox 113+, Android System WebView 111+ |
+| Penyimpanan Data | `localStorage` sisi klien (kunci `neraca.data` & `neraca.prefs`) + cadangan JSON v3 |
 
 ---
 
-## Teknologi
+## Kapabilitas Utama
 
-React 19 · TypeScript · Vite · Zustand · Framer Motion · Recharts · ExcelJS · Flaticon UIcons
+### Pencatatan & Akuntansi
+- **Transaksi terstruktur:** pemasukan, pengeluaran, pengembalian dana, transfer antarrekening (dengan biaya admin), hutang & piutang (pencairan, pembelian/penjualan kredit, pembayaran pokok/bunga, hapus buku), serta rekonsiliasi saldo dompet.
+- **Jurnal & buku besar:** jurnal umum manual dan jurnal penyesuaian (AJP) dengan validasi keseimbangan, buku besar bersaldo berjalan, jurnal penutup otomatis, dan neraca saldo.
+- **Kunci periode (tutup buku):** memblokir penambahan, perubahan, atau penghapusan transaksi, saldo awal, dan aset tetap pada tanggal yang telah dikunci.
+- **Pemeriksaan integritas buku:** mendeteksi transaksi gagal dijurnal, jurnal tidak seimbang, pembayaran melampaui pokok, duplikasi nomor bukti atau kode akun, serta pelepasan aset tidak valid.
 
-Huruf **Inter** di-host sendiri (`src/assets/fonts`, lisensi SIL OFL) sehingga tidak bergantung pada Google Fonts. Ikon memakai [Flaticon UIcons](https://www.flaticon.com/uicons) (gaya Regular Rounded; Solid Rounded untuk status aktif) — kredit "Uicons by Flaticon" tampil di Pengaturan › Tentang.
+### Pelaporan & Ekspor Excel
+- **Laporan keuangan:** Laba Rugi, Posisi Keuangan (Neraca), Arus Kas (metode langsung dan rekonsiliasi tidak langsung), Perubahan Ekuitas, Neraca Lajur 10 kolom, Rasio Keuangan, Umur Piutang & Hutang, dan Anggaran vs Realisasi dengan opsi kolom komparatif.
+- **Ekspor `.xlsx`:** buku kerja terpadu berisi sampul, ikhtisar, daftar isi berhyperlink, rumus aktif (`SUM`/`SUBTOTAL`), baris kontrol keseimbangan otomatis, tata letak cetak A4, dan netralisasi formula untuk kolom teks bebas.
 
-Data tersimpan di peramban (localStorage) sehingga aplikasi berjalan sepenuhnya di sisi klien tanpa server atau basis data. Kunci penyimpanan lama (`neraca.*`) sengaja dipertahankan agar data yang sudah ada tetap terbaca setelah pergantian nama.
+### Perencanaan, Aset & Persediaan
+- **Anggaran & target tabungan:** anggaran pengeluaran maupun pembayaran hutang (rutin atau khusus per bulan hingga 12 bulan ke depan), rincian transaksi terealisasi, serta target tabungan yang terhubung ke saldo dompet.
+- **Aset tetap:** penyusutan bulanan otomatis (garis lurus atau saldo menurun ganda), opsi aset tidak disusutkan, dan pelepasan aset dengan perhitungan laba/rugi otomatis.
+- **Persediaan:** katalog barang, mutasi masuk/keluar/opname/transfer, multi-lokasi, pesanan pembelian (*purchase order*), serta perhitungan HPP otomatis berbasis rata-rata tertimbang.
+
+### Antarmuka & Aksesibilitas
+- Dasbor modular (20 widget) dengan pengaturan tata letak, mode *Sederhana* dan *Akuntan*, navigasi yang dapat disesuaikan, serta tema terang/gelap/sistem.
+- Palet perintah (`⌘/Ctrl + K`), urungkan/ulangi (`⌘/Ctrl + Z`), input nominal berkalkulator (`+ − × ÷`, akhiran `k`/`j`), mode privasi nominal, dan mode hemat performa (`data-perf=lite`) untuk perangkat berdaya rendah.
 
 ---
 
-## Menjalankan secara lokal
+## Struktur Direktori
 
-Prasyarat: Node.js 20.19+ (disarankan 22).
+```text
+src/
+├─ accounting/    Mesin akuntansi murni: bagan akun, jurnal, buku besar, laporan, arus kas,
+│                 periode, kunci periode, anggaran, target, persediaan, integritas, wawasan
+├─ app/           Navigasi, breakpoint, pintasan, tata letak dasbor, daftar laporan, cadangan JSON
+├─ store/         State Zustand, persistensi lokal tertunda, riwayat undo/redo, data contoh
+├─ export/        Pembangun buku kerja Excel (excelCore, excelReportSheet, excelSheets, excel)
+├─ pages/         Halaman aplikasi (lazy-loaded per rute)
+├─ components/    Komponen UI dasar (ui/), kerangka (layout/), formulir (forms/), grafik (charts/),
+│                 dasbor (dashboard/), palet perintah (command/), dan modul fitur lainnya
+├─ hooks/, lib/   Utilitas format, parser nominal, fokus, lapisan overlay, ikon, diagnostik, simpan berkas
+├─ assets/fonts/  Font Inter (SIL OFL) dan subset font Flaticon UIcons yang di-host lokal
+└─ styles/        Lapisan kaskade CSS (layers.css), token, komponen, tata letak, dan gaya per halaman (pages/)
+e2e/              Uji regresi tata letak Playwright (lintas lebar layar, tema, dan skala huruf)
+scripts/          uicons.mjs (subset ikon) dan css-guard.mjs (penjaga aturan CSS + baseline)
+public/           Aset statis PWA dan halaman fallback pembaruan WebView APK
+android/          Proyek native Android (Capacitor 8)
+docs/             Dokumentasi desain sistem dan riset audit keamanan/arsitektur
+```
+
+---
+
+## Pengembangan Lokal
+
+**Prasyarat:** Node.js `>= 20.19.0` (disarankan versi 22, lihat `.nvmrc`).
 
 ```bash
 npm install
 npm run dev
 ```
 
-Buka `http://localhost:5173`.
+Aplikasi tersedia di `http://localhost:5173`.
 
-Uji otomatis (mesin akuntansi, laporan, kunci periode, integritas, input nominal):
+### Daftar Perintah
 
-```bash
-npm test          # vitest
-npm run check     # ikon + penjaga gaya + typecheck + tes
-```
-
-Uji tata letak di peramban: setiap halaman utama dengan data contoh, serta formulir Catat Transaksi, diperiksa pada lebar 360, 412, 600, 1024, dan 1280 px, tema terang dan gelap, serta ukuran huruf 100% dan 130%. Uji gagal bila ada elemen yang melewati tepi layar, teks yang terpotong, menimpa, atau menempel pada teks lain, atau konten terakhir yang tertutup tab bawah.
-
-```bash
-npx playwright install chromium   # sekali, mengunduh peramban uji
-npm run test:layout
-```
-
-Build produksi:
-
-```bash
-npm run build
-npm run preview
-```
-
-Build web menghasilkan PWA lengkap dengan service worker untuk penggunaan luring di peramban.
+| Perintah | Fungsi |
+|---|---|
+| `npm run dev` | Menjalankan server pengembangan Vite |
+| `npm run check` | Menjalankan pemeriksaan ikon, `css-guard`, typecheck (`src` & `e2e`), dan seluruh unit test |
+| `npm test` | Menjalankan unit test Vitest |
+| `npm run test:layout` | Menjalankan uji tata letak Playwright (jalankan `npx playwright install chromium` sekali di awal) |
+| `npm run build` | Membangun bundle produksi Web PWA ke direktori `dist/` |
+| `npm run preview` | Menjalankan pratinjau lokal hasil build produksi |
+| `npm run uicons` | Menyusun ulang `src/styles/uicons.css` dan subset font ikon dari `src/lib/glyphs.tsx` (butuh `hb-subset`) |
+| `npm run css-guard` | Memeriksa kepatuhan aturan CSS terhadap `scripts/css-guard.baseline.json` |
+| `npm run android:build` | Menjalankan pipeline penuh build APK rilis Android |
 
 ---
 
-## Build APK
+## Build Android (APK)
 
-Prasyarat: JDK 21 dan Android SDK (platform 36). Arahkan Gradle ke SDK lewat variabel `ANDROID_HOME` atau `sdk.dir` di `android/local.properties`.
+**Prasyarat:** JDK 21 dan Android SDK (platform 36) melalui `ANDROID_HOME` atau `sdk.dir` di `android/local.properties`.
 
 ```bash
 npm run android:build
 ```
 
-Skrip ini menjalankan berurutan:
+Alur eksekusi skrip:
+1. `npm run check` — validasi ikon, CSS, tipe, dan unit test.
+2. `vite build --mode native` — membangun bundle tanpa service worker PWA (menyertakan `sw.js` pencabut cache lama).
+3. `npx cap sync android` — menyalin aset `dist/` dan konfigurasi Capacitor ke `android/`.
+4. `./gradlew assembleRelease` — menghasilkan `app-release-unsigned.apk` di `android/app/build/outputs/apk/release/`.
 
-1. `npm run check` — pemeriksaan ikon, typecheck, dan tes.
-2. `vite build --mode native` — bundle web untuk APK **tanpa service worker**, karena aset sudah dikemas di dalam APK. `index.html` tidak mendaftarkan service worker apa pun; satu-satunya `sw.js` di bundle ini adalah pengganti yang mengosongkan cache lalu mencabut service worker peninggalan versi APK sebelumnya.
-3. `npx cap sync android` — menyalin `dist/` dan `capacitor.config.ts` ke proyek `android/`.
-4. `./gradlew assembleRelease` — APK rilis di `android/app/build/outputs/apk/release/`.
-
-Proyek belum menyertakan konfigurasi penandatanganan, sehingga hasilnya `app-release-unsigned.apk`. Tanda tangani dengan keystore rilis (`zipalign` lalu `apksigner` dari build-tools Android SDK) sebelum dipasang. Untuk uji cepat di HP, `cd android && ./gradlew assembleDebug` menghasilkan APK debug yang langsung bisa dipasang.
-
-Setiap rilis, naikkan `versionCode` (harus selalu lebih besar) dan `versionName` di `android/app/build.gradle`, serta `version` di `package.json` dan `APP_VERSION` di `src/app/backup.ts`.
-
-Perilaku APK yang berbeda dari versi web:
-
-- **Ukuran huruf** mengikuti pengaturan HP, dibatasi maksimal 130% (`MainActivity.java`). Mengubah ukuran huruf sistem membuat ulang activity sehingga batas ini dihitung ulang.
-- **Edge-to-edge**: konten digambar di bawah status bar dan bilah navigasi; CSS membaca area aman lewat `--safe-top`, `--safe-right`, `--safe-bottom`, dan `--safe-left` di `src/styles/tokens.css`.
-- **WebView minimum 111** (`android.minWebViewVersion`, selaras `build.target`). Di bawah versi itu, atau bila halaman utama gagal dimuat, APK menampilkan `public/webview-update.html` yang meminta pengguna memperbarui WebView Sistem Android.
-- **Diagnostik** di Pengaturan › Tentang (hanya di APK): versi WebView, ukuran jendela dan viewport visual, rasio piksel, area aman, zoom teks efektif, dan status mode hemat, dengan tombol *Salin* untuk dilampirkan pada laporan masalah tampilan.
+**Catatan rilis & perangkat:**
+- Tandatangani APK rilis menggunakan `zipalign` dan `apksigner` sebelum distribusi. Untuk pengujian cepat di perangkat, gunakan `cd android && ./gradlew assembleDebug`.
+- Saat menaikkan versi rilis, perbarui serentak `versionCode` dan `versionName` di `android/app/build.gradle`, `version` di `package.json`, serta `APP_VERSION` di `src/app/backup.ts`.
+- Skala huruf sistem dibatasi maksimal 130% (`MainActivity.java`), inset edge-to-edge dikelola lewat token `--safe-*`, WebView di bawah versi 111 dialihkan ke `public/webview-update.html`, dan panel diagnostik perangkat tersedia di *Pengaturan › Tentang*.
 
 ---
 
-## Deploy ke Vercel
+## Deployment Web (Vercel)
 
-1. Unggah folder proyek ini ke repositori GitHub baru.
-2. Di [vercel.com](https://vercel.com) pilih **Add New → Project**, lalu impor repositori tersebut.
-3. Vercel mendeteksi Vite secara otomatis:
-   - Build Command: `npm run build`
-   - Output Directory: `dist`
-4. Klik **Deploy**.
+Konfigurasi deployment telah didefinisikan pada `vercel.json` (SPA rewrite, cache aset statis immutable, dan header keamanan HTTP).
 
-Berkas `vercel.json` sudah menyertakan *rewrite* agar setiap rute (mis. `/laporan`, `/buku-besar`) dapat dibuka langsung, *cache header* untuk aset statis, serta header keamanan dasar.
+1. Impor repositori di [vercel.com](https://vercel.com) (**Add New → Project**).
+2. Pastikan konfigurasi terdeteksi sebagai Vite (`Build Command: npm run build`, `Output Directory: dist`).
+3. Jalankan **Deploy**.
 
 ---
 
-## Struktur proyek
+## Referensi Mesin Akuntansi
 
-```
-src/
-├─ accounting/      Mesin akuntansi: bagan akun, jurnal, laporan, periode, kunci periode, anggaran, target, wawasan, integritas
-├─ app/             Navigasi, kelas ukuran jendela, pintasan, tata letak dasbor, daftar laporan, cadangan
-├─ store/           State, riwayat urungkan/ulangi, data contoh
-├─ export/          Pembuat buku kerja Excel
-├─ pages/           Halaman aplikasi (dimuat saat dibuka)
-├─ components/
-│  ├─ ui/           Komponen dasar: tombol, kolom, pemilih, dialog, lembar
-│  ├─ layout/       Kerangka aplikasi: topbar, sidebar, tab bawah, kepala halaman
-│  ├─ command/      Palet perintah dan daftar pintasan papan ketik
-│  ├─ forms/        Formulir transaksi, jurnal, akun, persediaan
-│  └─ …             Komponen per fitur: dashboard/, budgets/, goals/, tx/, charts/, report/, settings/, brand/
-├─ hooks/, lib/     Utilitas format angka/tanggal, fokus, ikon, mode hemat, diagnostik
-├─ assets/fonts/    Huruf yang di-host sendiri
-└─ styles/          Lapisan kaskade, token desain, ikon (uicons.css), komponen, tata letak;
-                    pages/ — gaya per halaman (shared.css dimuat sejak awal, sisanya bersama halamannya)
-e2e/                Uji tata letak lintas lebar layar, tema, dan ukuran huruf (konfigurasi + tsconfig sendiri)
-scripts/            uicons.mjs — menyusun styles/uicons.css dari ikon yang dipakai di lib/glyphs.tsx;
-                    css-guard.mjs — menahan media query di luar kelas ukuran jendela, !important, tinggi tetap, gaya inline
-public/             Ikon PWA dan halaman pembaruan WebView untuk APK
-android/            Proyek Android (Capacitor) untuk APK luring
-docs/design/        Dokumen desain fitur dan sistem tata letak
-```
+### Pemetaan Jurnal Otomatis
 
-Menambah ikon: tambahkan satu baris di `src/lib/glyphs.tsx` (cek nama dengan daftar UIcons), lalu jalankan `npm run uicons`. `npm run check` gagal bila `uicons.css` tidak sesuai.
-
-### Pemetaan jurnal otomatis
-
-| Transaksi | Debit | Kredit |
+| Jenis Transaksi | Debit | Kredit |
 |---|---|---|
 | Pemasukan | Kas/Bank | Pendapatan |
 | Pengeluaran | Beban | Kas/Bank/Kartu Kredit |
 | Transfer | Akun tujuan (+ Biaya Admin) | Akun asal |
-| Hutang baru (uang diterima) | Kas/Bank | Hutang |
-| Hutang baru (beli kredit) | Beban | Hutang |
+| Hutang baru (tunai / beli kredit) | Kas/Bank atau Beban | Hutang |
 | Bayar hutang | Hutang (+ Beban Bunga) | Kas/Bank |
-| Piutang baru (uang dipinjamkan) | Piutang | Kas/Bank |
-| Piutang baru (jual kredit) | Piutang | Pendapatan |
+| Piutang baru (tunai / jual kredit) | Piutang | Kas/Bank atau Pendapatan |
 | Terima piutang | Kas/Bank | Piutang (+ Pendapatan Bunga) |
 | Hapus buku piutang | Beban Piutang Tak Tertagih | Piutang |
 | Saldo awal | Aset | Ekuitas Saldo Awal |
 | Perolehan aset tetap | Aset Tetap | Kas/Bank |
 | Penyusutan bulanan | Beban Penyusutan | Akumulasi Penyusutan |
 
-### Aturan mesin akuntansi
+### Prinsip & Batasan Inti
+- **Integritas buku besar:** jurnal manual tidak seimbang atau merujuk akun tidak valid tidak pernah diposting dan langsung ditandai pada pemeriksaan integritas.
+- **Presisi & penomoran:** pembulatan 2 desimal simetris (*half away from zero*); nomor bukti bersifat permanen dan tidak dipakai ulang setelah penghapusan.
+- **Dasar pencatatan campuran:** pemasukan/pengeluaran harian berbasis kas; penyusutan, piutang, dan hutang kredit berbasis akrual; bunga pinjaman diakui saat dibayar.
+- **Penutupan & laba ditahan:** jurnal penutup dibentuk secara virtual oleh mesin laporan; laba tahun sebelumnya digabung ke akun Saldo Laba pada neraca saldo dan neraca lajur.
+- **Kunci periode menyeluruh:** seluruh mutasi melewati satu gerbang `commit` yang menolak perubahan di periode terkunci, termasuk pengubahan jenis akun yang telah dipakai maupun awal tahun buku (kecuali pemulihan cadangan dan atur ulang data).
+- **Penyusutan & rasio:** saldo menurun ganda menggunakan tarif tahunan `2 / umur` dibagi 12 per bulan hingga beralih ke garis lurus dan berhenti tepat di nilai sisa; ROA/ROE disetahunkan untuk periode pendek; dana darurat berbasis beban operasional tunai; DSR mencakup pembayaran pokok/bunga hutang dan pinjaman di luar pelunasan tagihan kartu kredit.
 
-- Jurnal manual yang **tidak seimbang** atau memakai akun yang sudah tidak ada **tidak pernah diposting**; transaksi itu dilaporkan di panel integritas, sehingga buku besar selalu seimbang.
-- Pembulatan 2 desimal simetris (*half away from zero*); nilai non-numerik dianggap 0.
-- Laba tahun-tahun lalu digabung ke satu akun Saldo Laba (kode terkecil) pada neraca saldo & neraca lajur.
-- Jurnal penutup menutup setiap akun prive sebesar saldonya sendiri.
-- Saldo menurun ganda memakai tarif **tahunan** 2 ÷ umur (tahun) atas nilai buku awal tiap tahun manfaat, dibagi 12 per bulan (umur 4 tahun: 50% di tahun pertama); beralih ke garis lurus saat lebih besar dan berhenti tepat di nilai sisa; nomor bukti penyusutan unik per aset.
-- ROA/ROE disetahunkan untuk periode pendek; dana darurat memakai beban operasional **tunai** (tanpa penyusutan/piutang tak tertagih); Cakupan Bunga (TIE) = EBIT (laba bersih + bunga + pajak) ÷ beban bunga.
-- DSR = pokok + bunga yang dibayar dari kas ÷ pendapatan, dihitung dari jurnal: pembayaran hutang, cicilan pinjaman jangka pendek maupun panjang (mis. KPR), bunga yang dicatat sebagai pengeluaran, dan jurnal manual. Pelunasan tagihan kartu kredit tidak termasuk.
-- Jurnal penutup dibuat otomatis (virtual) oleh laporan. Akun Ikhtisar Laba Rugi tidak ditawarkan di jurnal manual, dan jurnal manual yang memindahkan pendapatan/beban ke Ikhtisar L/R atau Saldo Laba ditandai di pemeriksaan integritas.
-- Data cadangan yang dipulihkan dibersihkan dahulu (jenis akun tak dikenal, nominal non-angka, tanggal tidak valid, duplikat, nomor bukti hilang).
-- Semua perubahan data melewati satu pintu (*commit*) yang menolak perubahan di periode terkunci; pulihkan cadangan dan atur ulang data tetap diizinkan.
-- Pelepasan aset bertanggal mendatang ikut memosting penyusutan sampai tanggal pelepasan, sehingga akumulasi penyusutan dan nilai aset habis tepat nol; pelepasan yang akun penerimaannya sudah dihapus tidak dijurnal dan dilaporkan di pemeriksaan integritas.
-- Bulan berjalan dihitung sampai hari ini dan dibandingkan dengan tanggal yang sama bulan lalu; jurnal penyusutan bertanggal akhir bulan baru ikut setelah tanggalnya tiba.
-- Laporan Arus Kas: saldo awal rekening yang dibukukan di tengah periode ditampilkan sebagai baris terpisah, sehingga kas awal selalu sama dengan neraca. Tarik tunai kartu kredit masuk aktivitas pendanaan; pembayaran tagihan kartu masuk operasi.
-- Dasar pencatatan campuran: pemasukan dan pengeluaran harian diakui saat uang bergerak; penyusutan, piutang, dan hutang kredit diakui secara akrual; bunga pinjaman diakui saat dibayar.
-- Nomor bukti permanen: tidak berganti saat tanggal dipindah dan tidak dipakai ulang setelah transaksi dihapus.
-- Kunci periode juga melindungi pengelompokan akun: mengubah jenis akun yang dipakai di periode terkunci, atau awal tahun buku, ditolak.
-- Nominal jurnal manual selalu diturunkan dari total debit barisnya; pembulatan dua desimal tetap tepat untuk nominal besar (mis. 10.000,005 → 10.000,01).
+---
+
+## Dokumentasi Teknis
+
+Rincian desain sistem dan acuan audit keamanan tersedia di [docs/README.md](docs/README.md):
+- [Paritas APK dan Sistem Tata Letak](docs/design/apk-parity-and-layout-system.md)
+- [Perencanaan Anggaran per Bulan](docs/design/monthly-budget-planning.md)
+- [Riset Audit Keamanan, Higienitas Repositori, dan Arsitektur](docs/research/security-and-architecture-audit.md)
+
+**Atribusi aset:** Font *Inter* (SIL OFL, `src/assets/fonts/OFL-Inter.txt`) dan ikon [Flaticon UIcons](https://www.flaticon.com/uicons) (Regular Rounded & Solid Rounded).

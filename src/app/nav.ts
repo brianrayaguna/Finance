@@ -68,19 +68,6 @@ export const NAV: NavSection[] = [
   },
 ];
 
-/** Warna penanda tiap kelompok menu: ikon berada di ubin berwarna lembut agar menu mudah dibedakan sekilas. */
-const SECTION_TONE: Record<string, string> = {
-  ikhtisar: 'var(--accent-ink)',
-  keuangan: 'var(--sys-teal)',
-  pembukuan: 'var(--sys-indigo)',
-  pelaporan: 'var(--sys-orange)',
-};
-
-export function toneOf(to: string): string | undefined {
-  const sec = NAV.find((s) => s.items.some((i) => i.to === to));
-  return sec ? SECTION_TONE[sec.id] : undefined;
-}
-
 /** Item yang disematkan di bagian bawah sidebar */
 export const NAV_FOOT: NavItem[] = [{ to: '/pengaturan', label: 'Pengaturan', icon: Settings, hotkey: '0', desc: 'Profil, tampilan, data' }];
 

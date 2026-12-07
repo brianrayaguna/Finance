@@ -99,7 +99,6 @@ export function GoalModal({ open, onClose, editing }: { open: boolean; onClose: 
 
   const wallets = useMemo(
     () => walletBalances(b, today).filter((w) => SAVING_SUBTYPES.includes(w.account.subtype) && (!w.account.archived || accountIds.includes(w.account.id))),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [b, today],
   );
   const draft: Goal = { id: editing?.id ?? 'draft', name, target: target ?? 0, targetDate: targetDate || undefined, accountIds, icon, color, createdAt: editing?.createdAt ?? 0 };

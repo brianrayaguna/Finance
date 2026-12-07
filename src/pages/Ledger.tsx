@@ -26,7 +26,6 @@ export default function Ledger() {
   useEffect(() => {
     const a = params.get('akun');
     if (a && a !== sel) setSel(a);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params]);
 
   // akun laba rugi ditampilkan per tahun buku berjalan, akun neraca kumulatif

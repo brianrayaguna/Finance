@@ -114,7 +114,6 @@ export function Select<T extends string>({
       scrollChildIntoContainer(list.current, list.current?.querySelector<HTMLElement>('.option.active'));
     });
     // q sengaja tidak di deps — hanya keputusan fokus saat buka
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, isSearch]);
 
   useEffect(() => {

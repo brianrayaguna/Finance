@@ -77,19 +77,13 @@ export const WALLET_SUBTYPES: AccountSubtype[] = ['cash', 'bank', 'ewallet', 'in
 export const CASH_SUBTYPES: AccountSubtype[] = ['cash', 'bank', 'ewallet'];
 
 export const isWallet = (a?: Account) => !!a && WALLET_SUBTYPES.includes(a.subtype);
-export const isCashEq = (a?: Account) => !!a && CASH_SUBTYPES.includes(a.subtype);
 export const isPL = (a?: Account) => !!a && (a.type === 'revenue' || a.type === 'expense');
-export const isCategory = isPL;
 
 /** Saldo normal: debit untuk aset/beban/prive; kredit untuk liabilitas/ekuitas/pendapatan/akumulasi penyusutan. */
 export function normalSide(a: Account): 'debit' | 'credit' {
   if (a.subtype === 'accum_depreciation') return 'credit';
   if (a.subtype === 'drawing') return 'debit';
   return a.type === 'asset' || a.type === 'expense' ? 'debit' : 'credit';
-}
-
-export function signedBalance(a: Account, debit: number, credit: number): number {
-  return normalSide(a) === 'debit' ? debit - credit : credit - debit;
 }
 
 export function formatCode(n: number): string {
