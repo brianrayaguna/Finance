@@ -1,0 +1,183 @@
+import { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { enter } from '../lib/motion';
+import { Plus, Search, Lock, Archive, TrendingUp, TrendingDown } from '../lib/glyphs';
+import { useBooks, useToday } from '../hooks/useApp';
+import { SUBTYPE_META, TYPE_LABEL, TYPE_ORDER, normalSide } from '../accounting/coa';
+import { activity, displayBalances } from '../accounting/reports';
+import type { Account } from '../accounting/types';
+import { formatMoney, normalize, startOfMonth, endOfMonth } from '../lib/format';
+import { rowAction } from '../lib/focus';
+import { PageHeader, PageTabs } from '../components/layout/Page';
+import { Badge, Button, IconTile, TextInput, TableWrap } from '../components/ui/primitives';
+import { useAccountModal } from '../components/forms/AccountModal';
+import '../styles/pages/accounts.css';
+
+export default function Accounts() {
+  const b = useBooks();
+  const today = useToday();
+  const nav = useNavigate();
+  const modal = useAccountModal();
+  const [tab, setTab] = useState<'categories' | 'coa'>('categories');
+  const [q, setQ] = useState('');
+  const [showArchived, setShowArchived] = useState(false);
+
+  const monthAct = useMemo(() => activity(b, startOfMonth(today), endOfMonth(today)), [b, today]);
+  const balOf = useMemo(() => displayBalances(b, today), [b, today]);
+  // Pemakaian dihitung dari jurnal (termasuk jurnal manual, biaya admin, penyusutan, bunga) — bukan hanya field transaksi.
+  const usage = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const e of b.entries) for (const id of new Set(e.lines.map((l) => l.accountId))) m.set(id, (m.get(id) ?? 0) + 1);
+    return m;
+  }, [b]);
+
+  const match = (a: Account) => (!q || normalize(`${a.name} ${a.code} ${SUBTYPE_META[a.subtype].label}`).includes(normalize(q))) && (showArchived || !a.archived);
+
+  const catSection = (type: 'revenue' | 'expense') => {
+    const list = b.accounts.filter((a) => a.type === type && match(a));
+    return (
+      <section className="cat-section">
+        <div className="wg-head">
+          <h2 className="row">
+            {type === 'revenue' ? <TrendingUp size={17} className="pos" aria-hidden /> : <TrendingDown size={17} className="neg" aria-hidden />}
+            {type === 'revenue' ? 'Kategori pendapatan' : 'Kategori beban'}
+            <span className="muted wg-count">{list.length}</span>
+          </h2>
+          <Button size="sm" variant="ghost" icon={Plus} onClick={() => modal.openNew('category', type === 'revenue' ? 'operating_revenue' : 'operating_expense')}>
+            Tambah
+          </Button>
+        </div>
+        <div className="cat-grid">
+          {list.map((a, i) => {
+            const x = monthAct.get(a.id);
+            const v = x ? (type === 'revenue' ? x.c - x.d : x.d - x.c) : 0;
+            return (
+              <button
+                key={a.id}
+                type="button"
+                className={`card cat-tile${a.archived ? ' archived' : ''}`}
+                onClick={() => modal.openEdit('category', a)}
+                {...enter(i)}
+              >
+                <IconTile icon={a.icon} color={a.color} />
+                <span className="col grow ct-text">
+                  <span className="ct-name clamp-2">{a.name}</span>
+                  <span className="ct-meta row">
+                    {a.system && <Lock size={10} aria-label="Akun sistem" />}
+                    <span>
+                      <span className="num">{a.code}</span>, {a.archived ? 'diarsipkan' : `${usage.get(a.id) ?? 0}× dipakai`}
+                    </span>
+                  </span>
+                </span>
+                <span className="col ct-right" title="Realisasi bulan ini">
+                  <span className={`num money-val ct-val${v ? '' : ' muted'}`}>{v ? formatMoney(v, { compact: true }) : '–'}</span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+    );
+  };
+
+  return (
+    <div>
+      <PageHeader
+        title="Bagan Akun & Kategori"
+        subtitle="Struktur akun buku besar — kategori adalah akun pendapatan dan beban"
+        // Kategori ditambah lewat tombol "Tambah" di tiap kelompok (pendapatan/beban), jadi tidak diulang di sini.
+        primaryAction={tab === 'coa' ? { label: 'Akun baru', icon: Plus, onSelect: () => modal.openNew('account') } : undefined}
+        tabs={
+          <PageTabs
+            value={tab}
+            onChange={setTab}
+            ariaLabel="Tampilan akun"
+            tabs={[
+              { value: 'categories', label: 'Kategori' },
+              { value: 'coa', label: 'Bagan akun lengkap' },
+            ]}
+          />
+        }
+      />
+      <div className="acc-toolbar">
+        <div className="acc-search">
+          <TextInput value={q} onChange={setQ} icon={Search} placeholder="Cari nama atau kode akun…" clearable sunken />
+        </div>
+        <button type="button" className="chip" aria-pressed={showArchived} onClick={() => setShowArchived((v) => !v)} title="Tampilkan akun & kategori yang diarsipkan">
+          <Archive /> Arsip
+        </button>
+      </div>
+
+      {tab === 'categories' ? (
+        <>
+          {catSection('expense')}
+          {catSection('revenue')}
+        </>
+      ) : (
+        <div className="card">
+          <TableWrap label="Bagan akun">
+            <table className="table coa-table">
+              <thead>
+                <tr>
+                  <th className="cc-code">Kode</th>
+                  <th>Nama akun</th>
+                  <th className="cc-group">Kelompok</th>
+                  <th className="cc-side">Saldo normal</th>
+                  <th className="r" title="Akun laba rugi: saldo tahun buku berjalan">Saldo per hari ini</th>
+                  <th className="cc-flags" />
+                </tr>
+              </thead>
+              {TYPE_ORDER.map((t) => {
+                const list = b.accounts.filter((a) => a.type === t && match(a));
+                if (!list.length) return null;
+                return (
+                  <tbody key={t}>
+                    <tr className="tb-group">
+                      <td colSpan={6}>
+                        {t === 'asset' ? '1' : t === 'liability' ? '2' : t === 'equity' ? '3' : t === 'revenue' ? '4' : '5–7'}. {TYPE_LABEL[t].toUpperCase()}
+                      </td>
+                    </tr>
+                    {list.map((a) => {
+                      const v = balOf(a);
+                      return (
+                        <tr key={a.id} className={`clickable${a.archived ? ' archived' : ''}`} {...rowAction(() => modal.openEdit(a.type === 'revenue' || a.type === 'expense' ? 'category' : ['cash', 'bank', 'ewallet', 'investment', 'credit_card'].includes(a.subtype) ? 'wallet' : 'account', a))}>
+                          <td className="code">{a.code}</td>
+                          <td>
+                            <span className="row">
+                              <IconTile icon={a.icon} color={a.color} size="xs" />
+                              <span className="truncate">{a.name}</span>
+                            </span>
+                          </td>
+                          <td className="muted cc-group">{SUBTYPE_META[a.subtype].label}</td>
+                          <td className="cc-side">
+                            <Badge tone={normalSide(a) === 'debit' ? 'info' : 'accent'}>{normalSide(a) === 'debit' ? 'Debit' : 'Kredit'}</Badge>
+                          </td>
+                          <td
+                            className="r num money-val link-cell"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              nav(`/buku-besar?akun=${a.id}`);
+                            }}
+                          >
+                            {v ? formatMoney(v, { symbol: false }) : '–'}
+                          </td>
+                          <td className="cc-flags">
+                            <span className="row coa-flags">
+                              {a.system && <Badge icon={Lock}>Sistem</Badge>}
+                              {a.archived && <Badge>Arsip</Badge>}
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                );
+              })}
+            </table>
+          </TableWrap>
+        </div>
+      )}
+      {modal.node}
+    </div>
+  );
+}

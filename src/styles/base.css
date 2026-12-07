@@ -1,0 +1,374 @@
+@layer base {
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  scroll-padding-top: calc(var(--topbar-total) + 12px);
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion='reduce']) {
+    scroll-behavior: smooth;
+  }
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: var(--fs-md);
+  line-height: 1.5;
+  letter-spacing: -0.004em;
+  color: var(--text);
+  background: var(--canvas);
+  overflow-x: clip;
+  transition: background-color var(--dur-3) var(--ease), color var(--dur-3) var(--ease);
+}
+
+/* Ikon: font Flaticon UIcons. Ukuran lewat font-size, warna lewat color. */
+.fi {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 1em;
+  height: 1em;
+  font-size: var(--icon-md);
+  line-height: 1;
+  vertical-align: middle;
+}
+.fi::before {
+  display: block;
+  line-height: 1;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--accent) 45%, transparent);
+}
+:root[data-theme='dark'] ::selection {
+  background: color-mix(in srgb, var(--accent-ink) 30%, transparent);
+}
+
+h1,
+h2,
+h3,
+h4,
+p {
+  margin: 0;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  letter-spacing: inherit;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button:disabled {
+  cursor: default;
+}
+
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+}
+
+img,
+svg {
+  display: block;
+}
+
+table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+:focus {
+  outline: none;
+}
+
+:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+#main-content:focus:not(:focus-visible) {
+  outline: none;
+  box-shadow: none;
+}
+
+.skip-link {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  z-index: 9999;
+  padding: 10px 16px;
+  border-radius: var(--radius-pill, 999px);
+  background: var(--text);
+  color: var(--canvas);
+  font-weight: 600;
+  font-size: var(--fs-md);
+  text-decoration: none;
+  transform: translateY(-200%);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform var(--dur-1) var(--ease), opacity var(--dur-1) var(--ease);
+}
+
+.skip-link:focus-visible {
+  transform: translateY(0);
+  opacity: 1;
+  pointer-events: auto;
+  box-shadow: var(--focus-ring);
+}
+
+input:focus-visible,
+textarea:focus-visible {
+  box-shadow: none;
+}
+
+/* Scrollbar tipis */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--fill-3) transparent;
+}
+*::-webkit-scrollbar {
+  width: 11px;
+  height: 11px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+*::-webkit-scrollbar-thumb {
+  background-color: var(--fill-3);
+  border-radius: var(--radius-pill);
+  border: 3px solid transparent;
+  background-clip: content-box;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background-color: var(--line-strong);
+}
+
+.num,
+.tabular {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum';
+  letter-spacing: -0.012em;
+}
+
+.muted {
+  color: var(--text-3);
+}
+.muted-2 {
+  color: var(--text-2);
+}
+.pos {
+  color: var(--pos);
+}
+.neg {
+  color: var(--neg);
+}
+.warn {
+  color: var(--warn);
+}
+.accent-text {
+  color: var(--accent-ink);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.truncate {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.col {
+  display: flex;
+  flex-direction: column;
+}
+.grow {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.spacer {
+  flex: 1;
+}
+
+/* Transisi halaman: CSS murni (compositor), tanpa JS per frame. Tanpa fill-mode agar
+   tidak ada transform yang tertinggal (transform membuat containing block untuk position:fixed). */
+.route {
+  animation: route-in 240ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+/* Halaman hanya memudar; kartu/widget di dalamnya yang naik ([data-enter]). Bila halaman ikut
+   bergeser, dua gerakan dengan kurva berbeda bertumpuk dan terasa goyang. */
+@keyframes route-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Animasi masuk item (kartu, widget, baris) — lihat src/lib/motion.ts `enter()`.
+   CSS murni: transform + opacity dijalankan compositor, tetap mulus walau main thread sibuk merender.
+   Fill `backwards` saja: menahan keadaan awal selama jeda, tanpa transform yang tertinggal sesudahnya. */
+[data-enter] {
+  animation: enter-rise 260ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  animation-delay: var(--enter-delay, 0ms);
+}
+@keyframes enter-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+
+:root[data-motion='reduce'] *,
+:root[data-motion='reduce'] *::before,
+:root[data-motion='reduce'] *::after {
+  scroll-behavior: auto !important;
+  animation: none !important;
+  transition-property: color, background-color, border-color, box-shadow, opacity !important;
+  transition-duration: var(--dur-1) !important;
+  transition-delay: 0s !important;
+}
+:root[data-motion='reduce'] .spin {
+  animation: spin 1.6s linear infinite !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation: none !important;
+    transition-property: color, background-color, border-color, box-shadow, opacity !important;
+    transition-duration: var(--dur-1) !important;
+    transition-delay: 0s !important;
+  }
+  .spin {
+    animation: spin 1.6s linear infinite !important;
+  }
+}
+
+@media (forced-colors: active) {
+  :focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+}
+
+@media (hover: none) {
+  .btn .kbd,
+  .sb-search .kbd,
+  .tb-search .kbd,
+  .ac-kbd-hint {
+    display: none !important;
+  }
+}
+
+.privacy .money-val {
+  filter: blur(7px);
+  transition: filter var(--dur-2) var(--ease);
+  user-select: none;
+}
+.privacy .money-val:hover,
+.privacy .money-val:focus-visible,
+.privacy :is(a, button, [tabindex]):focus-visible .money-val {
+  filter: blur(0);
+}
+
+/* Animasi pembuka: CSS & markup ada di index.html agar tampil sebelum bundel JS dimuat. */
+
+/* ─────────────────────────────────────────────────────────────
+   Mode hemat (data-perf="lite"): diaktifkan otomatis di perangkat ber-RAM/CPU rendah
+   atau lewat Pengaturan › Tampilan. Efek kaca (backdrop-filter) dihitung ulang setiap
+   frame saat menggulir — diganti latar solid; bayangan besar disederhanakan.
+   ───────────────────────────────────────────────────────────── */
+:root[data-perf='lite'] *,
+:root[data-perf='lite'] *::before,
+:root[data-perf='lite'] *::after {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+:root[data-perf='lite'] {
+  --glass: var(--canvas);
+  --dur-2: 160ms;
+  --dur-3: 220ms;
+}
+:root[data-perf='lite'] .tabbar {
+  background: var(--surface) !important;
+}
+/* APK / perangkat lemah: kurangi bayangan & blur sisa, nonaktifkan stagger berat */
+:root[data-perf='lite'] .card,
+:root[data-perf='lite'] .widget {
+  box-shadow: none !important;
+}
+:root[data-perf='lite'] .route {
+  animation: none !important;
+}
+html {
+  scroll-padding-bottom: calc(4.5rem + var(--safe-bottom));
+  scroll-padding-top: calc(var(--topbar-total) + 12px);
+}
+
+/* Ponsel & layar sentuh: tanpa efek kaca, apa pun mode hematnya. Tab bar (fixed) dan topbar (sticky)
+   ber-backdrop-filter dihitung ulang setiap frame saat menggulir — sumber utama gulir patah-patah di
+   WebView Android. Token --glass disamakan dengan --canvas agar latar topbar solid 100%. */
+@media (pointer: coarse), (width < 1024px) {
+  :root,
+  :root[data-theme='light'],
+  :root[data-theme='dark'] {
+    --glass: var(--canvas);
+  }
+  *,
+  *::before,
+  *::after {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  .tabbar {
+    background: var(--surface) !important;
+  }
+}
+}

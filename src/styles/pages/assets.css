@@ -1,0 +1,78 @@
+/* Gaya halaman Aset Tetap: dimuat bersama halaman yang di-lazy-load. */
+@layer pages {
+
+.asset-row td {
+  height: 58px;
+}
+.asset-table .ac-prog {
+  width: 120px;
+}
+.asset-table .ac-menu {
+  width: 48px;
+}
+.asset-row .an-title {
+  max-width: 240px;
+}
+.asset-row .asset-sub {
+  font-size: var(--fs-xs);
+}
+.asset-cost {
+  align-items: flex-end;
+}
+@container page (width < 1000px) {
+  .asset-table .ac-life,
+  .asset-table .ac-prog {
+    display: none;
+  }
+  .asset-row .asset-sub {
+    white-space: normal;
+  }
+}
+@container page (width < 760px) {
+  .asset-table .ac-acc {
+    display: none;
+  }
+}
+@container page (width < 600px) {
+  .asset-table .ac-cost,
+  .asset-table .ac-life,
+  .asset-table .ac-acc,
+  .asset-table .ac-prog,
+  .asset-table .ac-status,
+  .asset-table .icon-tile {
+    display: none;
+  }
+  .asset-table th,
+  .asset-table td {
+    padding: 0 var(--space-3);
+  }
+  .asset-table td,
+  .asset-row .an-title {
+    max-width: none;
+    white-space: normal;
+  }
+  .asset-row .asset-sub {
+    overflow-wrap: anywhere;
+  }
+  .asset-table td.r {
+    font-size: var(--fs-sm);
+    white-space: nowrap;
+  }
+}
+.asset-form {
+  margin-top: var(--space-1);
+}
+.life-chips {
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.sched-note {
+  margin: var(--space-1) 0 0;
+}
+.card.sched-card {
+  box-shadow: 0 0 0 0.5px var(--line-2);
+}
+.sched-wrap {
+  max-height: 460px;
+}
+}

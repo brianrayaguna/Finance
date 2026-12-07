@@ -1,0 +1,138 @@
+/* Gaya halaman Jurnal Umum: dimuat bersama halaman yang di-lazy-load. */
+@layer pages {
+
+/* ═══════════ Journal / ledger ═══════════ */
+.journal-card {
+  overflow: hidden;
+}
+.journal-table td {
+  height: 32px;
+  border-bottom: 0;
+}
+.journal-table .jc-date {
+  width: 110px;
+}
+.journal-table .jc-ref {
+  width: 150px;
+}
+.journal-table .jc-no {
+  width: 60px;
+}
+.journal-table .jc-code {
+  width: 90px;
+}
+.journal-table .jc-amt {
+  width: 150px;
+}
+.je-ref {
+  gap: var(--space-2);
+}
+/* Akun kredit menjorok ke kanan (konvensi penulisan jurnal) */
+.journal-table td.je-cr {
+  padding-left: 40px;
+}
+.closing-note {
+  margin: 0 2px 14px;
+  font-size: var(--fs-sm);
+  color: var(--text-3);
+}
+.je-block {
+  cursor: pointer;
+  transition: background var(--dur-1);
+}
+.je-block.static {
+  cursor: default;
+}
+.je-block:hover {
+  background: var(--fill);
+}
+.table .je-block tr:hover {
+  background: transparent;
+}
+.journal-table .je-desc td {
+  height: 28px;
+  font-size: var(--fs-sm);
+  font-style: italic;
+  color: var(--text-3);
+  padding-bottom: var(--space-2);
+}
+
+/* Jurnal umum di halaman sempit: tabel → kartu per jurnal (tanggal & bukti di atas, baris akun di bawah).
+   Hanya di layar; saat dicetak tabel tetap utuh. */
+@media screen {
+@container page (width < 600px) {
+    .journal-table,
+    .journal-table tbody,
+    .journal-table tfoot {
+      display: block;
+      width: 100%;
+    }
+    .journal-table thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+    }
+    .journal-table .je-block {
+      padding: var(--space-4) var(--space-5);
+      border-bottom: 1px solid var(--line);
+    }
+    .journal-table tr {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      column-gap: var(--space-3);
+    }
+    .journal-table td {
+      height: auto;
+      padding: 2px 0;
+      border: 0;
+      white-space: normal;
+    }
+    .journal-table td:empty,
+    .journal-table td.code {
+      display: none;
+    }
+    .journal-table .je-block td:nth-child(1) {
+      grid-area: 1 / 1;
+      font-weight: 600;
+      font-size: var(--fs-sm);
+    }
+    .journal-table .je-block td:nth-child(2) {
+      grid-area: 1 / 2 / 2 / 4;
+      padding-bottom: var(--space-1);
+    }
+    .journal-table .je-block td:nth-child(3) {
+      grid-area: 2 / 1 / 3 / 3;
+      padding-left: 0;
+      font-size: var(--fs-sm);
+    }
+    /* Akun kredit tetap menjorok (konvensi jurnal), cukup 18px di ponsel */
+    .journal-table .je-block td.je-cr {
+      padding-left: 18px;
+    }
+    .journal-table .je-block td:nth-child(5),
+    .journal-table .je-block td:nth-child(6) {
+      grid-area: 2 / 3;
+      font-size: var(--fs-sm);
+    }
+    .journal-table .je-desc {
+      display: block;
+    }
+    .journal-table .je-desc td {
+      padding-top: var(--space-1);
+      font-size: var(--fs-xs);
+      border: 0;
+    }
+    .journal-table tfoot tr {
+      grid-template-columns: minmax(0, 1fr) auto auto;
+      padding: var(--space-4) var(--space-5);
+      font-weight: 600;
+    }
+    .journal-table tfoot td {
+      font-size: var(--fs-sm);
+      border: 0;
+    }
+}
+}
+}

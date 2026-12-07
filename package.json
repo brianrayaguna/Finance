@@ -1,0 +1,48 @@
+{
+  "name": "keuanganku",
+  "private": true,
+  "version": "1.5.1",
+  "type": "module",
+  "description": "Keuanganku — catatan keuangan pribadi dengan mesin akuntansi double-entry, laporan keuangan lengkap, dan ekspor Excel profesional.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "uicons": "node scripts/uicons.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p e2e",
+    "test": "vitest run",
+    "check": "node scripts/uicons.mjs --check && node scripts/css-guard.mjs && tsc --noEmit -p tsconfig.json && tsc --noEmit -p e2e && vitest run",
+    "android:build": "npm run check && vite build --mode native && npx cap sync android && cd android && ./gradlew assembleRelease",
+    "css-guard": "node scripts/css-guard.mjs",
+    "test:layout": "playwright test -c e2e/playwright.config.ts"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.6.2",
+    "@capacitor/core": "^8.6.2",
+    "@flaticon/flaticon-uicons": "^3.3.1",
+    "date-fns": "^4.1.0",
+    "exceljs": "^4.4.0",
+    "framer-motion": "^13.4.4",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "react-is": "^19.2.0",
+    "react-router-dom": "^7.9.0",
+    "recharts": "^3.2.0",
+    "zustand": "^5.0.8"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.6.2",
+    "@playwright/test": "^1.65.1",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^6.0.0",
+    "typescript": "~5.9.3",
+    "vite": "^8.0.0",
+    "vite-plugin-pwa": "^2.0.0",
+    "vitest": "^5.0.2"
+  },
+  "engines": {
+    "node": ">=20.19.0"
+  }
+}

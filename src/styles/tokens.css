@@ -1,0 +1,363 @@
+@layer tokens {
+/* ─────────────────────────────────────────────────────────────
+   Keuanganku — design tokens
+   Kanvas putih galeri dengan band abu halus, kartu datar berbingkai garis rambut,
+   tinta hijau hutan, dan satu warna aksi (lime) untuk tindakan utama & status aktif.
+   Semua warna aksen diturunkan dari satu rumus OKLCH: hue + chroma.
+   ───────────────────────────────────────────────────────────── */
+
+:root {
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable Text', 'Segoe UI', Roboto,
+    'Helvetica Neue', Arial, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --font-num: var(--font-sans);
+
+  --radius-xs: 6px;
+  --radius-sm: 8px;
+  --radius: 12px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-xl: 28px;
+  --radius-pill: 999px;
+
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-spring: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-1: 120ms;
+  --dur-2: 200ms;
+  --dur-3: 320ms;
+
+  --sidebar-w: 264px;
+  --sidebar-w-collapsed: 68px;
+  --gutter: 0px;
+  --topbar-h: 60px;
+  --safe-top: max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px));
+  --safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px));
+  --safe-left: max(env(safe-area-inset-left, 0px), var(--safe-area-inset-left, 0px));
+  --safe-right: max(env(safe-area-inset-right, 0px), var(--safe-area-inset-right, 0px));
+  --topbar-total: calc(var(--topbar-h) + var(--safe-top));
+  --content-max: 1320px;
+  --page-x: 40px;
+
+  --pad-card: 24px;
+  --row-h: 58px;
+  --ctl-h: 40px;
+
+  /* Skala ikon & huruf — empat ukuran ikon, tiga ukuran huruf antarmuka. Dalam rem agar ikut
+     ukuran huruf pengguna (text zoom WebView, setelan huruf peramban). */
+  --icon-xs: 0.875rem;
+  --icon-sm: 1rem;
+  --icon-md: 1.25rem;
+  --icon-lg: 1.5rem;
+  --fs-xs: 0.75rem;
+  --fs-sm: 0.8125rem;
+  --fs-md: 0.875rem;
+
+  /* Skala spasi — dipakai utilitas jarak dan aturan baru; nilainya mengikuti jarak yang lazim di antarmuka */
+  --space-1: 4px;
+  --space-2: 6px;
+  --space-3: 8px;
+  --space-4: 10px;
+  --space-5: 12px;
+  --space-6: 14px;
+  --space-7: 16px;
+  --space-8: 20px;
+
+  /* Warna merek tetap */
+  --brand-ink: #163300;
+  --brand-lime: #9fe870;
+
+  /* Warna status sistem (dipakai terbatas) */
+  --sys-red: #cb272f;
+  --sys-orange: #d9772b;
+  --sys-yellow: #c99a1c;
+  --sys-green: #1f8a57;
+  --sys-mint: #3fa37f;
+  --sys-teal: #1f7f82;
+  --sys-blue: #0b4c72;
+  --sys-indigo: #5160b8;
+  --sys-purple: #8250a6;
+  --sys-pink: #c2547a;
+
+  /* Nada domain (hutang, piutang, transfer) */
+  --tone-payable: #c46a1f;
+  --tone-receivable: #1f7f82;
+  --tone-transfer: #0b4c72;
+}
+
+/* ───────── Terang ───────── */
+:root,
+:root[data-theme='light'] {
+  color-scheme: light;
+  --canvas: #f5f5f7;
+  --canvas-deep: #ececef;
+  --surface: #ffffff;
+  --surface-2: #fafafc;
+  --surface-3: #f5f5f7;
+  --surface-sunken: #f5f5f7;
+  --popover: #ffffff;
+  --sidebar-bg: #ffffff;
+  --glass: color-mix(in srgb, #ffffff 90%, transparent);
+  --glass-strong: var(--popover);
+  --glass-edge: transparent;
+  --glass-hi: transparent;
+  --overlay: rgba(14, 15, 12, 0.36);
+
+  --text: #0e0f0c;
+  --text-2: #454745;
+  --text-3: #5c5e5c;
+  --text-4: #6f716f;
+  --text-inverse: #ffffff;
+
+  --line: rgba(14, 15, 12, 0.08);
+  --line-2: rgba(14, 15, 12, 0.14);
+  --line-strong: rgba(14, 15, 12, 0.24);
+  --fill: rgba(14, 15, 12, 0.04);
+  --fill-2: rgba(14, 15, 12, 0.07);
+  --fill-3: rgba(14, 15, 12, 0.11);
+
+  --pos: #157a3e;
+  --pos-soft: rgba(21, 122, 62, 0.1);
+  --neg: #cb272f;
+  --neg-soft: rgba(203, 39, 47, 0.09);
+  --warn: #8f5d09;
+  --warn-soft: rgba(217, 150, 20, 0.15);
+  --info: #0b4c72;
+  --info-soft: rgba(11, 76, 114, 0.09);
+
+  --shadow-xs: 0 0 0 0 transparent;
+  --shadow-sm: 0 0 0 1px var(--line);
+  --shadow-md: 0 0 0 1px var(--line-2);
+  --shadow-lg: 0 0 0 1px rgba(14, 15, 12, 0.08), 0 28px 64px -18px rgba(14, 15, 12, 0.3), 0 10px 24px -10px rgba(14, 15, 12, 0.12);
+  --shadow-pop: 0 0 0 1px var(--line-2), 0 12px 32px rgba(14, 15, 12, 0.15), 0 2px 8px rgba(14, 15, 12, 0.05);
+  --glass-shadow: var(--shadow-sm);
+
+  --chart-inc: #3fa535;
+  --chart-exp: #e0583f;
+  --chart-net: #0e0f0c;
+  --chart-nw: #163300;
+  --ambient-1: transparent;
+  --ambient-2: transparent;
+  --ambient-3: transparent;
+}
+
+/* ───────── Gelap (hijau-hitam) ───────── */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --canvas: #0b0c0a;
+  --canvas-deep: #070806;
+  --surface: #161814;
+  --surface-2: #1b1d18;
+  --surface-3: #22251f;
+  --surface-sunken: #11130f;
+  --popover: #1d201a;
+  --sidebar-bg: #0e0f0c;
+  --glass: color-mix(in srgb, var(--canvas) 88%, transparent);
+  --glass-strong: var(--popover);
+  --overlay: rgba(0, 0, 0, 0.62);
+
+  --text: #f1f3ee;
+  --text-2: #c9ccc4;
+  --text-3: #9a9e95;
+  --text-4: #868a82;
+  --text-inverse: #0e0f0c;
+
+  --line: rgba(241, 243, 238, 0.08);
+  --line-2: rgba(241, 243, 238, 0.14);
+  --line-strong: rgba(241, 243, 238, 0.24);
+  --fill: rgba(241, 243, 238, 0.05);
+  --fill-2: rgba(241, 243, 238, 0.09);
+  --fill-3: rgba(241, 243, 238, 0.14);
+
+  --pos: #7fdc9d;
+  --pos-soft: rgba(127, 220, 157, 0.14);
+  --neg: #ff8a80;
+  --neg-soft: rgba(255, 138, 128, 0.14);
+  --warn: #e8bb62;
+  --warn-soft: rgba(232, 187, 98, 0.15);
+  --info: #86c4ea;
+  --info-soft: rgba(134, 196, 234, 0.14);
+
+  --shadow-xs: 0 0 0 0 transparent;
+  --shadow-sm: 0 0 0 1px var(--line);
+  --shadow-md: 0 0 0 1px var(--line-2);
+  --shadow-lg: 0 0 0 1px rgba(241, 243, 238, 0.1), 0 32px 80px -20px rgba(0, 0, 0, 0.85);
+  --shadow-pop: 0 0 0 1px var(--line-2), 0 16px 44px rgba(0, 0, 0, 0.6);
+  --glass-shadow: var(--shadow-sm);
+
+  --chart-inc: #9fe870;
+  --chart-exp: #ff8a6b;
+  --chart-net: #f1f3ee;
+  --chart-nw: #9fe870;
+
+  --tone-payable: #e39b5c;
+  --tone-receivable: #62b8ba;
+  --tone-transfer: #86b1e0;
+}
+
+/* ───────── Warna utama (aksen) ─────────
+   Satu rumus untuk semua aksen: isi = oklch(L tetap, chroma, hue), tinta = L gelap pada hue yang sama.
+   Hutan (bawaan) = lime + tinta hijau hutan. */
+:root {
+  --a-h: 135;
+  --a-c: 0.17;
+  --accent: oklch(0.857 var(--a-c) var(--a-h));
+  --accent-strong: oklch(0.81 var(--a-c) var(--a-h));
+  --on-accent: oklch(0.287 calc(var(--a-c) * 0.5) var(--a-h));
+  --accent-ink: oklch(0.33 calc(var(--a-c) * 0.55) var(--a-h));
+  --accent-wash: oklch(0.955 calc(var(--a-c) * 0.28) var(--a-h));
+}
+:root[data-accent='ocean'] {
+  --a-h: 235;
+  --a-c: 0.09;
+}
+:root[data-accent='plum'] {
+  --a-h: 315;
+  --a-c: 0.085;
+}
+:root[data-accent='clay'] {
+  --a-h: 55;
+  --a-c: 0.12;
+}
+:root[data-accent='graphite'] {
+  --accent: #0e0f0c;
+  --accent-strong: #000000;
+  --on-accent: #ffffff;
+  --accent-ink: #0e0f0c;
+  --accent-wash: #ececef;
+}
+/* Mesin tanpa oklch(): nilai statis hasil rumus di atas untuk tema terang. Diletakkan sebelum aturan tema
+   gelap agar --accent-ink: var(--accent) di tema gelap tetap berlaku. Nilainya diuji terhadap rumus di
+   src/styles/__tests__/color-fallbacks.test.ts. */
+@supports not (color: oklch(0 0 0)) {
+  :root {
+    --accent: #9ee871;
+    --accent-strong: #8fd961;
+    --on-accent: #163300;
+    --accent-ink: #1e3f03;
+    --accent-wash: #e3f8d8;
+  }
+  :root[data-accent='ocean'] {
+    --accent: #95daff;
+    --accent-strong: #86cbf3;
+    --on-accent: #112e3e;
+    --accent-ink: #19394b;
+    --accent-wash: #e1f3ff;
+  }
+  :root[data-accent='plum'] {
+    --accent: #e5c0f7;
+    --accent-strong: #d6b1e7;
+    --on-accent: #332439;
+    --accent-ink: #3e2e46;
+    --accent-wash: #f6ecfb;
+  }
+  :root[data-accent='clay'] {
+    --accent: #ffbb82;
+    --accent-strong: #fdac73;
+    --on-accent: #412109;
+    --accent-ink: #4f2b10;
+    --accent-wash: #ffebdb;
+  }
+}
+:root[data-theme='dark'] {
+  --accent-ink: var(--accent);
+  --accent-wash: color-mix(in srgb, var(--accent) 12%, var(--surface));
+}
+:root[data-theme='dark'][data-accent='graphite'] {
+  --accent: #f1f3ee;
+  --accent-strong: #ffffff;
+  --on-accent: #0e0f0c;
+  --accent-ink: #f1f3ee;
+}
+
+:root {
+  --accent-soft: color-mix(in srgb, var(--accent-ink) 9%, transparent);
+  --accent-softer: color-mix(in srgb, var(--accent-ink) 5%, transparent);
+  --accent-line: color-mix(in srgb, var(--accent-ink) 28%, transparent);
+  --focus-ring: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent-ink);
+  --accent-grad: var(--accent);
+  /* Navigasi sidebar: item aktif berisi warna aksi */
+  --nav-hover: var(--fill-2);
+  --nav-active: var(--accent);
+  --nav-soft: var(--fill-2);
+}
+:root[data-theme='dark'] {
+  --accent-soft: color-mix(in srgb, var(--accent-ink) 14%, transparent);
+  --accent-softer: color-mix(in srgb, var(--accent-ink) 7%, transparent);
+  --accent-line: color-mix(in srgb, var(--accent-ink) 34%, transparent);
+}
+
+/* Mesin tanpa color-mix(): kaca dan token aksen lembut sebagai rgba() statis per aksen dan tema. Nilainya
+   diuji terhadap rumus di src/styles/__tests__/color-fallbacks.test.ts. */
+@supports not (color: color-mix(in srgb, red, blue)) {
+  :root {
+    --glass: rgba(255, 255, 255, 0.9);
+    --accent-soft: rgba(30, 63, 3, 0.09);
+    --accent-softer: rgba(30, 63, 3, 0.05);
+    --accent-line: rgba(30, 63, 3, 0.28);
+  }
+  :root[data-theme='light'] {
+    --glass: rgba(255, 255, 255, 0.9);
+  }
+  :root[data-theme='dark'] {
+    --glass: rgba(11, 12, 10, 0.88);
+    --accent-wash: #26311f;
+    --accent-soft: rgba(158, 232, 113, 0.14);
+    --accent-softer: rgba(158, 232, 113, 0.07);
+    --accent-line: rgba(158, 232, 113, 0.34);
+  }
+  :root[data-accent='ocean'] {
+    --accent-soft: rgba(25, 57, 75, 0.09);
+    --accent-softer: rgba(25, 57, 75, 0.05);
+    --accent-line: rgba(25, 57, 75, 0.28);
+  }
+  :root[data-theme='dark'][data-accent='ocean'] {
+    --accent-wash: #252f30;
+    --accent-soft: rgba(149, 218, 255, 0.14);
+    --accent-softer: rgba(149, 218, 255, 0.07);
+    --accent-line: rgba(149, 218, 255, 0.34);
+  }
+  :root[data-accent='plum'] {
+    --accent-soft: rgba(62, 46, 70, 0.09);
+    --accent-softer: rgba(62, 46, 70, 0.05);
+    --accent-line: rgba(62, 46, 70, 0.28);
+  }
+  :root[data-theme='dark'][data-accent='plum'] {
+    --accent-wash: #2f2c2f;
+    --accent-soft: rgba(229, 192, 247, 0.14);
+    --accent-softer: rgba(229, 192, 247, 0.07);
+    --accent-line: rgba(229, 192, 247, 0.34);
+  }
+  :root[data-accent='clay'] {
+    --accent-soft: rgba(79, 43, 16, 0.09);
+    --accent-softer: rgba(79, 43, 16, 0.05);
+    --accent-line: rgba(79, 43, 16, 0.28);
+  }
+  :root[data-theme='dark'][data-accent='clay'] {
+    --accent-wash: #322c21;
+    --accent-soft: rgba(255, 187, 130, 0.14);
+    --accent-softer: rgba(255, 187, 130, 0.07);
+    --accent-line: rgba(255, 187, 130, 0.34);
+  }
+  :root[data-accent='graphite'] {
+    --accent-soft: rgba(14, 15, 12, 0.09);
+    --accent-softer: rgba(14, 15, 12, 0.05);
+    --accent-line: rgba(14, 15, 12, 0.28);
+  }
+  :root[data-theme='dark'][data-accent='graphite'] {
+    --accent-wash: #30322e;
+    --accent-soft: rgba(241, 243, 238, 0.14);
+    --accent-softer: rgba(241, 243, 238, 0.07);
+    --accent-line: rgba(241, 243, 238, 0.34);
+  }
+}
+
+/* ───────── Kepadatan ───────── */
+:root[data-density='compact'] {
+  --pad-card: 18px;
+  --row-h: 48px;
+  --ctl-h: 34px;
+  --topbar-h: 54px;
+}
+}

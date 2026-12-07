@@ -1,0 +1,310 @@
+/* Gaya halaman Hutang & Piutang: dimuat bersama halaman yang di-lazy-load. */
+@layer pages {
+
+/* ═══════════ Debts ═══════════ */
+.contact-av {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  flex: none;
+  border-radius: 50%;
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: color-mix(in srgb, var(--c) 58%, var(--text));
+  background: color-mix(in srgb, var(--c) 15%, var(--surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 22%, transparent);
+  letter-spacing: 0.02em;
+}
+:root[data-theme='dark'] .contact-av {
+  color: color-mix(in srgb, var(--c) 60%, white);
+  background: color-mix(in srgb, var(--c) 26%, var(--surface));
+}
+.debt-summary {
+  display: grid;
+  grid-template-columns: 1.6fr 1fr 1fr 1fr;
+  gap: var(--space-6);
+}
+.ds-main,
+.ds-kpi {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: 18px 20px;
+}
+.ds-total {
+  font-family: var(--font-num);
+  font-size: 1.875rem;
+  font-weight: 600;
+  letter-spacing: -0.024em;
+  line-height: 1.15;
+}
+.ds-kpi strong {
+  font-family: var(--font-num);
+  font-size: 1.3125rem;
+  font-weight: 600;
+  letter-spacing: -0.018em;
+}
+.ds-kpi .muted {
+  font-size: var(--fs-xs);
+}
+.aging-bar {
+  display: flex;
+  gap: 3px;
+  height: 9px;
+  margin-top: var(--space-2);
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+}
+/* Segmen umur (aging-0…4, aging-empty); pembungkus tooltip di antaranya tidak ikut */
+.aging-bar [class^='aging-'] {
+  flex: var(--f, 1);
+  display: block;
+  height: 100%;
+  min-width: 6px;
+  border-radius: 3px;
+  transition: flex var(--dur-3) var(--ease-out);
+}
+.aging-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-5);
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+.aging-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.aging-legend i {
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+}
+.aging-bar .aging-empty {
+  flex: 1;
+  background: var(--fill-2);
+}
+.debt-list {
+  margin-top: var(--space-7);
+  overflow: hidden;
+}
+.debt-search {
+  max-width: 340px;
+  margin-left: auto;
+}
+.debt-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr) 190px 170px auto;
+  align-items: center;
+  gap: var(--space-6);
+  padding: var(--space-5) var(--space-7);
+  cursor: pointer;
+  transition: background var(--dur-1);
+}
+.debt-row + .debt-row {
+  border-top: 1px solid var(--line);
+}
+@media (hover: hover) {
+  .debt-row:hover {
+    background: var(--fill);
+  }
+  .debt-row.st-overdue:hover {
+    background: color-mix(in srgb, var(--neg) 13%, transparent);
+  }
+}
+.debt-row.st-paid {
+  opacity: 0.72;
+}
+.debt-row.st-overdue {
+  background: var(--neg-soft);
+}
+.dr-main {
+  min-width: 0;
+}
+.dr-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.dr-amt {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+.dr-amt .money-val:first-child {
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+.debt-row .dr-sub {
+  font-size: var(--fs-sm);
+}
+.debt-row .dr-meta {
+  font-size: var(--fs-xs);
+}
+.dr-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+/* Ukuran mengikuti lebar halaman (container `page`), bukan layar, sehingga ikut berubah saat sidebar diciutkan. */
+@container page (width < 760px) {
+  .debt-summary {
+    grid-template-columns: 1fr 1fr;
+  }
+  .ds-main {
+    grid-column: span 2;
+  }
+  .debt-row {
+    grid-template-columns: 38px minmax(0, 1fr) auto auto;
+  }
+  .dr-progress {
+    display: none;
+  }
+}
+@container page (width < 600px) {
+  /* Lencana status tidak menimpa nominal */
+  .debt-row {
+    grid-template-columns: 38px minmax(0, 1fr) auto;
+    row-gap: var(--space-3);
+    padding: var(--space-5) var(--space-6);
+  }
+  .debt-row .dr-main .row {
+    flex-wrap: wrap;
+    row-gap: var(--space-1);
+  }
+  .debt-row .dr-main .row > strong {
+    max-width: 100%;
+  }
+  .debt-row .dr-actions {
+    grid-column: 2 / -1;
+    justify-content: flex-end;
+  }
+  /* Tiga angka ringkas jadi baris label–nilai, tanpa kartu yatim */
+  .debt-summary {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  .ds-main {
+    grid-column: auto;
+    margin-bottom: var(--space-4);
+  }
+  /* Tiga angka ringkas digabung jadi satu kartu bergaris, bukan tiga kartu bertumpuk */
+  .ds-kpi.ds-kpi {
+    border-radius: 0;
+  }
+  .ds-main + .ds-kpi.ds-kpi {
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  }
+  .ds-kpi.ds-kpi:last-child {
+    border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  }
+  .ds-kpi + .ds-kpi::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 16px;
+    right: 16px;
+    border-top: 1px solid var(--line);
+  }
+  .ds-kpi {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'label val'
+      'meta val';
+    align-items: center;
+    gap: 0 var(--space-5);
+    padding: var(--space-5) var(--space-7);
+  }
+  .ds-kpi .kpi-label {
+    grid-area: label;
+  }
+  .ds-kpi strong {
+    grid-area: val;
+    font-size: 1.125rem;
+  }
+  .ds-kpi .muted {
+    grid-area: meta;
+  }
+}
+.timeline {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+.timeline::before {
+  content: '';
+  position: absolute;
+  left: 7px;
+  top: 12px;
+  bottom: 12px;
+  width: 1.5px;
+  background: var(--line-2);
+}
+.tl-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  padding: var(--space-4) var(--space-3) var(--space-4) 0;
+  font-size: var(--fs-sm);
+  text-align: left;
+  width: 100%;
+  border-radius: var(--radius);
+  transition: background var(--dur-1);
+}
+@media (hover: hover) {
+  button.tl-item:hover {
+    background: var(--fill);
+  }
+}
+.tl-dot {
+  position: relative;
+  z-index: 1;
+  width: 16px;
+  height: 16px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 3px var(--pos);
+}
+.tl-item.origin .tl-dot {
+  box-shadow: inset 0 0 0 3px var(--accent-ink);
+}
+.tl-item.wo .tl-dot {
+  box-shadow: inset 0 0 0 3px var(--neg);
+}
+.debt-sheet .dsh-sub {
+  font-size: var(--fs-sm);
+}
+.debt-sheet .dsh-badges {
+  flex-wrap: wrap;
+  margin-top: var(--space-1);
+}
+.debt-sheet .dsh-section {
+  margin: var(--space-8) 0 var(--space-4);
+}
+.tl-meta {
+  font-size: var(--fs-xs);
+}
+.tl-empty {
+  padding: 4px 0 0 28px;
+  font-size: var(--fs-sm);
+}
+@media print {
+  .debt-row {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}
+
+/* Fokus keyboard yang terlihat untuk baris/kartu yang dapat diklik */
+.debt-row:focus-visible,
+.debt-row:has(.stretch-trigger:focus-visible) {
+  outline: 2px solid var(--focus-border, var(--accent-ink));
+  outline-offset: -2px;
+}
+}

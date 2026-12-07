@@ -1,0 +1,193 @@
+/* Gaya halaman Persediaan: dimuat bersama halaman yang di-lazy-load. */
+@layer pages {
+
+/* Persediaan: tabel → kartu di layar sempit (responsive-table / form-factor-adaptation) */
+.table-responsive-cards {
+  container-type: inline-size;
+  container-name: stock-table;
+}
+@container stock-table (max-width: 640px) {
+  .table-responsive-cards thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+  .table-responsive-cards tbody,
+  .table-responsive-cards tr,
+  .table-responsive-cards td {
+    display: block;
+    width: 100%;
+  }
+  .table-responsive-cards tr {
+    padding: var(--space-5) var(--space-6);
+    border-bottom: 1px solid var(--line);
+  }
+  .table-responsive-cards tr:last-child {
+    border-bottom: 0;
+  }
+  .table-responsive-cards td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-5);
+    padding: var(--space-1) 0;
+    border: 0;
+    text-align: right;
+  }
+  .table-responsive-cards td:empty {
+    display: none;
+  }
+  .table-responsive-cards td:last-child {
+    justify-content: flex-end;
+    padding-top: var(--space-2);
+  }
+  .table-responsive-cards td::before {
+    content: attr(data-label);
+    color: var(--text-3);
+    font-size: 0.75rem;
+    text-align: left;
+    flex: none;
+    max-width: 40%;
+  }
+  .table-responsive-cards td.r {
+    text-align: right;
+  }
+}
+.sum-strip > .stock-kpi-on {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.stock-card-head {
+  padding: var(--space-6) var(--space-7);
+  border-bottom: 1px solid var(--line);
+}
+.stock-cat-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.stock-cat-chips .chip {
+  min-height: 30px;
+  padding: 0 11px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+.stock-cat-chips .chip.on {
+  background: var(--accent);
+  border-color: transparent;
+  color: var(--on-accent);
+}
+.stock-detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-7);
+}
+.stock-detail-card {
+  padding: var(--space-6) var(--space-7);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.stock-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-5) var(--space-7);
+  margin: 0;
+}
+.stock-detail-grid dt {
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+.stock-detail-grid dd {
+  margin: 2px 0 0;
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+.stock-detail-desc {
+  margin: var(--space-5) 0 0;
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--line);
+  font-size: var(--fs-sm);
+}
+.stock-detail-sec {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.stock-detail-sec .label-caps {
+  margin: 0;
+}
+.stock-loc-list {
+  list-style: none;
+  margin: 0;
+  padding: 0 var(--space-6);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+.stock-loc-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-5);
+  padding: var(--space-4) 0;
+  border-bottom: 1px solid var(--line);
+  font-size: var(--fs-sm);
+}
+.stock-loc-list li:last-child {
+  border-bottom: 0;
+}
+.stock-quick-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+.stock-quick-actions .btn {
+  width: 100%;
+  justify-content: center;
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.stock-switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-5);
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.stock-po-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 0.7fr) minmax(0, 0.9fr) auto;
+  gap: var(--space-3);
+  align-items: end;
+  margin-bottom: var(--space-4);
+}
+@container modal (width < 520px) {
+  .stock-po-line {
+    grid-template-columns: 1fr 1fr;
+  }
+  .stock-po-line .tb-btn {
+    grid-column: 2;
+    justify-self: end;
+  }
+}
+.table .col-menu {
+  width: 48px;
+}
+.stock-name {
+  max-width: 220px;
+}
+}

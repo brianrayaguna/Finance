@@ -1,0 +1,177 @@
+/* Gaya halaman Buku Besar: dimuat bersama halaman yang di-lazy-load. */
+@layer pages {
+.ledger-layout {
+  display: grid;
+  grid-template-columns: 290px minmax(0, 1fr);
+  gap: var(--space-6);
+  align-items: start;
+}
+.ledger-accounts {
+  position: sticky;
+  top: calc(var(--topbar-total) + 16px);
+  max-height: calc(100vh - var(--topbar-total) - 40px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.la-search {
+  padding: var(--space-4);
+}
+.la-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0 var(--space-2) var(--space-3);
+}
+.la-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius);
+  font-size: var(--fs-sm);
+  text-align: left;
+  transition: background var(--dur-1);
+}
+.la-item:hover {
+  background: var(--nav-hover);
+}
+/* Terpilih: latar lembut netral */
+.la-item.active {
+  background: var(--nav-soft);
+  color: var(--text);
+  font-weight: 600;
+}
+.la-item.active .la-bal {
+  color: var(--text-2);
+}
+.la-item.archived {
+  opacity: 0.55;
+}
+.la-code {
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+.la-bal {
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+.ledger-main {
+  overflow: hidden;
+  container: ledger-main / inline-size;
+}
+.lm-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  padding: 18px 20px;
+}
+.lm-title {
+  font-size: 1.5rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  margin-bottom: var(--space-1);
+}
+.lm-badges {
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+.lm-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+.lm-stats > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-4) var(--space-8);
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+  /* Nominal dibatasi 12% lebar sel (cqi) agar tetap utuh saat huruf diperbesar. */
+  container-type: inline-size;
+}
+.lm-stats > div + div {
+  border-left: 1px solid var(--line);
+}
+.lm-stats .money-val {
+  font-family: var(--font-num);
+  font-size: min(1.0625rem, 12cqi);
+  font-weight: 600;
+  color: var(--text);
+}
+/* Empat angka sebaris hanya bila tiap sel memuat nominal berukuran penuh; selebihnya 2 × 2. */
+@container ledger-main (width < 46rem) {
+  .lm-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .lm-stats > div:nth-child(odd) {
+    border-left: 0;
+  }
+  .lm-stats > div:nth-child(n + 3) {
+    border-top: 1px solid var(--line);
+  }
+}
+.ledger-table {
+  table-layout: fixed;
+}
+.ledger-table td {
+  height: 52px;
+}
+/* Lebar kolom dalam rem agar ikut membesar bersama ukuran huruf. */
+.ledger-table .lc-date {
+  width: 6.75rem;
+}
+.ledger-table .lc-amt {
+  width: 8.25rem;
+}
+.ledger-table .lc-bal {
+  width: 9.125rem;
+}
+.ledger-table .lg-desc {
+  white-space: normal;
+}
+.ledger-table .lg-empty {
+  height: auto;
+  padding: 1.5rem 14px;
+  text-align: center;
+}
+.lg-desc > span {
+  display: block;
+}
+.lg-sub {
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+  margin-top: 1px;
+}
+.strong-num {
+  font-weight: 600;
+}
+.lg-open td {
+  background: var(--surface-2);
+  color: var(--text-2);
+}
+/* Daftar akun di samping hanya bila halaman cukup lebar untuk tabel mutasi; selebihnya di atasnya.
+   Batas dalam rem: saat huruf diperbesar, tata letak satu kolom dipakai lebih awal. */
+@container page (width < 56.25rem) {
+  .ledger-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ledger-accounts {
+    position: static;
+    max-height: 320px;
+  }
+}
+
+/* Buku besar: kolom keterangan menjaga lebar minimum; tabel menggulir horizontal */
+@container page (width < 40rem) {
+  .ledger-table {
+    min-width: 45rem;
+  }
+  .lm-stats > div {
+    padding-inline: var(--space-6);
+  }
+}
+}

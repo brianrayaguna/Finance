@@ -1,0 +1,57 @@
+/* Gaya halaman Neraca Saldo: dimuat bersama halaman yang di-lazy-load. */
+@layer pages {
+.tb-date {
+  width: 230px;
+}
+.balance-banner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-5) var(--space-7);
+  margin-bottom: var(--space-6);
+  border-radius: var(--radius-md);
+  font-size: var(--fs-md);
+  font-weight: 500;
+}
+.balance-banner.ok {
+  color: var(--pos);
+  background: var(--pos-soft);
+}
+.balance-banner.bad {
+  color: var(--neg);
+  background: var(--neg-soft);
+}
+.trial-table .tc-code {
+  width: 100px;
+}
+.trial-table .tc-amt {
+  width: 200px;
+}
+/* Halaman sempit: debit & kredit harus terlihat tanpa menggeser tabel. Kode akun (tetap ada di Buku Besar)
+   dan ikon disembunyikan, nama akun boleh turun baris. */
+@container page (width < 600px) {
+  .trial-table .tc-code,
+  .trial-table td.code,
+  .trial-table .icon-tile {
+    display: none;
+  }
+  .trial-table .tc-amt {
+    width: auto;
+  }
+  .trial-table th,
+  .trial-table td {
+    padding: 0 var(--space-3);
+  }
+  .trial-table td {
+    white-space: normal;
+  }
+  .trial-table td.r {
+    font-size: var(--fs-sm);
+    white-space: nowrap;
+  }
+}
+.balance-banner.warn {
+  color: var(--warn);
+  background: var(--warn-soft);
+}
+}

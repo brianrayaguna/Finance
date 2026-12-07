@@ -1,0 +1,12 @@
+/*
+ * Urutan lapisan kaskade. Lapisan yang lebih belakang menang atas lapisan di depannya tanpa melihat
+ * spesifisitas, sehingga penimpaan tidak butuh `!important`:
+ *   tokens      variabel desain
+ *   base        reset, tipografi dasar, ikon
+ *   components  kontrol dan komponen antarmuka bersama
+ *   layout      kerangka aplikasi (bilah atas, sidebar, tab bawah, kepala halaman)
+ *   pages       gaya milik halaman dan widget
+ *   utilities   utilitas kecil pengganti gaya inline statis
+ * Berkas ini diimpor pertama agar urutan berlaku sebelum lapisan mana pun dideklarasikan.
+ */
+@layer tokens, base, components, layout, pages, utilities;

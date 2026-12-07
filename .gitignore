@@ -1,0 +1,45 @@
+# dependensi dan hasil build
+node_modules
+dist
+dist-ssr
+
+# APK hasil build lokal
+apk/
+*.apk
+*.aab
+*.hprof
+
+# hasil uji tata letak & cakupan
+test-results/
+playwright-report/
+coverage/
+
+# lingkungan, kunci penandatanganan, dan rahasia
+.env
+.env.*
+!.env.example
+*.local
+.vercel
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+*.key
+keystore.properties
+signing.properties
+google-services.json
+GoogleService-Info.plist
+
+# data keuangan & berkas ekspor lokal
+keuanganku-cadangan-*.json
+Keuanganku-*.xlsx
+*.sqlite
+*.db
+
+# editor dan sistem operasi
+.idea
+.vscode/*
+!.vscode/extensions.json
+.DS_Store
+*.log
