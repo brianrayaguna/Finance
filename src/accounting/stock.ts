@@ -47,18 +47,9 @@ function emptyState(): ItemStockState {
 export function moveSignedQty(m: StockMove): number {
   const q = Math.abs(m.qty || 0);
   if (!(q > 0)) return 0;
-  switch (m.type) {
-    case 'in':
-      return q;
-    case 'out':
-      return -q;
-    case 'adjust':
-      return (m.adjustSign === -1 ? -1 : 1) * q;
-    case 'transfer':
-      return 0;
-    default:
-      return 0;
-  }
+  if (m.type === 'in') return q;
+  if (m.type === 'out') return -q;
+  return m.type === 'adjust' ? (m.adjustSign === -1 ? -q : q) : 0;
 }
 
 export function sortMoves(moves: StockMove[]): StockMove[] {
@@ -92,49 +83,34 @@ export function computeStock(moves: StockMove[]): StockSnapshot {
     const s = state(m.itemId);
     beforeAvgCost.set(m.id, s.avgCost);
     const q = Math.abs(m.qty || 0);
-    if (!(q > 0) && m.type !== 'transfer') {
-      afterMove.set(m.id, { qty: s.qty, value: s.value, avgCost: s.avgCost });
-      continue;
-    }
 
     if (m.type === 'transfer') {
       if (q > 0 && m.locationId && m.toLocationId && m.locationId !== m.toLocationId) {
         bumpLoc(s, m.locationId, -q);
         bumpLoc(s, m.toLocationId, q);
       }
-      afterMove.set(m.id, { qty: s.qty, value: s.value, avgCost: s.avgCost });
-      continue;
-    }
-
-    const signed = moveSignedQty(m);
-    if (signed > 0) {
-      const cost = round2(Math.max(0, m.unitCost ?? 0));
-      const addVal = round2(signed * cost);
-      s.qty = round2(s.qty + signed);
-      s.value = round2(s.value + addVal);
-      s.avgCost = s.qty > 0.0005 ? round2(s.value / s.qty) : 0;
-      bumpLoc(s, m.locationId, signed);
-      moveValue.set(m.id, addVal);
-    } else if (signed < 0) {
-      const avail = Math.max(0, s.qty);
-      const take = Math.min(q, avail);
-      const shortfall = round2(q - take);
-      if (shortfall > 0.0005) {
-        shortfalls.push({ moveId: m.id, itemId: m.itemId, ref: m.ref, requested: q, available: avail, shortfall });
+    } else if (q > 0) {
+      const signed = moveSignedQty(m);
+      if (signed > 0) {
+        const addVal = round2(signed * round2(Math.max(0, m.unitCost ?? 0)));
+        s.qty = round2(s.qty + signed);
+        s.value = round2(s.value + addVal);
+        s.avgCost = s.qty > 0.0005 ? round2(s.value / s.qty) : 0;
+        bumpLoc(s, m.locationId, signed);
+        moveValue.set(m.id, addVal);
+      } else if (signed < 0) {
+        const avail = Math.max(0, s.qty);
+        const take = Math.min(q, avail);
+        const shortfall = round2(q - take);
+        if (shortfall > 0.0005) shortfalls.push({ moveId: m.id, itemId: m.itemId, ref: m.ref, requested: q, available: avail, shortfall });
+        const takeVal = take >= avail && avail > 0 ? s.value : round2(take * s.avgCost);
+        s.qty = round2(s.qty - take);
+        s.value = round2(Math.max(0, s.value - takeVal));
+        if (s.qty <= 0.0005) s.qty = s.value = s.avgCost = 0;
+        else s.avgCost = round2(s.value / s.qty);
+        bumpLoc(s, m.locationId, -take);
+        moveValue.set(m.id, takeVal);
       }
-      const avg = s.avgCost;
-      const takeVal = take >= avail && avail > 0 ? s.value : round2(take * avg);
-      s.qty = round2(s.qty - take);
-      s.value = round2(Math.max(0, s.value - takeVal));
-      if (s.qty <= 0.0005) {
-        s.qty = 0;
-        s.value = 0;
-        s.avgCost = 0;
-      } else {
-        s.avgCost = round2(s.value / s.qty);
-      }
-      bumpLoc(s, m.locationId, -take);
-      moveValue.set(m.id, takeVal);
     }
 
     afterMove.set(m.id, { qty: s.qty, value: s.value, avgCost: s.avgCost });

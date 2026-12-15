@@ -1,12 +1,11 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { AnimatePresence, m as motion } from 'framer-motion';
 import { useTransformFrom } from '../../lib/motion';
-import { Plus, Trash2, Scale, CircleCheck, CircleAlert, Wand2, X, Lock } from '../../lib/glyphs';
+import { Plus, Trash2, Scale, CircleCheck, CircleAlert, Wand2, X } from '../../lib/glyphs';
 import type { Account, JournalLineInput, Transaction } from '../../accounting/types';
 import { isLocked } from '../../accounting/lock';
 import { addTransaction, deleteTransactions, updateTransaction, useData } from '../../store/data';
-import { confirm } from '../../store/ui';
-import { notify } from '../../store/history';
+import { confirmDelete, notify } from '../../store/history';
 import { addDays, formatDate, formatMoney, round2, todayISO, uid, isZero, nowTime } from '../../lib/format';
 import { focusNext, useSubmitRef } from '../../lib/focus';
 import { isImeComposing } from '../../lib/layers';
@@ -16,6 +15,7 @@ import { DatePicker } from '../ui/DatePicker';
 import { AmountInput } from '../ui/AmountInput';
 import { Badge, Button, Field, Switch, TextInput } from '../ui/primitives';
 import { useAccountOptions } from './options';
+import { LockNote, useResetOnOpen } from './TxModalParts';
 
 /**
  * Ikhtisar Laba Rugi hanya dipakai jurnal penutup, yang dibuat otomatis (virtual) oleh laporan.
@@ -30,6 +30,13 @@ interface Line extends JournalLineInput {
 
 const blank = (): Line => ({ key: uid('l'), accountId: '', debit: 0, credit: 0, memo: '' });
 
+const initJournal = (src?: Partial<Transaction>) => ({
+  date: src?.date ?? todayISO(),
+  description: src?.description ?? '',
+  adjusting: !!src?.adjusting,
+  lines: src?.lines?.length ? src.lines.map((l) => ({ ...l, key: uid('l') })) : [blank(), blank()],
+});
+
 export function JournalModal({
   open,
   onClose,
@@ -42,38 +49,24 @@ export function JournalModal({
   defaults?: Partial<Transaction>;
 }) {
   const tf = useTransformFrom();
-  const src = editing ?? defaults;
-  const [date, setDate] = useState(src?.date ?? todayISO());
-  const [description, setDescription] = useState(src?.description ?? '');
-  const [adjusting, setAdjusting] = useState(!!src?.adjusting);
-  const [lines, setLines] = useState<Line[]>(() =>
-    src?.lines?.length ? src.lines.map((l) => ({ ...l, key: uid('l') })) : [blank(), blank()],
-  );
+  const [form, setForm] = useState(() => initJournal(editing ?? defaults));
   const [tried, setTried] = useState(false);
   const accountOptions = useAccountOptions(notClosingAccount, editing?.lines?.map((l) => l.accountId));
   const bodyRef = useRef<HTMLDivElement>(null);
-  const wasOpen = useRef(open);
-  const prevEdit = useRef(editing);
-  const prevDef = useRef(defaults);
 
-  useLayoutEffect(() => {
-    const opening = open && !wasOpen.current;
-    wasOpen.current = open;
-    if (!open) return;
-    if (!opening && editing === prevEdit.current && defaults === prevDef.current) return;
-    prevEdit.current = editing;
-    prevDef.current = defaults;
-    const s = editing ?? defaults;
-    setDate(s?.date ?? todayISO());
-    setDescription(s?.description ?? '');
-    setAdjusting(!!s?.adjusting);
-    setLines(s?.lines?.length ? s.lines.map((l) => ({ ...l, key: uid('l') })) : [blank(), blank()]);
+  useResetOnOpen(open, [editing, defaults], () => {
+    setForm(initJournal(editing ?? defaults));
     setTried(false);
-  }, [open, editing, defaults]);
+  });
+
+  const { date, description, adjusting, lines } = form;
+  const patchForm = (p: Partial<typeof form>) => setForm((f) => ({ ...f, ...p }));
+  const setLines = (fn: (ls: Line[]) => Line[]) => setForm((f) => ({ ...f, lines: fn(f.lines) }));
 
   const lockDate = useData((s) => s.data.profile.lockDate);
   const lockedEdit = !!editing && isLocked(editing.date, lockDate);
   const dateLocked = !lockedEdit && isLocked(date, lockDate);
+  const lockMsg = dateLocked ? `Periode sampai ${formatDate(lockDate!)} sudah dikunci` : null;
 
   const totals = useMemo(() => {
     const d = round2(lines.reduce((s, l) => s + (l.debit || 0), 0));
@@ -83,17 +76,17 @@ export function JournalModal({
 
   const valid = lines.filter((l) => l.accountId && (l.debit || l.credit));
   const balanced = isZero(totals.diff) && totals.d > 0;
-  const error = dateLocked
-    ? `Periode sampai ${formatDate(lockDate!)} sudah dikunci`
-    : !valid.length
-    ? 'Isi minimal dua baris jurnal'
-    : valid.length < 2
-      ? 'Jurnal membutuhkan minimal dua akun'
-      : !balanced
-        ? `Jurnal belum seimbang — selisih ${formatMoney(Math.abs(totals.diff))}`
-        : lines.some((l) => (l.debit || l.credit) && !l.accountId)
-          ? 'Ada baris bernominal tanpa akun'
-          : null;
+  const error =
+    lockMsg ??
+    (!valid.length
+      ? 'Isi minimal dua baris jurnal'
+      : valid.length < 2
+        ? 'Jurnal membutuhkan minimal dua akun'
+        : !balanced
+          ? `Jurnal belum seimbang — selisih ${formatMoney(Math.abs(totals.diff))}`
+          : lines.some((l) => (l.debit || l.credit) && !l.accountId)
+            ? 'Ada baris bernominal tanpa akun'
+            : null);
 
   const update = (key: string, patch: Partial<Line>) =>
     setLines((ls) =>
@@ -159,43 +152,32 @@ export function JournalModal({
 
   const remove = async () => {
     if (!editing) return;
-    const ok = await confirm({ title: 'Hapus jurnal ini?', message: `${editing.ref} akan dihapus dari buku besar.`, confirmLabel: 'Hapus', tone: 'danger' });
-    if (!ok) return;
-    const hid = deleteTransactions([editing.id], 'Hapus jurnal');
-    if (!hid) return;
-    notify('Jurnal dihapus', hid, { tone: 'danger' });
-    onClose();
+    if (
+      await confirmDelete({
+        title: 'Hapus jurnal ini?',
+        message: `${editing.ref} akan dihapus dari buku besar.`,
+        run: () => deleteTransactions([editing.id], 'Hapus jurnal'),
+        notice: 'Jurnal dihapus',
+      })
+    )
+      onClose();
   };
 
   const actionRef = useSubmitRef((kind: 'submit' | 'creditEnd') => {
-    if (kind === 'creditEnd') {
-      if (balanced) submit();
-      else addLine();
-      return;
-    }
-    submit();
+    if (kind === 'creditEnd' && !balanced) addLine();
+    else submit();
   });
 
   const onKey = (e: React.KeyboardEvent) => {
-    if (isImeComposing(e)) return;
-    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
-      e.preventDefault();
-      actionRef.runFrom(e.target, 'submit');
-      return;
-    }
-    if (e.key === 'Enter' && !e.shiftKey) {
-      const t = e.target as HTMLElement;
-      if (t.tagName !== 'INPUT') return;
-      e.preventDefault();
-      // `.jl-row:last-of-type` tidak pernah cocok karena .jl-foot adalah div terakhir → ambil baris terakhir secara eksplisit.
-      const rows = bodyRef.current?.querySelectorAll('.jl-row');
-      const isLastRow = !!rows?.length && t.closest('.jl-row') === rows[rows.length - 1];
-      if (isLastRow && t.closest('.jl-credit')) {
-        actionRef.runFrom(t, 'creditEnd');
-        return;
-      }
-      if (!focusNext(t)) actionRef.runFrom(t, 'submit');
-    }
+    if (isImeComposing(e) || e.key !== 'Enter' || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    const t = e.target as HTMLElement;
+    if (t.tagName !== 'INPUT') return;
+    e.preventDefault();
+    // `.jl-row:last-of-type` tidak pernah cocok karena .jl-foot adalah div terakhir → ambil baris terakhir secara eksplisit.
+    const rows = bodyRef.current?.querySelectorAll('.jl-row');
+    const isLastRow = !!rows?.length && t.closest('.jl-row') === rows[rows.length - 1];
+    if (isLastRow && t.closest('.jl-credit')) actionRef.runFrom(t, 'creditEnd');
+    else if (!focusNext(t)) actionRef.runFrom(t, 'submit');
   };
 
   return (
@@ -206,6 +188,9 @@ export function JournalModal({
       title={editing ? 'Ubah Jurnal' : 'Jurnal Umum Baru'}
       subtitle={editing ? editing.ref : 'Posting jurnal manual dengan debit dan kredit seimbang'}
       headerExtra={editing && !lockedEdit ? <Button variant="danger-ghost" size="sm" icon={Trash2} onClick={remove}>Hapus</Button> : null}
+      onSubmit={lockedEdit ? undefined : submit}
+      submitLabel={editing ? 'Simpan perubahan' : 'Posting jurnal'}
+      submitDisabled={tried && !!error}
       footer={
         lockedEdit ? (
           <>
@@ -214,35 +199,20 @@ export function JournalModal({
               Tutup
             </Button>
           </>
-        ) : (
-          <>
-            <span className="spacer" />
-            <Button onClick={onClose}>Batal</Button>
-            <Button variant="primary" onClick={() => actionRef.run('submit')} disabled={tried && !!error}>
-              {editing ? 'Simpan perubahan' : 'Posting jurnal'}
-            </Button>
-          </>
-        )
+        ) : undefined
       }
     >
-      {lockedEdit && (
-        <div className="lock-note" role="status">
-          <Lock aria-hidden />
-          <span>
-            Periode sampai <strong>{formatDate(lockDate!, 'long')}</strong> sudah dikunci, jadi jurnal ini hanya dapat dilihat. Buka kunci di Pengaturan › Profil &amp; buku untuk mengubahnya.
-          </span>
-        </div>
-      )}
-      <div data-form onKeyDown={onKey} ref={bodyRef} inert={lockedEdit || undefined}>
+      {lockedEdit && <LockNote lockDate={lockDate!} subject="jurnal" />}
+      <div onKeyDown={onKey} ref={bodyRef} inert={lockedEdit || undefined}>
         <div className="jm-top">
-          <Field label="Tanggal" error={tried && dateLocked ? `Periode sampai ${formatDate(lockDate!)} sudah dikunci` : undefined}>
-            <DatePicker value={date} onChange={setDate} advance min={lockDate && !lockedEdit ? addDays(lockDate, 1) : undefined} invalid={tried && dateLocked} />
+          <Field label="Tanggal" error={tried && lockMsg}>
+            <DatePicker value={date} onChange={(v) => patchForm({ date: v })} advance min={lockDate && !lockedEdit ? addDays(lockDate, 1) : undefined} invalid={tried && dateLocked} />
           </Field>
           <Field label="Keterangan" className="grow">
-            <TextInput value={description} onChange={setDescription} placeholder="mis. Penyesuaian beban dibayar di muka" data-field />
+            <TextInput value={description} onChange={(v) => patchForm({ description: v })} placeholder="mis. Penyesuaian beban dibayar di muka" data-field />
           </Field>
           <label className="jm-adj">
-            <Switch checked={adjusting} onChange={setAdjusting} label="Jurnal penyesuaian" />
+            <Switch checked={adjusting} onChange={(v) => patchForm({ adjusting: v })} label="Jurnal penyesuaian" />
             <span>
               <strong>Penyesuaian</strong>
               <span className="muted">Masuk kolom penyesuaian neraca lajur</span>

@@ -64,16 +64,6 @@
 }
 
 /* ───────── Lain-lain ───────── */
-.divider {
-  height: 1px;
-  background: var(--line);
-  margin: var(--space-6) 0;
-}
-.hr-v {
-  width: 1px;
-  align-self: stretch;
-  background: var(--line);
-}
 .label-caps {
   font-size: var(--fs-xs);
   font-weight: 700;
@@ -95,92 +85,37 @@
   text-decoration: underline;
   text-underline-offset: 2px;
 }
-.grid-2 {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-6);
-}
 .grid-3 {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: var(--space-6);
 }
 @container (width < 520px) {
-  .grid-2,
   .grid-3 {
     grid-template-columns: 1fr;
   }
 }
-.stack {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-6);
-}
+.stack,
 .stack-sm {
   display: flex;
   flex-direction: column;
+}
+.stack {
+  gap: var(--space-6);
+}
+.stack-sm {
   gap: var(--space-3);
 }
-
-@keyframes shimmer {
-  from {
-    background-position: -200% 0;
-  }
-  to {
-    background-position: 200% 0;
-  }
-}
-@keyframes pulse-ring {
-  0% {
-    box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent-ink) 45%, transparent);
-  }
-  100% {
-    box-shadow: 0 0 0 10px transparent;
-  }
-}
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-.spin {
-  animation: spin 0.9s linear infinite;
-}
-
 
 /* ───────── Target sentuh ─────────
    Di layar sentuh/sempit, area ketuk kontrol kecil diperluas hingga ≥ 44 px (pedoman iOS/Android)
    lewat elemen tak terlihat — tampilan tidak membesar. */
 @media (pointer: coarse), (width < 1024px) {
-  .tb-btn,
-  .tabbed-tab,
-  .ms-btn,
-  .ms-label,
-  .close-btn,
-  .card-link,
-  .link-btn,
-  .btn,
-  .cat-legend button,
-  .seg-item,
-  .tx-select-toggle,
-  .chip,
-  .sb-icon {
+  :is(.tb-btn, .tabbed-tab, .ms-btn, .ms-label, .close-btn, .card-link, .link-btn, .btn, .cat-legend button, .seg-item, .tx-select-toggle, .chip, .sb-icon) {
     position: relative;
   }
-  .tb-btn::after,
-  .tabbed-tab::after,
-  .ms-btn::after,
-  .ms-label::after,
-  .close-btn::after,
-  .card-link::after,
-  .link-btn::after,
-  .btn::after,
-  .cat-legend button::after,
-  .seg-item::after,
-  .tx-select-toggle::after,
-  .chip::after,
-  .switch::before,
-  .sb-icon::after {
+  :is(.tb-btn, .tabbed-tab, .ms-btn, .ms-label, .close-btn, .card-link, .link-btn, .btn, .cat-legend button, .seg-item, .tx-select-toggle, .chip, .sb-icon)::after,
+  .switch::before {
     content: '';
     position: absolute;
     left: 50%;
@@ -206,9 +141,6 @@
   z-index: 0;
   border-radius: inherit;
 }
-.stretch-trigger:focus-visible {
-  outline: none;
-}
 .row-front {
   position: relative;
   z-index: 1;
@@ -227,7 +159,6 @@
   padding: 40px 16px;
 }
 .error-fallback.root {
-  min-height: 100vh;
   min-height: 100dvh;
 }
 .error-card {
@@ -321,9 +252,7 @@
 }
 
 /* Potongan kecil komponen dasar */
-.kbd-combo {
-  gap: 3px;
-}
+.kbd-combo,
 .load-dots {
   gap: 3px;
 }

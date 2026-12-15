@@ -48,14 +48,13 @@
 .la-item.archived {
   opacity: 0.55;
 }
-.la-code {
-  font-family: var(--font-mono);
-  font-size: var(--fs-xs);
-  color: var(--text-3);
-}
+.la-code,
 .la-bal {
   font-size: var(--fs-xs);
   color: var(--text-3);
+}
+.la-code {
+  font-family: var(--font-mono);
 }
 .ledger-main {
   overflow: hidden;

@@ -8,17 +8,15 @@ import type { Goal } from '../../accounting/types';
 import { goalProgress, type GoalProgress, type GoalStatus } from '../../accounting/goals';
 import { walletBalances } from '../../accounting/reports';
 import { addGoal, deleteGoal, getData, updateGoal } from '../../store/data';
-import { confirm } from '../../store/ui';
-import { notify } from '../../store/history';
+import { confirmDelete, notify } from '../../store/history';
 import { useBooks, useToday } from '../../hooks/useApp';
 import { formatDate, formatMoney, formatMonth } from '../../lib/format';
-import { useSubmitRef } from '../../lib/focus';
-import { isImeComposing } from '../../lib/layers';
 import { Modal } from '../ui/Modal';
 import { AmountInput } from '../ui/AmountInput';
 import { DatePicker } from '../ui/DatePicker';
 import { ColorPicker, IconPicker } from '../ui/Pickers';
 import { Badge, Button, Field, IconTile, Progress, TextInput } from '../ui/primitives';
+import { useEnterSubmit } from '../forms/TxModalParts';
 
 const SAVING_SUBTYPES = ['cash', 'bank', 'ewallet', 'investment'];
 
@@ -119,16 +117,19 @@ export function GoalModal({ open, onClose, editing }: { open: boolean; onClose: 
     notify(editing ? `Target ${input.name} diperbarui` : `Target ${input.name} dibuat`, hid);
     onClose();
   };
-  const submitRef = useSubmitRef(submit);
+  const onEnter = useEnterSubmit(submit, '.icon-picker');
 
   const remove = async () => {
     if (!editing) return;
-    const ok = await confirm({ title: `Hapus target ${editing.name}?`, message: 'Saldo dompet yang ditautkan tidak berubah — hanya targetnya yang dihapus.', confirmLabel: 'Hapus', tone: 'danger' });
-    if (!ok) return;
-    const hid = deleteGoal(editing.id);
-    if (!hid) return;
-    notify(`Target ${editing.name} dihapus`, hid, { tone: 'danger' });
-    onClose();
+    if (
+      await confirmDelete({
+        title: `Hapus target ${editing.name}?`,
+        message: 'Saldo dompet yang ditautkan tidak berubah — hanya targetnya yang dihapus.',
+        run: () => deleteGoal(editing.id),
+        notice: `Target ${editing.name} dihapus`,
+      })
+    )
+      onClose();
   };
 
   return (
@@ -140,27 +141,10 @@ export function GoalModal({ open, onClose, editing }: { open: boolean; onClose: 
       icon={<IconTile icon={icon} color={color} size="lg" solid />}
       size="lg"
       headerExtra={editing ? <Button size="sm" variant="danger-ghost" icon={Trash2} onClick={remove} aria-label="Hapus target" /> : null}
-      footer={
-        <>
-          <span className="spacer" />
-          <Button onClick={onClose}>Batal</Button>
-          <Button variant="primary" onClick={() => submitRef.run()}>
-            {editing ? 'Simpan' : 'Buat target'}
-          </Button>
-        </>
-      }
+      onSubmit={submit}
+      submitLabel={editing ? 'Simpan' : 'Buat target'}
     >
-      <div
-        className="acc-form"
-        data-form
-        onKeyDown={(e) => {
-          if (isImeComposing(e)) return;
-          if (e.key === 'Enter' && (e.metaKey || e.ctrlKey || ((e.target as HTMLElement).tagName === 'INPUT' && !(e.target as HTMLElement).closest('.icon-picker')))) {
-            e.preventDefault();
-            submitRef.runFrom(e.target);
-          }
-        }}
-      >
+      <div className="acc-form" onKeyDown={onEnter}>
         <div className="acc-fields">
           <Field label="Nama target" error={tried && nameErr} className="span-2">
             <TextInput value={name} onChange={setName} placeholder="mis. Dana darurat, Liburan ke Jepang" invalid={tried && !!nameErr} autoFocus data-field />

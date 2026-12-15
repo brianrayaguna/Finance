@@ -2,6 +2,7 @@ import { cloneElement, isValidElement, useEffect, useId, useLayoutEffect, useRef
 import { createPortal } from 'react-dom';
 import { AnimatePresence, m as motion } from 'framer-motion';
 import { useTransformFrom } from '../../lib/motion';
+import { clamp, showTopLayer, viewportRect } from './Popover';
 
 export function Tooltip({
   label,
@@ -46,57 +47,40 @@ export function Tooltip({
 
   useEffect(() => {
     if (!anchor) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') hide();
-    };
-    const onScroll = () => hide();
-    window.addEventListener('keydown', onKey);
-    window.addEventListener('scroll', onScroll, true);
-    return () => {
-      window.removeEventListener('keydown', onKey);
-      window.removeEventListener('scroll', onScroll, true);
-    };
+    const ac = new AbortController();
+    window.addEventListener('keydown', (e) => e.key === 'Escape' && hide(), { signal: ac.signal });
+    window.addEventListener('scroll', hide, { capture: true, signal: ac.signal });
+    return () => ac.abort();
   }, [anchor]);
 
   useLayoutEffect(() => {
-    if (!anchor) return;
+    if (!anchor || !tipRef.current) return;
     const el = tipRef.current;
-    if (!el) return;
-    if (typeof el.showPopover === 'function' && !el.matches(':popover-open')) {
-      try {
-        el.showPopover();
-      } catch {
-        /* abaikan bila belum siap */
-      }
-    }
+    showTopLayer(el);
     const w = el.offsetWidth;
     const h = el.offsetHeight;
-    const vw = window.innerWidth;
-    const vh = window.innerHeight;
+    const v = viewportRect();
     let left: number;
     let top: number;
     if (side === 'right') {
       left = anchor.right + 10;
-      if (left + w > vw - 8 && anchor.left - 10 - w >= 8) left = anchor.left - 10 - w;
+      if (left + w > v.right && anchor.left - 10 - w >= v.left) left = anchor.left - 10 - w;
       top = anchor.top + anchor.height / 2 - h / 2;
     } else {
       left = anchor.left + anchor.width / 2 - w / 2;
       const below = anchor.bottom + 8;
       const above = anchor.top - 8 - h;
-      top = side === 'top' ? (above >= 8 ? above : below) : below + h <= vh - 8 || above < 8 ? below : above;
+      top = side === 'top' ? (above >= v.top ? above : below) : below + h <= v.bottom || above < v.top ? below : above;
     }
-    left = Math.max(8, Math.min(left, vw - w - 8));
-    top = Math.max(8, Math.min(top, vh - h - 8));
+    left = clamp(left, v.left, v.right - w);
+    top = clamp(top, v.top, v.bottom - h);
     setCoords((c) => (c && Math.abs(c.left - left) < 0.5 && Math.abs(c.top - top) < 0.5 ? c : { left, top }));
   }, [anchor, side, label]);
 
   const triggerNode = isValidElement(children)
     ? cloneElement(children as React.ReactElement<Record<string, unknown>>, {
         'aria-describedby':
-          [
-            (children.props as Record<string, unknown>)['aria-describedby'] as string | undefined,
-            anchor ? id : undefined,
-          ]
+          [(children.props as Record<string, unknown>)['aria-describedby'] as string | undefined, anchor ? id : undefined]
             .filter(Boolean)
             .join(' ') || undefined,
       })

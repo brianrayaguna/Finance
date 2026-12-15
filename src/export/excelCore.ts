@@ -1,9 +1,7 @@
 import ExcelJS from 'exceljs';
-import type { Cell, Fill, Font, Workbook, Worksheet } from 'exceljs';
+import type { Cell, Fill, Font, Row, Workbook, Worksheet } from 'exceljs';
 import type { Books } from '../accounting/books';
 import { parseISO, round2 } from '../lib/format';
-
-/* ───────── Style constants ───────── */
 
 export const INK = 'FF1B1917';
 export const INK_2 = 'FF48443F';
@@ -27,12 +25,12 @@ export const fill = (argb: string): Fill => ({ type: 'pattern', pattern: 'solid'
 export const thin = { style: 'thin' as const, color: { argb: LINE } };
 export const hair = { style: 'hair' as const, color: { argb: LINE } };
 export const inkThin = { style: 'thin' as const, color: { argb: INK } };
+export const doubleInk = { style: 'double' as const, color: { argb: INK } };
 
 export const colL = (n: number) => {
   let s = '';
   while (n > 0) {
-    const m = (n - 1) % 26;
-    s = String.fromCharCode(65 + m) + s;
+    s = String.fromCharCode(65 + ((n - 1) % 26)) + s;
     n = Math.floor((n - 1) / 26);
   }
   return s;
@@ -49,24 +47,18 @@ export const sheetTarget = (s: string, cell: string) => `#${qSheet(s)}!${cell}`;
 
 const FORMULA_PREFIX = /^[\t\r\n]*[=+\-@\uFF1D\uFF0B\uFF0D\uFF20]/;
 
-/** Netralisasi awalan formula OWASP pada teks bebas agar aman jika dikonversi ke CSV atau disunting ulang. */
 export function safeExcelText(s: string): string {
   return FORMULA_PREFIX.test(s) ? `'${s}` : s;
 }
 
-/** Perluas lebar kolom secukupnya agar nominal panjang atau teks tidak terpotong menjadi ###. */
 export function fitColumns(ws: Worksheet, fromRow: number, maxWidths: Record<number, number> = {}, toRow = Infinity) {
   const widths = new Map<number, number>();
   ws.eachRow({ includeEmpty: false }, (row, rowNumber) => {
     if (rowNumber < fromRow || rowNumber > toRow) return;
     row.eachCell({ includeEmpty: false }, (cell, colNumber) => {
       if (cell.isMerged) return;
-      const raw =
-        cell.value && typeof cell.value === 'object' && 'result' in cell.value
-          ? cell.value.result
-          : cell.value && typeof cell.value === 'object' && 'text' in cell.value
-            ? cell.value.text
-            : cell.value;
+      const v = cell.value;
+      const raw = v && typeof v === 'object' ? ('result' in v ? v.result : 'text' in v ? v.text : v) : v;
       let len = 0;
       if (raw instanceof Date) len = 10;
       else if (typeof raw === 'number' && Number.isFinite(raw)) {
@@ -83,15 +75,14 @@ export function fitColumns(ws: Worksheet, fromRow: number, maxWidths: Record<num
   for (const [colNumber, measured] of widths) {
     const col = ws.getColumn(colNumber);
     const cur = col.width ?? 10;
-    const cap = maxWidths[colNumber] ?? 48;
-    if (measured > cur) col.width = Math.min(cap, measured);
+    if (measured > cur) col.width = Math.min(maxWidths[colNumber] ?? 48, measured);
   }
 }
 
 export interface Ctx {
   entity: string;
   owner: string;
-  refs: Map<string, Map<string, { cell: string; value: number }>>; // sheet → rowKey → sel kolom nilai pertama
+  refs: Map<string, Map<string, { cell: string; value: number }>>;
 }
 
 export const ctxOf = (b: Books): Ctx => ({
@@ -102,13 +93,15 @@ export const ctxOf = (b: Books): Ctx => ({
 
 export function newWorkbook(b: Books, title: string): Workbook {
   const wb = new ExcelJS.Workbook();
-  wb.creator = b.data.profile.name || 'Keuanganku';
-  wb.lastModifiedBy = 'Keuanganku';
-  wb.company = b.data.profile.entityName;
-  wb.title = title;
-  wb.subject = 'Laporan Keuangan';
-  wb.created = new Date();
-  wb.modified = new Date();
+  Object.assign(wb, {
+    creator: b.data.profile.name || 'Keuanganku',
+    lastModifiedBy: 'Keuanganku',
+    company: b.data.profile.entityName,
+    title,
+    subject: 'Laporan Keuangan',
+    created: new Date(),
+    modified: new Date(),
+  });
   wb.calcProperties.fullCalcOnLoad = true;
   return wb;
 }
@@ -116,15 +109,7 @@ export function newWorkbook(b: Books, title: string): Workbook {
 export function addSheet(wb: Workbook, name: string, opts: { landscape?: boolean; tab?: string; freeze?: number; freezeCol?: number } = {}): Worksheet {
   return wb.addWorksheet(safeName(name), {
     properties: { tabColor: { argb: opts.tab ?? ACCENT }, defaultRowHeight: 17 },
-    views: [
-      {
-        showGridLines: false,
-        state: opts.freeze || opts.freezeCol ? 'frozen' : 'normal',
-        ySplit: opts.freeze ?? 0,
-        xSplit: opts.freezeCol ?? 0,
-        zoomScale: 100,
-      },
-    ],
+    views: [{ showGridLines: false, state: opts.freeze || opts.freezeCol ? 'frozen' : 'normal', ySplit: opts.freeze ?? 0, xSplit: opts.freezeCol ?? 0, zoomScale: 100 }],
     pageSetup: {
       paperSize: 9,
       orientation: opts.landscape ? 'landscape' : 'portrait',
@@ -143,7 +128,6 @@ export function footer(ws: Worksheet, ctx: Ctx, title: string) {
   ws.headerFooter.oddHeader = `&R&"Calibri"&8Dicetak &D`;
 }
 
-/** Kop laporan 4 baris + garis aksen. Mengembalikan nomor baris berikutnya. */
 export function letterhead(ws: Worksheet, ctx: Ctx, title: string, period: string, lastCol: number, unit = '(Dinyatakan dalam Rupiah, kecuali dinyatakan lain)'): number {
   const L = colL(lastCol);
   const put = (r: number, v: string, f: Partial<Font>, h = 18) => {
@@ -158,9 +142,8 @@ export function letterhead(ws: Worksheet, ctx: Ctx, title: string, period: strin
   put(2, title, { size: 12.5, bold: true, color: { argb: ACCENT } }, 19);
   put(3, period, { size: 10, italic: true, color: { argb: INK_2 } });
   put(4, unit, { size: 8.5, color: { argb: INK_3 } }, 15);
-  const bar = ws.getRow(5);
-  bar.height = 4;
-  for (let c = 1; c <= lastCol; c++) bar.getCell(c).fill = fill(ACCENT);
+  ws.getRow(5).height = 4;
+  for (let c = 1; c <= lastCol; c++) ws.getRow(5).getCell(c).fill = fill(ACCENT);
   ws.getRow(6).height = 8;
   return 7;
 }
@@ -173,12 +156,84 @@ export function headerCell(c: Cell, v: string, align: 'left' | 'right' | 'center
   c.border = { top: inkThin, bottom: inkThin };
 }
 
+export function writeEmptyRow(ws: Worksheet, r: number, lastCol: number, text: string) {
+  const row = ws.getRow(r);
+  if (lastCol > 1) ws.mergeCells(r, 1, r, lastCol);
+  const c = row.getCell(1);
+  c.value = text;
+  c.font = font({ italic: true, size: 10, color: { argb: INK_3 } });
+  c.alignment = { horizontal: 'left', vertical: 'middle' };
+  row.height = 20;
+}
+
+export function styleTotalRow(row: Row, lastCol: number, numFromCol: number, bg = GRAND_FILL, size = 10.5) {
+  for (let c = 1; c <= lastCol; c++) {
+    const cell = row.getCell(c);
+    cell.font = font({ bold: true, size });
+    cell.fill = fill(bg);
+    cell.border = { top: inkThin, bottom: doubleInk };
+    if (c >= numFromCol) cell.numFmt = NUM;
+  }
+}
+
+export function writeCheckRow(ws: Worksheet, r: number, labelCol: number, valCol: number, statusCol: number | null, label: string, formula: string, actualDiff: number, eps = 1) {
+  const x = ws.getRow(r);
+  const diff = round2(actualDiff);
+  const ok = Math.abs(diff) < eps;
+  const muted = font({ italic: true, size: 9.5, color: { argb: INK_3 } });
+  x.getCell(labelCol).value = label;
+  x.getCell(labelCol).font = muted;
+  const c = x.getCell(valCol);
+  c.value = { formula, result: diff };
+  c.numFmt = NUM;
+  c.font = muted;
+  c.alignment = { horizontal: 'right' };
+  if (statusCol) {
+    const s = x.getCell(statusCol);
+    s.value = { formula: `IF(ABS(${colL(valCol)}${r})<${eps},"✓ Seimbang","✗ Periksa")`, result: ok ? '✓ Seimbang' : '✗ Periksa' };
+    s.font = font({ bold: true, size: 9.5, color: { argb: ok ? POS : NEG } });
+    s.alignment = { horizontal: 'right' };
+  }
+}
+
+export function setupHeaderSheet(
+  wb: Workbook,
+  ctx: Ctx,
+  name: string,
+  title: string,
+  period: string,
+  headers: string[],
+  widths: number[],
+  opts: { landscape?: boolean; tab?: string; rightFrom?: number; headerHeight?: number } = {},
+) {
+  const ws = addSheet(wb, name, { landscape: opts.landscape ?? true, tab: opts.tab, freeze: 7 });
+  footer(ws, ctx, title);
+  widths.forEach((w, i) => (ws.getColumn(i + 1).width = w));
+  const headRow = letterhead(ws, ctx, title, period, headers.length);
+  const hr = ws.getRow(headRow);
+  headers.forEach((h, i) => headerCell(hr.getCell(i + 1), h, opts.rightFrom !== undefined && i >= opts.rightFrom ? 'right' : 'left'));
+  hr.height = opts.headerHeight ?? 20;
+  ws.pageSetup.printTitlesRow = `${headRow}:${headRow}`;
+  return { ws, headRow };
+}
+
 export interface ColDef {
   header: string;
   width: number;
   kind?: 'text' | 'date' | 'money' | 'int' | 'pct' | 'code';
   total?: boolean;
   align?: 'left' | 'right' | 'center';
+}
+
+export function applyColFormat(c: Cell, def: ColDef, baseFont?: Partial<Font>) {
+  if (def.kind === 'date') {
+    c.numFmt = DATE;
+    c.alignment = { horizontal: 'left' };
+  } else if (def.kind === 'money') c.numFmt = NUM;
+  else if (def.kind === 'int') c.numFmt = '#,##0';
+  else if (def.kind === 'pct') c.numFmt = PCT;
+  else if (def.kind === 'code') c.font = font({ size: 9.5, color: { argb: INK_2 }, ...baseFont });
+  if (def.align) c.alignment = { horizontal: def.align };
 }
 
 export function writeTable(
@@ -194,45 +249,24 @@ export function writeTable(
   const ws = addSheet(wb, name, { landscape: opts.landscape ?? cols.length > 6, tab: opts.tab ?? 'FF78736A', freeze: 7 });
   footer(ws, ctx, title);
   cols.forEach((c, i) => (ws.getColumn(i + 1).width = c.width));
-  let r = letterhead(ws, ctx, title, period, cols.length);
-  const hr = ws.getRow(r);
+  const headRow = letterhead(ws, ctx, title, period, cols.length);
+  const hr = ws.getRow(headRow);
   cols.forEach((c, i) => headerCell(hr.getCell(i + 1), c.header, c.align ?? (c.kind === 'money' || c.kind === 'int' || c.kind === 'pct' ? 'right' : 'left')));
   hr.height = 22;
-  ws.pageSetup.printTitlesRow = `${r}:${r}`;
-  const headRow = r;
-  r++;
-  const first = r;
+  ws.pageSetup.printTitlesRow = `${headRow}:${headRow}`;
+  const first = headRow + 1;
+  let r = first;
   rows.forEach((vals, i) => {
-    const x = ws.getRow(r);
+    const x = ws.getRow(r++);
     const f = opts.rowStyle?.(i);
     vals.forEach((v, ci) => {
       const c = x.getCell(ci + 1);
-      const def = cols[ci];
       c.value = (typeof v === 'string' ? safeExcelText(v) : v) as ExcelJS.CellValue;
-      c.font = font({ size: 10, ...(f ?? {}) });
+      c.font = font({ size: 10, ...f });
       c.border = { bottom: hair };
       if (i % 2 === 1) c.fill = fill(ZEBRA);
-      switch (def.kind) {
-        case 'date':
-          c.numFmt = DATE;
-          c.alignment = { horizontal: 'left' };
-          break;
-        case 'money':
-          c.numFmt = NUM;
-          break;
-        case 'int':
-          c.numFmt = '#,##0';
-          break;
-        case 'pct':
-          c.numFmt = PCT;
-          break;
-        case 'code':
-          c.font = font({ size: 9.5, color: { argb: INK_2 }, ...(f ?? {}) });
-          break;
-      }
-      if (def.align) c.alignment = { horizontal: def.align };
+      applyColFormat(c, cols[ci], f);
     });
-    r++;
   });
   const last = r - 1;
   if (rows.length) {
@@ -240,39 +274,27 @@ export function writeTable(
     const firstTotal = cols.findIndex((c) => c.total);
     if (firstTotal >= 0) {
       const x = ws.getRow(r);
+      styleTotalRow(x, cols.length, cols.length + 1);
       cols.forEach((c, ci) => {
+        if (!c.total) return;
         const cell = x.getCell(ci + 1);
-        cell.font = font({ bold: true });
-        cell.fill = fill(GRAND_FILL);
-        cell.border = { top: inkThin, bottom: { style: 'double', color: { argb: INK } } };
-        if (c.total) {
-          const L = colL(ci + 1);
-          const sum = rows.reduce((s, row) => {
-            const v = row[ci];
-            if (typeof v === 'number') return s + v;
-            if (v && typeof v === 'object' && 'result' in v && typeof v.result === 'number') return s + v.result;
-            return s;
-          }, 0);
-          cell.value = { formula: `SUBTOTAL(109,${L}${first}:${L}${last})`, result: round2(sum) };
-          cell.numFmt = NUM;
-        }
+        const L = colL(ci + 1);
+        const sum = rows.reduce((s, row) => {
+          const v = row[ci];
+          return s + (typeof v === 'number' ? v : v && typeof v === 'object' && 'result' in v && typeof v.result === 'number' ? v.result : 0);
+        }, 0);
+        cell.value = { formula: `SUBTOTAL(109,${L}${first}:${L}${last})`, result: round2(sum) };
+        cell.numFmt = NUM;
       });
       if (firstTotal > 0) {
-        const lab = x.getCell(1);
-        lab.value = 'JUMLAH (sesuai filter)';
-        lab.alignment = { horizontal: 'left', vertical: 'middle' };
+        x.getCell(1).value = 'JUMLAH (sesuai filter)';
+        x.getCell(1).alignment = { horizontal: 'left', vertical: 'middle' };
         if (firstTotal > 1) ws.mergeCells(r, 1, r, firstTotal);
       }
       x.height = 20;
     }
   } else {
-    const emptyRow = ws.getRow(r);
-    if (cols.length > 1) ws.mergeCells(r, 1, r, cols.length);
-    const ec = emptyRow.getCell(1);
-    ec.value = opts.emptyText ?? 'Tidak ada data pada periode ini.';
-    ec.font = font({ italic: true, size: 10, color: { argb: INK_3 } });
-    ec.alignment = { horizontal: 'left', vertical: 'middle' };
-    emptyRow.height = 20;
+    writeEmptyRow(ws, r, cols.length, opts.emptyText ?? 'Tidak ada data pada periode ini.');
   }
   const caps: Record<number, number> = {};
   cols.forEach((c, i) => {

@@ -20,9 +20,7 @@
   container-type: inline-size;
   border-radius: var(--radius-lg);
 }
-.w-body {
-  height: 100%;
-}
+.w-body,
 .w-body > .card,
 .w-body > .kpi-grid {
   height: 100%;
@@ -76,19 +74,19 @@
   flex: 1;
   min-width: 0;
 }
-.attention-title {
+.attention-title,
+.attention-detail {
   overflow: hidden;
-  font-size: var(--fs-md);
-  font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.attention-title {
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
 .attention-detail {
-  overflow: hidden;
   font-size: var(--fs-sm);
   color: var(--text-3);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .attention-item > .fi {
   font-size: var(--icon-sm);
@@ -114,7 +112,6 @@
 /* Layar sempit: tetap 2×2 (bukan satu kolom) dengan kartu ringkas. */
 @container (width <= 470px) {
   .kpi-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--space-4);
   }
   .kpi {
@@ -147,9 +144,7 @@
     margin-left: 0;
     height: 24px;
   }
-  .kpi-foot > .fi {
-    display: none;
-  }
+  .kpi-foot > .fi,
   .kpi-sub {
     display: none;
   }
@@ -234,13 +229,6 @@
   gap: 7px;
   width: 100%;
 }
-.hero-value {
-  font-size: clamp(32px, 6.4cqi, 52px);
-}
-.hero-split {
-  min-width: 148px;
-  padding: var(--space-5) var(--space-7);
-}
 @container (width <= 520px) {
   .hero-value {
     font-size: clamp(28px, 7cqi, 34px);
@@ -250,9 +238,6 @@
     gap: 22px;
     align-self: stretch;
   }
-}
-.hero-card {
-  min-height: 300px;
 }
 
 /* ───────── Mode sesuaikan ───────── */
@@ -268,12 +253,16 @@
   padding: var(--space-4) var(--space-5) var(--space-4) var(--space-6);
   border-radius: var(--radius-lg);
   background: color-mix(in srgb, var(--popover) 94%, transparent);
-  box-shadow: 0 0 0 1px var(--accent-line, var(--line-2)), var(--shadow-md);
+  box-shadow: 0 0 0 1px var(--accent-line), var(--shadow-md);
 }
 @media (hover: hover) and (width >= 1024px) {
   :root:not([data-perf='lite']) .dash-editbar {
     backdrop-filter: blur(14px) saturate(150%);
     -webkit-backdrop-filter: blur(14px) saturate(150%);
+  }
+  :root:not([data-perf='lite']) .w-edit {
+    backdrop-filter: blur(12px) saturate(150%);
+    -webkit-backdrop-filter: blur(12px) saturate(150%);
   }
 }
 .deb-ico {
@@ -345,9 +334,7 @@ body.dragging-widget * {
 .w-edit {
   position: absolute;
   z-index: 5;
-  top: 8px;
-  left: 8px;
-  right: 8px;
+  inset: 8px 8px auto;
   display: flex;
   align-items: center;
   gap: 2px;
@@ -356,12 +343,6 @@ body.dragging-widget * {
   border-radius: var(--radius);
   background: color-mix(in srgb, var(--popover) 92%, transparent);
   box-shadow: 0 0 0 1px var(--line-2), var(--shadow-md);
-}
-@media (hover: hover) and (width >= 1024px) {
-  :root:not([data-perf='lite']) .w-edit {
-    backdrop-filter: blur(12px) saturate(150%);
-    -webkit-backdrop-filter: blur(12px) saturate(150%);
-  }
 }
 .w-grip {
   display: grid;
@@ -374,9 +355,12 @@ body.dragging-widget * {
   cursor: grab;
   touch-action: none;
 }
-.w-grip:hover {
-  background: var(--fill);
+.w-grip:hover,
+.w-tool:hover,
+.w-tool.on,
+.w-tool[aria-expanded='true'] {
   color: var(--text);
+  background: var(--fill);
 }
 .w.is-dragging .w-grip {
   cursor: grabbing;
@@ -408,17 +392,10 @@ body.dragging-widget * {
   color: var(--text-2);
   transition: background var(--dur-1), color var(--dur-1);
 }
-.w-tool:hover,
-.w-tool.on,
-.w-tool[aria-expanded='true'] {
-  color: var(--text);
-  background: var(--fill);
-}
 .w-tool .fi {
   font-size: var(--icon-xs);
 }
 .w-size .fi {
-  font-size: var(--icon-xs);
   color: var(--text-3);
 }
 .dash.editing .dash-grid {
@@ -497,7 +474,8 @@ label.wset-row {
   font-size: var(--fs-sm);
   font-weight: 700;
 }
-.gal-preset span:not(.gal-thumb) {
+.gal-preset span:not(.gal-thumb),
+.gal-desc {
   font-size: var(--fs-xs);
   line-height: 1.35;
   color: var(--text-3);
@@ -554,11 +532,6 @@ label.wset-row {
 .gal-name {
   font-size: var(--fs-md);
   font-weight: 600;
-}
-.gal-desc {
-  font-size: var(--fs-xs);
-  color: var(--text-3);
-  line-height: 1.35;
 }
 .gal-item.on .gal-name::after {
   content: '(tampil)';

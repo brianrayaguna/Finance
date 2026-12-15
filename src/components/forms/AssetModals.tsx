@@ -6,15 +6,14 @@ import { accumulatedAt, depreciationSchedule, disposalStop } from '../../account
 import { isLocked } from '../../accounting/lock';
 import type { DepreciationMethod, FixedAsset } from '../../accounting/types';
 import { addDays, endOfMonth, formatDate, formatMoney, round2 } from '../../lib/format';
-import { useSubmitRef } from '../../lib/focus';
-import { isImeComposing } from '../../lib/layers';
-import { Badge, Button, Field, Switch, TextInput, TableWrap } from '../ui/primitives';
+import { Badge, Field, Switch, TextInput, TableWrap } from '../ui/primitives';
 import { Modal } from '../ui/Modal';
 import { Select } from '../ui/Select';
 import { Segmented } from '../ui/Segmented';
 import { AmountInput } from '../ui/AmountInput';
 import { DatePicker } from '../ui/DatePicker';
 import { useWalletOptions } from './options';
+import { useEnterSubmit } from './TxModalParts';
 
 export function lifeLabel(m: number) {
   const y = Math.floor(m / 12);
@@ -26,7 +25,7 @@ export function AssetModal({ editing, onClose }: { editing?: FixedAsset; onClose
   const b = useBooks();
   const today = useToday();
   const lockDate = useData((st) => st.data.profile.lockDate);
-  const wallets = useWalletOptions(false, editing?.paidFromAccountId ? [editing.paidFromAccountId] : undefined);
+  const wallets = useWalletOptions(false, [editing?.paidFromAccountId]);
   const assetAccounts = b.accounts
     .filter((a) => a.subtype === 'fixed_asset' && (!a.archived || a.id === editing?.accountId))
     .map((a) => ({ value: a.id, label: a.name, icon: a.icon, color: a.color, sub: a.code }));
@@ -89,7 +88,6 @@ export function AssetModal({ editing, onClose }: { editing?: FixedAsset; onClose
     onClose();
   };
 
-  const submitRef = useSubmitRef(submit);
   return (
     <Modal
       open
@@ -101,27 +99,11 @@ export function AssetModal({ editing, onClose }: { editing?: FixedAsset; onClose
           ? 'Penyusutan dijurnal otomatis setiap akhir bulan mulai bulan berikutnya'
           : 'Aset ini dicatat di neraca tanpa penyusutan (mis. tanah)'
       }
-      footer={
-        <>
-          <span className="hint">{monthly > 0 && `≈ ${formatMoney(monthly)} / bulan (garis lurus)`}</span>
-          <span className="spacer" />
-          <Button onClick={onClose}>Batal</Button>
-          <Button variant="primary" onClick={() => submitRef.run()}>
-            {editing ? 'Simpan' : 'Tambahkan aset'}
-          </Button>
-        </>
-      }
+      onSubmit={submit}
+      submitLabel={editing ? 'Simpan' : 'Tambahkan aset'}
+      footerLeft={monthly > 0 ? <span className="hint">≈ {formatMoney(monthly)} / bulan (garis lurus)</span> : undefined}
     >
-      <div
-        className="tx-grid asset-form"
-        data-form
-        onKeyDown={(e) => {
-          if (!isImeComposing(e) && e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
-            e.preventDefault();
-            submitRef.runFrom(e.target);
-          }
-        }}
-      >
+      <div className="tx-grid asset-form">
         <Field label="Nama aset" error={tried && errs.name} className="span-2">
           <TextInput value={name} onChange={setName} placeholder="mis. Laptop kerja" autoFocus data-field invalid={tried && !!errs.name} />
         </Field>
@@ -224,6 +206,9 @@ export function ScheduleModal({ asset, onClose }: { asset: FixedAsset; onClose: 
     }
     return [...m.entries()];
   }, [rows, stop]);
+  const thisYear = today.slice(0, 4);
+  const monthEnd = endOfMonth(today);
+  const money = (n: number) => formatMoney(n, { symbol: false });
   return (
     <Modal
       open
@@ -266,13 +251,13 @@ export function ScheduleModal({ asset, onClose }: { asset: FixedAsset; onClose: 
                 ? years.map(([y, e]) => (
                     <tr key={y}>
                       <td>{y}</td>
-                      <td className="r num money-val">{formatMoney(e.amount, { symbol: false })}</td>
-                      <td className="r num money-val">{formatMoney(e.acc, { symbol: false })}</td>
-                      <td className="r num money-val">{formatMoney(e.book, { symbol: false })}</td>
+                      <td className="r num money-val">{money(e.amount)}</td>
+                      <td className="r num money-val">{money(e.acc)}</td>
+                      <td className="r num money-val">{money(e.book)}</td>
                       <td>
-                        {y < today.slice(0, 4) ? (
+                        {y < thisYear ? (
                           <Badge tone="pos">Terposting</Badge>
-                        ) : y === today.slice(0, 4) ? (
+                        ) : y === thisYear ? (
                           <Badge tone="accent">Berjalan</Badge>
                         ) : (
                           <Badge>Mendatang</Badge>
@@ -281,13 +266,13 @@ export function ScheduleModal({ asset, onClose }: { asset: FixedAsset; onClose: 
                     </tr>
                   ))
                 : rows.map((r) => {
-                    const posted = r.date <= endOfMonth(today) && (!stop || r.date < stop);
+                    const posted = r.date <= monthEnd && (!stop || r.date < stop);
                     return (
                       <tr key={r.period} style={!posted ? { opacity: 0.55 } : undefined}>
                         <td>{formatDate(r.date)}</td>
-                        <td className="r num money-val">{formatMoney(r.amount, { symbol: false })}</td>
-                        <td className="r num money-val">{formatMoney(r.accumulated, { symbol: false })}</td>
-                        <td className="r num money-val">{formatMoney(r.book, { symbol: false })}</td>
+                        <td className="r num money-val">{money(r.amount)}</td>
+                        <td className="r num money-val">{money(r.accumulated)}</td>
+                        <td className="r num money-val">{money(r.book)}</td>
                         <td>{stop && r.date >= stop ? <Badge>Dihentikan</Badge> : posted ? <Badge tone="pos">Terposting</Badge> : <Badge>Mendatang</Badge>}</td>
                       </tr>
                     );
@@ -301,7 +286,7 @@ export function ScheduleModal({ asset, onClose }: { asset: FixedAsset; onClose: 
 }
 
 export function DisposeModal({ asset, onClose }: { asset: FixedAsset; onClose: () => void }) {
-  const wallets = useWalletOptions(false, asset.paidFromAccountId ? [asset.paidFromAccountId] : undefined);
+  const wallets = useWalletOptions(false, [asset.paidFromAccountId]);
   const today = useToday();
   const [date, setDate] = useState(today);
   const [proceeds, setProceeds] = useState<number | null>(null);
@@ -327,34 +312,10 @@ export function DisposeModal({ asset, onClose }: { asset: FixedAsset; onClose: (
     notify(`${asset.name} dilepas`, hid);
     onClose();
   };
-  const submitRef = useSubmitRef(submit);
+  const onEnter = useEnterSubmit(submit);
   return (
-    <Modal
-      open
-      onClose={onClose}
-      size="sm"
-      title="Jual / lepaskan aset"
-      subtitle={asset.name}
-      footer={
-        <>
-          <span className="spacer" />
-          <Button onClick={onClose}>Batal</Button>
-          <Button variant="primary" onClick={() => submitRef.run()} disabled={invalid}>
-            Catat pelepasan
-          </Button>
-        </>
-      }
-    >
-      <div
-        className="stack"
-        data-form
-        onKeyDown={(e) => {
-          if (!isImeComposing(e) && e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT') {
-            e.preventDefault();
-            submitRef.runFrom(e.target);
-          }
-        }}
-      >
+    <Modal open onClose={onClose} size="sm" title="Jual / lepaskan aset" subtitle={asset.name} onSubmit={submit} submitLabel="Catat pelepasan" submitDisabled={invalid}>
+      <div className="stack" onKeyDown={onEnter}>
         <Field label="Tanggal pelepasan" error={dateErr}>
           <DatePicker value={date} onChange={setDate} min={effectiveMin} max={today >= effectiveMin ? today : undefined} invalid={!!dateErr} />
         </Field>

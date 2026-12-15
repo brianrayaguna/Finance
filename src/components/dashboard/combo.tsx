@@ -4,10 +4,9 @@
  */
 import { useId, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { ArrowLeftRight, ChartColumnBig, ChartPie, Gauge, HandCoins, Package, TriangleAlert, Wallet, type Glyph } from '../../lib/glyphs';
-import { EmbedProvider } from './common';
+import { EmbedProvider, type WidgetProps } from './common';
 import { BudgetsWidget, CashflowWidget, CompositionWidget, DebtsWidget, WalletsWidget } from './core';
 import { StockLowWidget, StockMovesWidget, StockSummaryWidget } from './extra';
-import type { WidgetProps } from './types';
 
 interface TabDef {
   key: string;

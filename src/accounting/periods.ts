@@ -65,50 +65,46 @@ const quarterStart = (iso: string) => {
 };
 
 export function resolvePreset(p: PresetKey, fyStartMonth = 1, today = todayISO()): PeriodValue {
+  const of = (from: string, to: string, preset: PresetKey = p): PeriodValue => ({ preset, from, to });
   switch (p) {
     case 'this_month':
-      return { preset: p, from: startOfMonth(today), to: endOfMonth(today) };
+      return of(startOfMonth(today), endOfMonth(today));
     case 'last_month': {
       const f = startOfMonth(addMonths(today, -1));
-      return { preset: p, from: f, to: endOfMonth(f) };
+      return of(f, endOfMonth(f));
     }
-    case 'this_quarter': {
-      const f = quarterStart(today);
-      return { preset: p, from: f, to: endOfMonth(addMonths(f, 2)) };
-    }
+    case 'this_quarter':
     case 'last_quarter': {
-      const f = addMonths(quarterStart(today), -3);
-      return { preset: p, from: f, to: endOfMonth(addMonths(f, 2)) };
+      const f = p === 'last_quarter' ? addMonths(quarterStart(today), -3) : quarterStart(today);
+      return of(f, endOfMonth(addMonths(f, 2)));
     }
     case 'ytd':
-      return { preset: p, from: startOfYear(today), to: today };
+      return of(startOfYear(today), today);
     case 'this_year':
-      return { preset: p, from: startOfYear(today), to: endOfYear(today) };
+      return of(startOfYear(today), endOfYear(today));
     case 'last_year': {
       const y = String(Number(today.slice(0, 4)) - 1);
-      return { preset: p, from: `${y}-01-01`, to: `${y}-12-31` };
+      return of(`${y}-01-01`, `${y}-12-31`);
     }
     case 'fiscal_year': {
       const f = fiscalYearStart(today, fyStartMonth);
-      return { preset: p, from: f, to: addDays(addMonths(f, 12), -1) };
+      return of(f, addDays(addMonths(f, 12), -1));
     }
     case 'last_30':
-      return { preset: p, from: addDays(today, -29), to: today };
+      return of(addDays(today, -29), today);
     case 'last_90':
-      return { preset: p, from: addDays(today, -89), to: today };
+      return of(addDays(today, -89), today);
     case 'all':
-      return { preset: p, from: ALL_TIME_FROM, to: ALL_TIME_TO };
+      return of(ALL_TIME_FROM, ALL_TIME_TO);
     default:
-      return { preset: 'this_month', from: startOfMonth(today), to: endOfMonth(today) };
+      return of(startOfMonth(today), endOfMonth(today), 'this_month');
   }
 }
 
 export function describePeriod(v: PeriodValue): string {
-  if (v.preset === 'all') return 'Semua waktu';
   if (v.preset === 'month') return formatMonth(v.from.slice(0, 7));
-  const p = PERIOD_PRESETS.find((x) => x.key === v.preset);
-  if (p && v.preset !== 'custom') return p.label;
-  return periodLabel(v.from, v.to);
+  const p = v.preset !== 'custom' ? PERIOD_PRESETS.find((x) => x.key === v.preset) : undefined;
+  return p ? p.label : periodLabel(v.from, v.to);
 }
 
 /**

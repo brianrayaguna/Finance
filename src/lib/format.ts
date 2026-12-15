@@ -37,17 +37,6 @@ export const round2 = (n: number): number => {
 
 export const isZero = (n: number) => Math.abs(n) < 0.005;
 
-/** 1234567.5 -> "1.234.567,5" */
-export function formatNumber(n: number, decimals: 'auto' | 0 | 2 = 'auto'): string {
-  if (!Number.isFinite(n)) return '0';
-  const v = Math.abs(round2(n));
-  let s: string;
-  if (decimals === 0) s = nf0.format(Math.round(v));
-  else if (decimals === 2) s = nf2fixed.format(v);
-  else s = nf2.format(v);
-  return (n < 0 && !isZero(n) ? MINUS : '') + s;
-}
-
 export interface MoneyOpts {
   sign?: 'auto' | 'always' | 'never';
   compact?: boolean;
@@ -178,9 +167,6 @@ export function endOfYear(iso: string): string {
 }
 export function daysBetween(a: string, b: string): number {
   return Math.round((parseISO(b).getTime() - parseISO(a).getTime()) / 86400000);
-}
-export function monthKey(iso: string): string {
-  return iso.slice(0, 7);
 }
 export function monthsBetween(from: string, to: string): string[] {
   const out: string[] = [];

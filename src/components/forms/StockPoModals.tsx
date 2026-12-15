@@ -13,7 +13,7 @@ import { Select } from '../ui/Select';
 import { Segmented } from '../ui/Segmented';
 import { AmountInput } from '../ui/AmountInput';
 import { DatePicker } from '../ui/DatePicker';
-import { useWalletOptions } from './options';
+import { STOCK_FUNDING_OPTIONS, useWalletOptions } from './options';
 
 type PoLineDraft = { key: string; itemId: string; qty: number | null; unitCost: number | null };
 
@@ -23,12 +23,11 @@ export function StockPoModal({ onClose }: { onClose: () => void }) {
   const items = data.stockItems.filter((it) => !it.archived);
   const itemOpts = items.map((it) => ({ value: it.id, label: it.name, sub: it.sku }));
   const locs = data.stockLocations.filter((l) => !l.archived).map((l) => ({ value: l.id, label: l.name }));
+  const makeLine = (): PoLineDraft => ({ key: uid('pol'), itemId: items[0]?.id ?? '', qty: null, unitCost: items[0]?.costPrice ?? null });
   const [date, setDate] = useState(today);
   const [supplier, setSupplier] = useState('');
   const [locationId, setLocationId] = useState(DEFAULT_LOCATION_ID);
-  const [lines, setLines] = useState<PoLineDraft[]>(() => [
-    { key: '1', itemId: items[0]?.id ?? '', qty: null, unitCost: items[0]?.costPrice ?? null },
-  ]);
+  const [lines, setLines] = useState<PoLineDraft[]>(() => [makeLine()]);
   const [tried, setTried] = useState(false);
 
   const setLine = (key: string, patch: Partial<PoLineDraft>) =>
@@ -62,21 +61,7 @@ export function StockPoModal({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <Modal
-      open
-      title="Pesanan pembelian"
-      onClose={onClose}
-      size="lg"
-      footer={
-        <>
-          <span className="spacer" />
-          <Button onClick={onClose}>Batal</Button>
-          <Button variant="primary" onClick={submit}>
-            Simpan
-          </Button>
-        </>
-      }
-    >
+    <Modal open title="Pesanan pembelian" onClose={onClose} size="lg" onSubmit={submit} submitLabel="Simpan">
       <div className="tx-grid mt-1">
         <Field label="Tanggal">
           <DatePicker value={date} onChange={setDate} />
@@ -90,17 +75,7 @@ export function StockPoModal({ onClose }: { onClose: () => void }) {
         <div className="span-2">
           <div className="row justify-between mb-3">
             <span className="label-caps m-0">Baris barang</span>
-            <Button
-              size="sm"
-              variant="ghost"
-              icon={Plus}
-              onClick={() =>
-                setLines((rows) => [
-                  ...rows,
-                  { key: uid('pol'), itemId: items[0]?.id ?? '', qty: null, unitCost: items[0]?.costPrice ?? null },
-                ])
-              }
-            >
+            <Button size="sm" variant="ghost" icon={Plus} onClick={() => setLines((rows) => [...rows, makeLine()])}>
               Tambah baris
             </Button>
           </div>
@@ -154,37 +129,13 @@ export function StockReceiveModal({ po, onClose }: { po: PurchaseOrder; onClose:
   };
 
   return (
-    <Modal
-      open
-      title={`Terima ${po.ref}`}
-      onClose={onClose}
-      size="md"
-      footer={
-        <>
-          <span className="spacer" />
-          <Button onClick={onClose}>Batal</Button>
-          <Button variant="primary" onClick={submit}>
-            Terima
-          </Button>
-        </>
-      }
-    >
+    <Modal open title={`Terima ${po.ref}`} onClose={onClose} size="md" onSubmit={submit} submitLabel="Terima">
       <div className="tx-grid mt-1">
         <Field label="Tanggal terima">
           <DatePicker value={date} onChange={setDate} />
         </Field>
         <Field label="Pembayaran">
-          <Segmented
-            block
-            size="sm"
-            value={funding}
-            onChange={(v) => setFunding(v as StockFunding)}
-            options={[
-              { value: 'wallet', label: 'Kas/bank' },
-              { value: 'payable', label: 'Hutang' },
-              { value: 'opening', label: 'Saldo awal' },
-            ]}
-          />
+          <Segmented block size="sm" value={funding} onChange={setFunding} options={STOCK_FUNDING_OPTIONS} />
         </Field>
         {funding === 'wallet' && (
           <Field label="Dompet" className="span-2">

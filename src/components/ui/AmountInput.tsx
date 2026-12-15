@@ -11,7 +11,7 @@ import {
 import { formatMoney } from '../../lib/format';
 import { isImeComposing } from '../../lib/layers';
 import { ensureInModalViewport, focusNoScroll } from '../../lib/focus';
-import { useFieldCtx } from './primitives';
+import { assignRef, cx, isCoarsePointer, useFieldCtx } from './primitives';
 
 function hasInvalidExpr(s: string, allowNegative?: boolean): boolean {
   const t = s.trim();
@@ -153,11 +153,7 @@ export const AmountInput = forwardRef<HTMLInputElement, Props>(function AmountIn
 
   const input = (
     <input
-      ref={(el) => {
-        inner.current = el;
-        if (typeof ref === 'function') ref(el);
-        else if (ref) ref.current = el;
-      }}
+      ref={assignRef(inner, ref)}
       id={id ?? field?.id}
       aria-describedby={field?.describedBy}
       data-field
@@ -173,7 +169,7 @@ export const AmountInput = forwardRef<HTMLInputElement, Props>(function AmountIn
       onFocus={(e) => {
         focused.current = true;
         const el = e.currentTarget;
-        const coarse = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
+        const coarse = isCoarsePointer();
         focusNoScroll(el);
         requestAnimationFrame(() => {
           if (!coarse) el.select();
@@ -222,7 +218,7 @@ export const AmountInput = forwardRef<HTMLInputElement, Props>(function AmountIn
     );
   }
   return (
-    <div className={['amount-input', isInvalid && 'invalid', tone && `tone-${tone}`, className].filter(Boolean).join(' ')}>
+    <div className={cx('amount-input', isInvalid && 'invalid', tone && `tone-${tone}`, className)}>
       {prefix && <span className="cur">{prefix}</span>}
       {input}
       {suffix && <span className="cur cur-suffix">{suffix}</span>}

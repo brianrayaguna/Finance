@@ -2,10 +2,8 @@ import { useState } from 'react';
 import type { StockCategory } from '../../accounting/types';
 import { addStockCategory, updateStockCategory } from '../../store/data';
 import { notify } from '../../store/history';
-import { isImeComposing } from '../../lib/layers';
-import { useSubmitRef } from '../../lib/focus';
 import { Modal } from '../ui/Modal';
-import { Button, Field, IconTile, TextInput } from '../ui/primitives';
+import { Field, IconTile, TextInput } from '../ui/primitives';
 import { ColorPicker, IconPicker } from '../ui/Pickers';
 
 export function StockCategoryModal({
@@ -26,18 +24,18 @@ export function StockCategoryModal({
   const submit = () => {
     setTried(true);
     if (err) return;
+    const trimmed = name.trim();
     if (editing) {
-      const hid = updateStockCategory(editing.id, { name: name.trim(), icon, color });
+      const hid = updateStockCategory(editing.id, { name: trimmed, icon, color });
       if (hid) notify('Kategori disimpan', hid);
-      onSaved?.({ ...editing, name: name.trim(), icon, color });
+      onSaved?.({ ...editing, name: trimmed, icon, color });
     } else {
-      const { category, historyId } = addStockCategory({ name: name.trim(), icon, color });
+      const { category, historyId } = addStockCategory({ name: trimmed, icon, color });
       if (historyId) notify('Kategori ditambah', historyId);
       onSaved?.(category);
     }
     onClose();
   };
-  const submitRef = useSubmitRef(submit);
 
   return (
     <Modal
@@ -46,26 +44,10 @@ export function StockCategoryModal({
       onClose={onClose}
       size="md"
       icon={<IconTile icon={icon} color={color} size="lg" solid />}
-      footer={
-        <>
-          <span className="spacer" />
-          <Button onClick={onClose}>Batal</Button>
-          <Button variant="primary" onClick={() => submitRef.run()}>
-            {editing ? 'Simpan' : 'Tambah'}
-          </Button>
-        </>
-      }
+      onSubmit={submit}
+      submitLabel={editing ? 'Simpan' : 'Tambah'}
     >
-      <div
-        className="tx-grid mt-1"
-        data-form
-        onKeyDown={(e) => {
-          if (!isImeComposing(e) && e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
-            e.preventDefault();
-            submitRef.runFrom(e.target);
-          }
-        }}
-      >
+      <div className="tx-grid mt-1">
         <Field label="Nama" error={tried && err} className="span-2">
           <TextInput value={name} onChange={setName} autoFocus placeholder="mis. Minuman" data-field invalid={tried && !!err} />
         </Field>

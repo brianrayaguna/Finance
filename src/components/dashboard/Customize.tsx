@@ -130,15 +130,7 @@ export function WidgetFrame({
               })),
             ]}
             trigger={(p) => (
-              <button
-                type="button"
-                className="w-tool w-size"
-                ref={p.ref}
-                onClick={p.onClick}
-                aria-expanded={p['aria-expanded']}
-                aria-haspopup={p['aria-haspopup']}
-                aria-label={`Ukuran ${meta.title}: ${SIZE_LABEL[size]}`}
-              >
+              <button type="button" className="w-tool w-size" {...p} aria-label={`Ukuran ${meta.title}: ${SIZE_LABEL[size]}`}>
                 {SIZE_LABEL[size]}
                 <ChevronDown aria-hidden />
               </button>
@@ -181,7 +173,7 @@ function SettingsButton({ id, layout, update }: { id: WidgetId; layout: DashLayo
   );
 }
 
-export function WidgetSettings({ id, layout, update }: { id: WidgetId; layout: DashLayout; update: LayoutUpdate }) {
+function WidgetSettings({ id, layout, update }: { id: WidgetId; layout: DashLayout; update: LayoutUpdate }) {
   const meta = WIDGETS[id];
   const values = widgetSettings(id, layout.settings[id]);
   const set = (key: string, v: SettingValue) => update((l) => ({ ...l, settings: { ...l.settings, [id]: { ...(l.settings[id] ?? {}), [key]: v } } }));

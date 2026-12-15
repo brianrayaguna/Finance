@@ -141,15 +141,19 @@ export async function saveFile(req: SaveRequest, adapter?: FileDeliveryAdapter):
   return res.path;
 }
 
-/** Pilih folder simpan (APK). Mengembalikan folder baru, atau null bila dibatalkan. */
+function setSaveFolder(kind: SaveKind, next?: SaveFolder) {
+  const folders = usePrefs.getState().saveFolders;
+  const prev = folders[kind];
+  const stillUsed = prev && Object.entries(folders).some(([k, v]) => k !== kind && v?.uri === prev.uri);
+  if (prev && prev.uri !== next?.uri && !stillUsed && isNativeApp()) FileSaver.releaseFolder({ uri: prev.uri }).catch(() => {});
+  usePrefs.getState().set({ saveFolders: { ...folders, [kind]: next } });
+}
+
 export async function chooseSaveFolder(kind: SaveKind): Promise<SaveFolder | null> {
   if (!isNativeApp()) return null;
   try {
     const f = await FileSaver.pickFolder();
-    const prev = usePrefs.getState().saveFolders[kind];
-    const others = Object.entries(usePrefs.getState().saveFolders).filter(([k]) => k !== kind).map(([, v]) => v?.uri);
-    if (prev && prev.uri !== f.uri && !others.includes(prev.uri)) FileSaver.releaseFolder({ uri: prev.uri }).catch(() => {});
-    usePrefs.getState().set({ saveFolders: { ...usePrefs.getState().saveFolders, [kind]: f } });
+    setSaveFolder(kind, f);
     toast(`${NOUN[kind]} akan disimpan ke "${f.label}"`, { tone: 'success' });
     return f;
   } catch (e) {
@@ -158,11 +162,4 @@ export async function chooseSaveFolder(kind: SaveKind): Promise<SaveFolder | nul
   }
 }
 
-/** Kembali ke lokasi bawaan Download/Keuanganku/…. */
-export function resetSaveFolder(kind: SaveKind) {
-  const folders = usePrefs.getState().saveFolders;
-  const prev = folders[kind];
-  const stillUsed = Object.entries(folders).some(([k, v]) => k !== kind && v?.uri === prev?.uri);
-  if (prev && !stillUsed && isNativeApp()) FileSaver.releaseFolder({ uri: prev.uri }).catch(() => {});
-  usePrefs.getState().set({ saveFolders: { ...folders, [kind]: undefined } });
-}
+export const resetSaveFolder = (kind: SaveKind) => setSaveFolder(kind, undefined);

@@ -21,7 +21,7 @@ import {
   type Glyph,
 } from '../../lib/glyphs';
 import type { SettingValue, WidgetId } from '../../app/dashboardLayout';
-import type { SettingDef, WidgetProps } from './types';
+import type { SettingDef, WidgetProps } from './common';
 import { BudgetsWidget, CashflowWidget, CompositionWidget, DebtsWidget, HealthWidget, HeroWidget, KpiWidget, RecentWidget, WalletsWidget } from './core';
 import { FinanceWidget, FlowWidget, StockComboWidget } from './combo';
 import { DailyCashWidget, FavoritesWidget, GoalsWidget, HeatmapWidget, InsightsWidget, IntegrityWidget, TopCatsWidget, UpcomingWidget } from './extra';
@@ -36,16 +36,18 @@ export interface WidgetMeta {
   Component: ComponentType<WidgetProps>;
 }
 
-const months = (def: string): SettingDef => ({
-  key: 'range',
-  label: 'Rentang',
+const toggle = (key: string, label: string, def: boolean): SettingDef => ({ key, label, type: 'toggle', def });
+const choice = (key: string, label: string, def: string, opts: [string, string][]): SettingDef => ({
+  key,
+  label,
   type: 'choice',
-  options: [
-    { value: '6', label: '6 bulan' },
-    { value: '12', label: '12 bulan' },
-  ],
   def,
+  options: opts.map(([value, l]) => ({ value, label: l })),
 });
+const counts = (def: string, vals: string[], label = 'Jumlah') => choice('count', label, def, vals.map((v) => [v, v]));
+const months = (def: string) => choice('range', 'Rentang', def, [['6', '6 bulan'], ['12', '12 bulan']]);
+const compKind = (label = 'Tampilkan') => choice('kind', label, 'expense', [['expense', 'Beban'], ['revenue', 'Pendapatan']]);
+const budgetSort = (label = 'Urutan') => choice('sort', label, 'used', [['used', 'Paling terpakai'], ['code', 'Urutan akun']]);
 
 export const WIDGETS: Record<WidgetId, WidgetMeta> = {
   hero: {
@@ -53,7 +55,7 @@ export const WIDGETS: Record<WidgetId, WidgetMeta> = {
     desc: 'Aset dikurangi liabilitas beserta trennya',
     icon: PiggyBank,
     group: 'Ringkasan',
-    settings: [months('12'), { key: 'split', label: 'Tampilkan total aset & liabilitas', type: 'toggle', def: true }],
+    settings: [months('12'), toggle('split', 'Tampilkan total aset & liabilitas', true)],
     Component: HeroWidget,
   },
   kpi: {
@@ -68,7 +70,7 @@ export const WIDGETS: Record<WidgetId, WidgetMeta> = {
     desc: 'Grafik bulanan (akrual sebagian) beserta laba',
     icon: ChartColumnBig,
     group: 'Ringkasan',
-    settings: [months('12'), { key: 'net', label: 'Tampilkan garis laba', type: 'toggle', def: true }],
+    settings: [months('12'), toggle('net', 'Tampilkan garis laba', true)],
     Component: CashflowWidget,
   },
   composition: {
@@ -76,18 +78,7 @@ export const WIDGETS: Record<WidgetId, WidgetMeta> = {
     desc: 'Porsi beban atau pendapatan per kategori',
     icon: ChartPie,
     group: 'Aktivitas',
-    settings: [
-      {
-        key: 'kind',
-        label: 'Tampilkan',
-        type: 'choice',
-        options: [
-          { value: 'expense', label: 'Beban' },
-          { value: 'revenue', label: 'Pendapatan' },
-        ],
-        def: 'expense',
-      },
-    ],
+    settings: [compKind()],
     Component: CompositionWidget,
   },
   recent: {
@@ -95,19 +86,7 @@ export const WIDGETS: Record<WidgetId, WidgetMeta> = {
     desc: 'Catatan terakhir, klik untuk mengubah',
     icon: Receipt,
     group: 'Aktivitas',
-    settings: [
-      {
-        key: 'count',
-        label: 'Jumlah',
-        type: 'choice',
-        options: [
-          { value: '4', label: '4' },
-          { value: '5', label: '5' },
-          { value: '8', label: '8' },
-        ],
-        def: '5',
-      },
-    ],
+    settings: [counts('5', ['4', '5', '8'])],
     Component: RecentWidget,
   },
   wallets: {
@@ -115,7 +94,7 @@ export const WIDGETS: Record<WidgetId, WidgetMeta> = {
     desc: 'Saldo setiap dompet dan total likuid',
     icon: Wallet,
     group: 'Ringkasan',
-    settings: [{ key: 'hideZero', label: 'Sembunyikan saldo nol', type: 'toggle', def: false }],
+    settings: [toggle('hideZero', 'Sembunyikan saldo nol', false)],
     Component: WalletsWidget,
   },
   budgets: {
@@ -123,29 +102,7 @@ export const WIDGETS: Record<WidgetId, WidgetMeta> = {
     desc: 'Realisasi terhadap batas per kategori',
     icon: Target,
     group: 'Perencanaan',
-    settings: [
-      {
-        key: 'count',
-        label: 'Jumlah',
-        type: 'choice',
-        options: [
-          { value: '3', label: '3' },
-          { value: '5', label: '5' },
-          { value: '8', label: '8' },
-        ],
-        def: '5',
-      },
-      {
-        key: 'sort',
-        label: 'Urutan',
-        type: 'choice',
-        options: [
-          { value: 'used', label: 'Paling terpakai' },
-          { value: 'code', label: 'Urutan akun' },
-        ],
-        def: 'used',
-      },
-    ],
+    settings: [counts('5', ['3', '5', '8']), budgetSort()],
     Component: BudgetsWidget,
   },
   debts: {
@@ -168,18 +125,8 @@ export const WIDGETS: Record<WidgetId, WidgetMeta> = {
     icon: CalendarClock,
     group: 'Perencanaan',
     settings: [
-      {
-        key: 'days',
-        label: 'Rentang',
-        type: 'choice',
-        options: [
-          { value: '14', label: '14 hari' },
-          { value: '30', label: '30 hari' },
-          { value: '60', label: '60 hari' },
-        ],
-        def: '30',
-      },
-      { key: 'receivables', label: 'Sertakan piutang', type: 'toggle', def: true },
+      choice('days', 'Rentang', '30', [['14', '14 hari'], ['30', '30 hari'], ['60', '60 hari']]),
+      toggle('receivables', 'Sertakan piutang', true),
     ],
     Component: UpcomingWidget,
   },
@@ -188,18 +135,7 @@ export const WIDGETS: Record<WidgetId, WidgetMeta> = {
     desc: 'Pengeluaran terbesar dan perubahannya',
     icon: ChartBarBig,
     group: 'Aktivitas',
-    settings: [
-      {
-        key: 'count',
-        label: 'Jumlah',
-        type: 'choice',
-        options: [
-          { value: '5', label: '5' },
-          { value: '8', label: '8' },
-        ],
-        def: '5',
-      },
-    ],
+    settings: [counts('5', ['5', '8'])],
     Component: TopCatsWidget,
   },
   heatmap: {
@@ -228,19 +164,7 @@ export const WIDGETS: Record<WidgetId, WidgetMeta> = {
     desc: 'Pergerakan kas, bank & dompet digital per hari',
     icon: ChartLine,
     group: 'Ringkasan',
-    settings: [
-      {
-        key: 'range',
-        label: 'Rentang',
-        type: 'choice',
-        options: [
-          { value: '30', label: '30 hari' },
-          { value: '60', label: '60 hari' },
-          { value: '90', label: '90 hari' },
-        ],
-        def: '60',
-      },
-    ],
+    settings: [choice('range', 'Rentang', '60', [['30', '30 hari'], ['60', '60 hari'], ['90', '90 hari']])],
     Component: DailyCashWidget,
   },
   insights: {
@@ -248,18 +172,7 @@ export const WIDGETS: Record<WidgetId, WidgetMeta> = {
     desc: 'Sorotan otomatis: kategori naik, anggaran, tagihan',
     icon: Lightbulb,
     group: 'Ringkasan',
-    settings: [
-      {
-        key: 'count',
-        label: 'Jumlah',
-        type: 'choice',
-        options: [
-          { value: '3', label: '3' },
-          { value: '5', label: '5' },
-        ],
-        def: '5',
-      },
-    ],
+    settings: [counts('5', ['3', '5'])],
     Component: InsightsWidget,
   },
   flow: {
@@ -267,20 +180,7 @@ export const WIDGETS: Record<WidgetId, WidgetMeta> = {
     desc: 'Pendapatan-beban bulanan dan porsi per kategori dalam satu kartu bertab',
     icon: ChartColumnBig,
     group: 'Ringkasan',
-    settings: [
-      months('12'),
-      { key: 'net', label: 'Tampilkan garis laba', type: 'toggle', def: true },
-      {
-        key: 'kind',
-        label: 'Komposisi menampilkan',
-        type: 'choice',
-        options: [
-          { value: 'expense', label: 'Beban' },
-          { value: 'revenue', label: 'Pendapatan' },
-        ],
-        def: 'expense',
-      },
-    ],
+    settings: [months('12'), toggle('net', 'Tampilkan garis laba', true), compKind('Komposisi menampilkan')],
     Component: FlowWidget,
   },
   finance: {
@@ -288,30 +188,7 @@ export const WIDGETS: Record<WidgetId, WidgetMeta> = {
     desc: 'Saldo dompet, realisasi anggaran, dan hutang-piutang dalam satu kartu bertab',
     icon: Wallet,
     group: 'Perencanaan',
-    settings: [
-      { key: 'hideZero', label: 'Sembunyikan saldo nol (dompet)', type: 'toggle', def: false },
-      {
-        key: 'count',
-        label: 'Jumlah anggaran',
-        type: 'choice',
-        options: [
-          { value: '3', label: '3' },
-          { value: '5', label: '5' },
-          { value: '8', label: '8' },
-        ],
-        def: '5',
-      },
-      {
-        key: 'sort',
-        label: 'Urutan anggaran',
-        type: 'choice',
-        options: [
-          { value: 'used', label: 'Paling terpakai' },
-          { value: 'code', label: 'Urutan akun' },
-        ],
-        def: 'used',
-      },
-    ],
+    settings: [toggle('hideZero', 'Sembunyikan saldo nol (dompet)', false), counts('5', ['3', '5', '8'], 'Jumlah anggaran'), budgetSort('Urutan anggaran')],
     Component: FinanceWidget,
   },
   integrity: {
@@ -326,19 +203,7 @@ export const WIDGETS: Record<WidgetId, WidgetMeta> = {
     desc: 'Mutasi terbaru, stok rendah, dan ringkasan nilai dalam satu kartu bertab',
     icon: Package,
     group: 'Perencanaan',
-    settings: [
-      {
-        key: 'count',
-        label: 'Jumlah mutasi',
-        type: 'choice',
-        options: [
-          { value: '3', label: '3' },
-          { value: '5', label: '5' },
-          { value: '8', label: '8' },
-        ],
-        def: '5',
-      },
-    ],
+    settings: [counts('5', ['3', '5', '8'], 'Jumlah mutasi')],
     Component: StockComboWidget,
   },
 };
@@ -348,8 +213,14 @@ export function widgetSettings(id: WidgetId, stored?: Record<string, SettingValu
   const out: Record<string, SettingValue> = {};
   for (const s of WIDGETS[id].settings ?? []) {
     const v = stored?.[s.key];
-    if (s.type === 'toggle') out[s.key] = typeof v === 'boolean' ? v : s.def;
-    else out[s.key] = typeof v === 'string' && s.options.some((o) => o.value === v) ? v : s.def;
+    out[s.key] =
+      s.type === 'toggle'
+        ? typeof v === 'boolean'
+          ? v
+          : s.def
+        : typeof v === 'string' && s.options.some((o) => o.value === v)
+          ? v
+          : s.def;
   }
   return out;
 }

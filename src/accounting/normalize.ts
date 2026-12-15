@@ -34,51 +34,31 @@ export function budgetMonthScope(b: Pick<Budget, 'from' | 'month'>): { month: st
   return from ? { from } : {};
 }
 
-export function stockMovePrefix(type: StockMove['type']): string {
-  switch (type) {
-    case 'in':
-      return 'STM';
-    case 'out':
-      return 'STK';
-    case 'adjust':
-      return 'STO';
-    case 'transfer':
-      return 'STT';
-    default:
-      return 'ST';
-  }
-}
+const STOCK_MOVE_PREFIX: Record<StockMove['type'], string> = { in: 'STM', out: 'STK', adjust: 'STO', transfer: 'STT' };
+export const stockMovePrefix = (type: StockMove['type']): string => STOCK_MOVE_PREFIX[type] ?? 'ST';
 
 /** Nominal jurnal manual = total debit barisnya (selalu diturunkan, tidak pernah diisi tangan). */
 export function journalAmount(lines: Transaction['lines']): number {
   return round2((lines ?? []).reduce((s, l) => s + Math.abs(l.debit || 0), 0));
 }
 
-function fallbackSubtype(type: unknown): AccountSubtype {
-  switch (type) {
-    case 'liability':
-      return 'other_current_liability';
-    case 'equity':
-      return 'capital';
-    case 'revenue':
-      return 'other_revenue';
-    case 'expense':
-      return 'other_expense';
-    default:
-      return 'other_current_asset';
-  }
-}
+const FALLBACK_SUBTYPE: Record<string, AccountSubtype> = {
+  liability: 'other_current_liability',
+  equity: 'capital',
+  revenue: 'other_revenue',
+  expense: 'other_expense',
+};
+const fallbackSubtype = (type: unknown): AccountSubtype =>
+  typeof type === 'string' && type in FALLBACK_SUBTYPE ? FALLBACK_SUBTYPE[type] : 'other_current_asset';
+
+const MOVE_TYPES = new Set<string>(['in', 'out', 'adjust', 'transfer']);
+const FUNDINGS = new Set<string>(['wallet', 'payable', 'opening', 'none']);
+const PO_STATUS = new Set<string>(['draft', 'ordered', 'partial', 'received', 'cancelled']);
 
 export function emptyData(): AppData {
   return {
     version: 1,
-    profile: {
-      name: '',
-      entityName: '',
-      fiscalYearStartMonth: 1,
-      onboarded: true,
-      createdAt: Date.now(),
-    },
+    profile: { name: '', entityName: '', fiscalYearStartMonth: 1, onboarded: true, createdAt: Date.now() },
     accounts: defaultAccounts(),
     transactions: [],
     budgets: [],
@@ -101,54 +81,65 @@ export function emptyData(): AppData {
 export function normalizeData(input: AppData): AppData {
   const base = emptyData();
   const d = (input ?? {}) as Partial<AppData>;
+  const now = Date.now();
   const list = <T,>(x: unknown): T[] => (Array.isArray(x) ? (x as T[]).filter((v) => !!v && typeof v === 'object') : []);
   const num = (x: unknown, fallback = 0) => (typeof x === 'number' && Number.isFinite(x) ? x : fallback);
+  const abs2 = (x: unknown) => round2(Math.abs(num(x)));
+  const pos2 = (x: unknown) => round2(Math.max(0, num(x)));
+  const posOpt = (x: unknown) => {
+    if (x === undefined) return undefined;
+    const v = pos2(x);
+    return v > 0 ? v : undefined;
+  };
+  const optStr = (x: unknown) => (typeof x === 'string' ? x : undefined);
+  const nonEmpty = (x: unknown) => (typeof x === 'string' && x ? x : undefined);
+  const trimOpt = (x: unknown) => String(x ?? '').trim() || undefined;
   const isDate = (x: unknown): x is string => typeof x === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x);
   const uniqBy = <T,>(arr: T[], key: (t: T) => string, keep: 'first' | 'last' = 'first') => {
     const m = new Map<string, T>();
     for (const t of arr) if (keep === 'last' || !m.has(key(t))) m.set(key(t), t);
     return [...m.values()];
   };
+  const entities = <T extends { id: string }>(raw: unknown, pred?: (x: T) => unknown) =>
+    uniqBy(list<T>(raw).filter((x) => typeof x.id === 'string' && !!x.id && (!pred || pred(x))), (x) => x.id);
+  const fillRefs = <T extends { ref: string }>(items: T[], prefix: (x: T) => string, date: (x: T) => string) => {
+    for (const x of items) if (!x.ref) x.ref = nextRef(items, prefix(x), date(x));
+  };
+
   const defaults = defaultAccounts();
   const seeds = new Map(defaults.map((a) => [a.id, a]));
 
-  const accounts: Account[] = uniqBy(
-    list<Account>(d.accounts).filter((a) => typeof a.id === 'string' && a.id),
-    (a) => a.id,
-  ).map((a) => {
+  const accounts: Account[] = entities<Account>(d.accounts).map((a) => {
     const seed = seeds.get(a.id);
     const subtype = SUBTYPE_META[a.subtype] ? a.subtype : seed?.subtype ?? fallbackSubtype(a.type);
     return {
       ...a,
       subtype,
       type: SUBTYPE_META[subtype].type,
-      name: String(a.name ?? '').trim() || seed?.name || 'Akun tanpa nama',
-      code: String(a.code ?? '').trim() || seed?.code || '',
+      name: trimOpt(a.name) || seed?.name || 'Akun tanpa nama',
+      code: trimOpt(a.code) || seed?.code || '',
       system: SYSTEM_IDS.has(a.id) || !!a.system,
       color: remapColor(a.color) || a.color || '#78736A',
       icon: remapIcon(a.icon) || a.icon || 'tag',
-      createdAt: num(a.createdAt, Date.now()),
+      createdAt: num(a.createdAt, now),
     };
   });
   const have = new Set(accounts.map((a) => a.id));
   for (const a of defaults) if (a.system && !have.has(a.id)) accounts.push(a);
   for (const a of accounts) if (!a.code) a.code = nextCode(accounts, a.subtype);
 
-  const transactions: Transaction[] = uniqBy(
-    list<Transaction>(d.transactions).filter((t) => typeof t.id === 'string' && t.id && t.type in TX_META && isDate(t.date)),
-    (t) => t.id,
-  ).map((t) => {
-    const now = num(t.createdAt, Date.now());
+  const transactions: Transaction[] = entities<Transaction>(d.transactions, (t) => t.type in TX_META && isDate(t.date)).map((t) => {
+    const createdAt = num(t.createdAt, now);
     const x: Transaction = {
       ...t,
-      amount: t.type === 'opening' ? round2(num(t.amount)) : round2(Math.abs(num(t.amount))),
+      amount: t.type === 'opening' ? round2(num(t.amount)) : abs2(t.amount),
       description: typeof t.description === 'string' ? t.description : '',
-      ref: typeof t.ref === 'string' && t.ref ? t.ref : '',
-      createdAt: now,
-      updatedAt: num(t.updatedAt, now),
+      ref: nonEmpty(t.ref) ?? '',
+      createdAt,
+      updatedAt: num(t.updatedAt, createdAt),
     };
-    if (t.fee !== undefined) x.fee = round2(Math.abs(num(t.fee)));
-    if (t.interest !== undefined) x.interest = round2(Math.abs(num(t.interest)));
+    if (t.fee !== undefined) x.fee = abs2(t.fee);
+    if (t.interest !== undefined) x.interest = abs2(t.interest);
     if (t.dueDate !== undefined && !isDate(t.dueDate)) delete x.dueDate;
     if (t.time !== undefined) {
       const time = normalizeTime(t.time);
@@ -158,19 +149,19 @@ export function normalizeData(input: AppData): AppData {
     if (Array.isArray(t.lines))
       x.lines = t.lines
         .filter((l) => l && typeof l.accountId === 'string')
-        .map((l) => ({ ...l, debit: round2(Math.abs(num(l.debit))), credit: round2(Math.abs(num(l.credit))) }));
+        .map((l) => ({ ...l, debit: abs2(l.debit), credit: abs2(l.credit) }));
     if (x.type === 'journal') x.amount = journalAmount(x.lines);
     return x;
   });
-  for (const t of transactions) if (!t.ref) t.ref = nextRef(transactions, refPrefix(t), t.date);
+  fillRefs(transactions, refPrefix, (t) => t.date);
 
   const budgets: Budget[] = uniqBy(
     list<Budget>(d.budgets).filter((b) => {
       if (b.month !== undefined && !yearMonth(b.month)) return false;
       if (b.from !== undefined && !yearMonth(b.from) && !yearMonth(b.month)) return false;
       const amount = num(b.amount);
-      const scoped = 'month' in budgetMonthScope(b) || 'from' in budgetMonthScope(b);
-      if (!(amount > 0) && !(scoped && amount === 0)) return false;
+      const scope = budgetMonthScope(b);
+      if (!(amount > 0) && !(('month' in scope || 'from' in scope) && amount === 0)) return false;
       if (budgetKind(b) === 'debt') return b.debtId === undefined || typeof b.debtId === 'string';
       return typeof b.categoryId === 'string' && b.categoryId.trim().length > 0;
     }),
@@ -182,7 +173,7 @@ export function normalizeData(input: AppData): AppData {
   ).map((b) => {
     const id = b.id || uid('bg');
     const amount = round2(num(b.amount));
-    const createdAt = num(b.createdAt, Date.now());
+    const createdAt = num(b.createdAt, now);
     const scope = budgetMonthScope(b);
     if (budgetKind(b) === 'debt') {
       const debtId = typeof b.debtId === 'string' && b.debtId.trim() ? b.debtId.trim() : undefined;
@@ -191,46 +182,37 @@ export function normalizeData(input: AppData): AppData {
     return { id, categoryId: b.categoryId!.trim(), ...scope, amount, createdAt };
   });
 
-  const assets: FixedAsset[] = uniqBy(
-    list<FixedAsset>(d.assets).filter((a) => typeof a.id === 'string' && a.id && isDate(a.acquisitionDate) && typeof a.accountId === 'string'),
-    (a) => a.id,
-  ).map((a) => ({
+  const assets: FixedAsset[] = entities<FixedAsset>(d.assets, (a) => isDate(a.acquisitionDate) && typeof a.accountId === 'string').map((a) => ({
     ...a,
-    name: String(a.name ?? '').trim() || 'Aset',
-    cost: round2(Math.abs(num(a.cost))),
-    residualValue: round2(Math.abs(num(a.residualValue))),
+    name: trimOpt(a.name) || 'Aset',
+    cost: abs2(a.cost),
+    residualValue: abs2(a.residualValue),
     usefulLifeMonths: Math.max(1, Math.round(num(a.usefulLifeMonths, 12))),
     method: a.method === 'declining_balance' ? 'declining_balance' : 'straight_line',
     depreciable: a.depreciable === false ? false : undefined,
     funding: a.funding === 'opening' ? 'opening' : 'wallet',
-    ref: typeof a.ref === 'string' && a.ref ? a.ref : '',
-    createdAt: num(a.createdAt, Date.now()),
-    disposal: a.disposal && isDate(a.disposal.date) ? { ...a.disposal, proceeds: round2(Math.abs(num(a.disposal.proceeds))) } : undefined,
+    ref: nonEmpty(a.ref) ?? '',
+    createdAt: num(a.createdAt, now),
+    disposal: a.disposal && isDate(a.disposal.date) ? { ...a.disposal, proceeds: abs2(a.disposal.proceeds) } : undefined,
   }));
-  for (const a of assets) if (!a.ref) a.ref = nextRef(assets, 'AST', a.acquisitionDate);
+  fillRefs(assets, () => 'AST', (a) => a.acquisitionDate);
 
   const accountIds = new Set(accounts.map((a) => a.id));
-  const goals: Goal[] = uniqBy(
-    list<Goal>(d.goals).filter((g) => typeof g.id === 'string' && g.id && num(g.target) > 0),
-    (g) => g.id,
-  ).map((g) => ({
+  const goals: Goal[] = entities<Goal>(d.goals, (g) => num(g.target) > 0).map((g) => ({
     ...g,
-    name: String(g.name ?? '').trim() || 'Target tabungan',
+    name: trimOpt(g.name) || 'Target tabungan',
     target: round2(num(g.target)),
     targetDate: isDate(g.targetDate) ? g.targetDate : undefined,
     accountIds: Array.isArray(g.accountIds) ? [...new Set(g.accountIds.filter((id) => typeof id === 'string' && accountIds.has(id)))] : [],
-    icon: typeof g.icon === 'string' ? g.icon : 'piggy-bank',
-    color: typeof g.color === 'string' ? g.color : '#2E7F80',
-    createdAt: num(g.createdAt, Date.now()),
+    icon: optStr(g.icon) ?? 'piggy-bank',
+    color: optStr(g.color) ?? '#2E7F80',
+    createdAt: num(g.createdAt, now),
   }));
 
-  const templates: TxTemplate[] = uniqBy(
-    list<TxTemplate>(d.templates).filter((t) => typeof t.id === 'string' && t.id && ['expense', 'income', 'transfer'].includes(t.type)),
-    (t) => t.id,
-  ).map((t) => {
-    const x: TxTemplate = { ...t, name: String(t.name ?? '').trim() || 'Favorit', createdAt: num(t.createdAt, Date.now()) };
+  const templates: TxTemplate[] = entities<TxTemplate>(d.templates, (t) => ['expense', 'income', 'transfer'].includes(t.type)).map((t) => {
+    const x: TxTemplate = { ...t, name: trimOpt(t.name) || 'Favorit', createdAt: num(t.createdAt, now) };
     if (t.amount !== undefined) {
-      const a = round2(Math.abs(num(t.amount)));
+      const a = abs2(t.amount);
       if (a > 0) x.amount = a;
       else delete x.amount;
     }
@@ -243,8 +225,8 @@ export function normalizeData(input: AppData): AppData {
   const profile: Profile = {
     ...base.profile,
     ...p,
-    name: typeof p.name === 'string' ? p.name : '',
-    entityName: typeof p.entityName === 'string' ? p.entityName : '',
+    name: optStr(p.name) ?? '',
+    entityName: optStr(p.entityName) ?? '',
     fiscalYearStartMonth: fy >= 1 && fy <= 12 ? fy : 1,
     onboarded: true,
   };
@@ -259,133 +241,98 @@ export function normalizeData(input: AppData): AppData {
   if (Object.keys(seq).length) profile.refSeq = seq;
   else delete profile.refSeq;
 
-  const stockCategories: StockCategory[] = uniqBy(
-    list<StockCategory>(d.stockCategories).filter((c) => typeof c.id === 'string' && c.id && typeof c.name === 'string' && c.name.trim()),
-    (c) => c.id,
-  ).map((c) => ({
+  const stockCategories: StockCategory[] = entities<StockCategory>(d.stockCategories, (c) => typeof c.name === 'string' && c.name.trim()).map((c) => ({
     id: c.id,
     name: String(c.name).trim(),
-    icon: typeof c.icon === 'string' && c.icon ? remapIcon(c.icon) || c.icon : 'package',
-    color: typeof c.color === 'string' && c.color ? remapColor(c.color) || c.color : '#8A6546',
-    createdAt: num(c.createdAt, Date.now()),
+    icon: nonEmpty(c.icon) ? remapIcon(c.icon) || c.icon : 'package',
+    color: nonEmpty(c.color) ? remapColor(c.color) || c.color : '#8A6546',
+    createdAt: num(c.createdAt, now),
   }));
   const categoryIds = new Set(stockCategories.map((c) => c.id));
 
-  const stockItems: StockItem[] = uniqBy(
-    list<StockItem>(d.stockItems).filter((it) => typeof it.id === 'string' && it.id && typeof it.name === 'string'),
-    (it) => it.id,
-  ).map((it) => {
-    const barcode = String(it.barcode ?? '').trim();
-    const brand = String(it.brand ?? '').trim();
-    const description = String(it.description ?? '').trim();
-    const notes = String(it.notes ?? '').trim();
-    const categoryId = typeof it.categoryId === 'string' && categoryIds.has(it.categoryId) ? it.categoryId : undefined;
-    const costPrice = it.costPrice !== undefined ? round2(Math.max(0, num(it.costPrice))) : undefined;
-    const reorderQty = it.reorderQty !== undefined ? round2(Math.max(0, num(it.reorderQty))) : undefined;
-    return {
-      ...it,
-      sku: String(it.sku ?? '').trim(),
-      name: String(it.name ?? '').trim() || 'Barang',
-      unit: String(it.unit ?? '').trim() || 'pcs',
-      minQty: Math.max(0, round2(num(it.minQty))),
-      sellPrice: it.sellPrice !== undefined ? round2(Math.max(0, num(it.sellPrice))) : undefined,
-      costPrice: costPrice && costPrice > 0 ? costPrice : undefined,
-      barcode: barcode || undefined,
-      brand: brand || undefined,
-      categoryId,
-      reorderQty: reorderQty && reorderQty > 0 ? reorderQty : undefined,
-      description: description || undefined,
-      notes: notes || undefined,
-      inventoryAccountId: typeof it.inventoryAccountId === 'string' && it.inventoryAccountId ? it.inventoryAccountId : SYS.inventory,
-      cogsAccountId: typeof it.cogsAccountId === 'string' && it.cogsAccountId ? it.cogsAccountId : undefined,
-      revenueAccountId: typeof it.revenueAccountId === 'string' && it.revenueAccountId ? it.revenueAccountId : undefined,
-      trackBatch: !!it.trackBatch || undefined,
-      archived: !!it.archived || undefined,
-      createdAt: num(it.createdAt, Date.now()),
-    };
-  });
+  const stockItems: StockItem[] = entities<StockItem>(d.stockItems, (it) => typeof it.name === 'string').map((it) => ({
+    ...it,
+    sku: String(it.sku ?? '').trim(),
+    name: trimOpt(it.name) || 'Barang',
+    unit: trimOpt(it.unit) || 'pcs',
+    minQty: pos2(it.minQty),
+    sellPrice: it.sellPrice !== undefined ? pos2(it.sellPrice) : undefined,
+    costPrice: posOpt(it.costPrice),
+    barcode: trimOpt(it.barcode),
+    brand: trimOpt(it.brand),
+    categoryId: typeof it.categoryId === 'string' && categoryIds.has(it.categoryId) ? it.categoryId : undefined,
+    reorderQty: posOpt(it.reorderQty),
+    description: trimOpt(it.description),
+    notes: trimOpt(it.notes),
+    inventoryAccountId: nonEmpty(it.inventoryAccountId) ?? SYS.inventory,
+    cogsAccountId: nonEmpty(it.cogsAccountId),
+    revenueAccountId: nonEmpty(it.revenueAccountId),
+    trackBatch: !!it.trackBatch || undefined,
+    archived: !!it.archived || undefined,
+    createdAt: num(it.createdAt, now),
+  }));
 
-  let stockLocations: StockLocation[] = uniqBy(
-    list<StockLocation>(d.stockLocations).filter((l) => typeof l.id === 'string' && l.id),
-    (l) => l.id,
-  ).map((l) => ({
+  let stockLocations: StockLocation[] = entities<StockLocation>(d.stockLocations).map((l) => ({
     ...l,
-    name: String(l.name ?? '').trim() || 'Lokasi',
+    name: trimOpt(l.name) || 'Lokasi',
     archived: !!l.archived || undefined,
-    createdAt: num(l.createdAt, Date.now()),
+    createdAt: num(l.createdAt, now),
   }));
   if (!stockLocations.length) stockLocations = defaultLocations();
-  else if (!stockLocations.some((l) => l.id === DEFAULT_LOCATION_ID)) {
-    stockLocations = [...defaultLocations(), ...stockLocations];
-  }
+  else if (!stockLocations.some((l) => l.id === DEFAULT_LOCATION_ID)) stockLocations = [...defaultLocations(), ...stockLocations];
 
   const locationIds = new Set(stockLocations.map((l) => l.id));
   const itemIds = new Set(stockItems.map((it) => it.id));
 
-  const stockBatches: StockBatch[] = uniqBy(
-    list<StockBatch>(d.stockBatches).filter((b) => typeof b.id === 'string' && b.id && itemIds.has(b.itemId)),
-    (b) => b.id,
-  ).map((b) => ({
+  const stockBatches: StockBatch[] = entities<StockBatch>(d.stockBatches, (b) => itemIds.has(b.itemId)).map((b) => ({
     ...b,
-    lot: String(b.lot ?? '').trim() || b.id,
+    lot: trimOpt(b.lot) || b.id,
     expiry: isDate(b.expiry) ? b.expiry : undefined,
-    createdAt: num(b.createdAt, Date.now()),
+    createdAt: num(b.createdAt, now),
   }));
   const batchIds = new Set(stockBatches.map((b) => b.id));
 
-  const MOVE_TYPES = new Set(['in', 'out', 'adjust', 'transfer']);
-  const FUNDINGS = new Set(['wallet', 'payable', 'opening', 'none']);
-  const stockMoves: StockMove[] = uniqBy(
-    list<StockMove>(d.stockMoves).filter(
-      (m) => typeof m.id === 'string' && m.id && isDate(m.date) && itemIds.has(m.itemId) && MOVE_TYPES.has(m.type),
-    ),
-    (m) => m.id,
+  const stockMoves: StockMove[] = entities<StockMove>(
+    d.stockMoves,
+    (m) => isDate(m.date) && itemIds.has(m.itemId) && MOVE_TYPES.has(m.type),
   ).map((m) => ({
     ...m,
     locationId: locationIds.has(m.locationId) ? m.locationId : DEFAULT_LOCATION_ID,
     toLocationId: m.toLocationId && locationIds.has(m.toLocationId) ? m.toLocationId : undefined,
-    qty: round2(Math.abs(num(m.qty))),
-    unitCost: m.unitCost !== undefined ? round2(Math.max(0, num(m.unitCost))) : undefined,
-    note: typeof m.note === 'string' ? m.note : undefined,
-    ref: typeof m.ref === 'string' && m.ref ? m.ref : '',
+    qty: abs2(m.qty),
+    unitCost: m.unitCost !== undefined ? pos2(m.unitCost) : undefined,
+    note: optStr(m.note),
+    ref: nonEmpty(m.ref) ?? '',
     funding: FUNDINGS.has(m.funding) ? m.funding : m.type === 'in' ? 'wallet' : 'none',
-    walletAccountId: typeof m.walletAccountId === 'string' ? m.walletAccountId : undefined,
-    payableAccountId: typeof m.payableAccountId === 'string' ? m.payableAccountId : undefined,
+    walletAccountId: optStr(m.walletAccountId),
+    payableAccountId: optStr(m.payableAccountId),
     batchId: m.batchId && batchIds.has(m.batchId) ? m.batchId : undefined,
-    saleTxId: typeof m.saleTxId === 'string' ? m.saleTxId : undefined,
+    saleTxId: optStr(m.saleTxId),
     adjustSign: m.type === 'adjust' ? (m.adjustSign === -1 ? -1 : 1) : undefined,
-    createdAt: num(m.createdAt, Date.now()),
+    createdAt: num(m.createdAt, now),
   }));
-  for (const m of stockMoves) if (!m.ref) m.ref = nextRef(stockMoves, stockMovePrefix(m.type), m.date);
+  fillRefs(stockMoves, (m) => stockMovePrefix(m.type), (m) => m.date);
 
-  const PO_STATUS = new Set(['draft', 'ordered', 'partial', 'received', 'cancelled']);
-  const purchaseOrders: PurchaseOrder[] = uniqBy(
-    list<PurchaseOrder>(d.purchaseOrders).filter((p) => typeof p.id === 'string' && p.id && isDate(p.date)),
-    (p) => p.id,
-  ).map((p) => {
-    const lines = Array.isArray(p.lines)
-      ? p.lines
+  const purchaseOrders: PurchaseOrder[] = entities<PurchaseOrder>(d.purchaseOrders, (po) => isDate(po.date)).map((po) => {
+    const createdAt = num(po.createdAt, now);
+    const lines = Array.isArray(po.lines)
+      ? po.lines
           .filter((l) => l && itemIds.has(l.itemId))
-          .map((l) => ({
-            itemId: l.itemId,
-            qty: round2(Math.abs(num(l.qty))),
-            unitCost: round2(Math.max(0, num(l.unitCost))),
-            receivedQty: round2(Math.max(0, num(l.receivedQty))),
-          }))
+          .map((l) => ({ itemId: l.itemId, qty: abs2(l.qty), unitCost: pos2(l.unitCost), receivedQty: pos2(l.receivedQty) }))
       : [];
     return {
-      ...p,
-      supplier: typeof p.supplier === 'string' ? p.supplier : undefined,
-      status: PO_STATUS.has(p.status) ? p.status : 'draft',
-      locationId: locationIds.has(p.locationId) ? p.locationId : DEFAULT_LOCATION_ID,
+      ...po,
+      supplier: optStr(po.supplier),
+      status: PO_STATUS.has(po.status) ? po.status : 'draft',
+      locationId: locationIds.has(po.locationId) ? po.locationId : DEFAULT_LOCATION_ID,
       lines,
-      note: typeof p.note === 'string' ? p.note : undefined,
-      ref: typeof p.ref === 'string' && p.ref ? p.ref : '',
-      createdAt: num(p.createdAt, Date.now()),
-      updatedAt: num(p.updatedAt, num(p.createdAt, Date.now())),
+      note: optStr(po.note),
+      ref: nonEmpty(po.ref) ?? '',
+      createdAt,
+      updatedAt: num(po.updatedAt, createdAt),
     };
   });
-  for (const p of purchaseOrders) if (!p.ref) p.ref = nextRef(purchaseOrders, 'PO', p.date);
+  fillRefs(purchaseOrders, () => 'PO', (po) => po.date);
 
   return {
     version: 1,

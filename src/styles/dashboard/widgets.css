@@ -1,47 +1,171 @@
 @layer pages {
+/* ───────── Shared structural groups ───────── */
+.topcats,
+.tc-main,
+.hm,
+.fav-text,
+.goal-list,
+.goal-main,
+.dc-stats > div,
+.insights,
+.integ-status div,
+.integ-rows,
+.w-tabbed {
+  display: flex;
+  flex-direction: column;
+}
+.tc-row,
+.hm-legend,
+.fav-btn,
+.goal-sub,
+.gw,
+.integ-status,
+.stock-dash-list li {
+  display: flex;
+  align-items: center;
+}
+.tc-top,
+.goal-top,
+.integ-issues li {
+  display: flex;
+  align-items: baseline;
+}
+.goal-row,
+.ins {
+  display: flex;
+  align-items: flex-start;
+}
+.hm-cell,
+.fav-del,
+.gw-check,
+.ins-ico {
+  display: grid;
+  place-items: center;
+}
+.tc-main,
+.goal-main,
+.goal-name {
+  flex: 1;
+}
+.tc-main,
+.fav-text,
+.goal-main,
+.goal-name,
+.goal-sub,
+.gw,
+.dc-stats > div,
+.w-tabbed,
+.tab-stack,
+.tab-panel,
+.w-embed {
+  min-width: 0;
+}
+.gw-check,
+.ins-ico,
+.ins-chev,
+.integ-status > .fi {
+  flex: none;
+}
+.insights,
+.stock-dash-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.tc-row,
+.goal-row,
+.ins {
+  margin: 0 -8px;
+  border-radius: var(--radius);
+  transition: background var(--dur-1);
+}
+.tc-row,
+.goal-row {
+  width: calc(100% + 16px);
+  text-align: left;
+}
+.fav-btn,
+.gw,
+.goal-preview {
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.fav-btn,
+.goal-preview,
+.integ-status {
+  border-radius: var(--radius-md);
+}
+.tc-top,
+.fav-name,
+.goal-amt,
+.tabbed-tab {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+.w-more,
+.tc-foot,
+.gw,
+.ins,
+.integ-rows > div,
+.stock-dash-list li,
+.mini-title {
+  font-size: var(--fs-sm);
+}
+.hm-week span,
+.hm-legend,
+.dc-stats span {
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+.fav-amt,
+.integ-status span,
+.integ-issues {
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+}
+.tc-delta,
+.hm-cell,
+.fav-amt {
+  font-variant-numeric: tabular-nums;
+}
+.goal-amt,
+.gw .money-val,
+.dc-stats strong,
+.tabbed-tab {
+  white-space: nowrap;
+}
+.tc-delta .fi,
+.fav-del .fi,
+.ins-ico .fi,
+.tabbed-tab .fi {
+  font-size: var(--icon-xs);
+}
+.tc-row:hover,
+.goal-row:hover,
+a.ins:hover {
+  background: var(--fill);
+}
+
 /* ───────── Widget tambahan ───────── */
 .w-more {
   padding: 6px 0 2px;
-  font-size: var(--fs-sm);
   color: var(--text-3);
 }
 
 /* Kategori teratas */
-.topcats {
-  display: flex;
-  flex-direction: column;
+.topcats,
+.insights {
   gap: 2px;
 }
 .tc-row {
-  display: flex;
-  align-items: center;
   gap: 11px;
-  width: calc(100% + 16px);
-  margin: 0 -8px;
   padding: 7px 8px;
-  border-radius: var(--radius);
-  text-align: left;
-  transition: background var(--dur-1);
-}
-.tc-row:hover {
-  background: var(--fill);
 }
 .tc-main {
-  display: flex;
-  flex-direction: column;
   gap: var(--space-2);
-  flex: 1;
-  min-width: 0;
 }
 .tc-top {
-  display: flex;
-  align-items: baseline;
   gap: var(--space-3);
-  font-size: var(--fs-sm);
-  font-weight: 600;
-}
-.tc-top .money-val {
-  font-weight: 600;
 }
 .tc-bar {
   display: block;
@@ -55,7 +179,7 @@
   height: 100%;
   border-radius: inherit;
   background: var(--c);
-  transition: clip-path 700ms var(--ease-out, var(--ease));
+  transition: clip-path 700ms var(--ease-out);
 }
 .tc-delta {
   display: inline-flex;
@@ -65,10 +189,6 @@
   min-width: 52px;
   font-size: var(--fs-xs);
   font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-.tc-delta .fi {
-  font-size: var(--icon-xs);
 }
 .tc-delta.bad {
   color: var(--neg);
@@ -83,13 +203,10 @@
   margin-top: var(--space-3);
   padding-top: var(--space-4);
   border-top: 1px solid var(--line);
-  font-size: var(--fs-sm);
 }
 
 /* Peta panas pengeluaran */
 .hm {
-  display: flex;
-  flex-direction: column;
   gap: var(--space-2);
   max-width: 420px;
   margin: 0 auto;
@@ -102,9 +219,7 @@
 }
 .hm-week span {
   text-align: center;
-  font-size: var(--fs-xs);
   font-weight: 600;
-  color: var(--text-3);
 }
 .hm-week .wkend {
   color: var(--text-4);
@@ -112,12 +227,9 @@
 .hm-cell {
   --lv: var(--fill);
   aspect-ratio: 1;
-  display: grid;
-  place-items: center;
   border-radius: var(--radius-sm);
   font-size: var(--fs-xs);
   font-weight: 600;
-  font-variant-numeric: tabular-nums;
   color: var(--text-2);
   background: var(--lv);
   transition: transform var(--dur-1), box-shadow var(--dur-1);
@@ -126,49 +238,48 @@ button.hm-cell:hover {
   transform: scale(1.08);
   box-shadow: 0 0 0 1.5px var(--text-3);
 }
+.hm-cell:is(.lv1, .lv2, .lv3, .lv4) {
+  --lv: color-mix(in srgb, var(--chart-exp) var(--lv-mix), var(--surface));
+}
 .hm-cell.lv1 {
-  --lv: color-mix(in srgb, var(--chart-exp) 18%, var(--surface));
+  --lv-mix: 18%;
 }
 .hm-cell.lv2 {
-  --lv: color-mix(in srgb, var(--chart-exp) 38%, var(--surface));
+  --lv-mix: 38%;
+}
+.hm-cell:is(.lv3, .lv4) {
+  color: var(--text);
 }
 .hm-cell.lv3 {
-  --lv: color-mix(in srgb, var(--chart-exp) 62%, var(--surface));
-  color: var(--text);
+  --lv-mix: 62%;
 }
 .hm-cell.lv4 {
-  --lv: color-mix(in srgb, var(--chart-exp) 82%, var(--surface));
-  color: var(--text);
+  --lv-mix: 82%;
   font-weight: 700;
 }
 :root[data-theme='dark'] .hm-cell.lv2 {
-  --lv: color-mix(in srgb, var(--chart-exp) 30%, var(--surface));
+  --lv-mix: 30%;
 }
 :root[data-theme='dark'] .hm-cell.lv3 {
-  --lv: color-mix(in srgb, var(--chart-exp) 42%, var(--surface));
+  --lv-mix: 42%;
 }
 :root[data-theme='dark'] .hm-cell.lv4 {
-  --lv: color-mix(in srgb, var(--chart-exp) 55%, var(--surface));
+  --lv-mix: 55%;
 }
-.hm-cell.out {
+.hm-cell:is(.out, .future) {
   background: transparent;
 }
 .hm-cell.future {
   color: var(--text-3);
-  background: transparent;
   box-shadow: inset 0 0 0 1px var(--line);
 }
 .hm-cell.today {
   box-shadow: 0 0 0 2px var(--accent-ink);
 }
 .hm-legend {
-  display: flex;
-  align-items: center;
   justify-content: flex-end;
   gap: var(--space-1);
   margin-top: var(--space-1);
-  font-size: var(--fs-xs);
-  color: var(--text-3);
 }
 .hm-legend .hm-cell {
   width: 11px;
@@ -193,14 +304,9 @@ button.hm-cell:hover {
 }
 .fav-btn {
   width: 100%;
-  display: flex;
-  align-items: center;
   gap: var(--space-4);
   padding: 10px 28px 10px 10px;
-  border-radius: var(--radius-md);
   text-align: left;
-  background: var(--surface-2);
-  box-shadow: inset 0 0 0 1px var(--line);
   transition: box-shadow var(--dur-1), transform var(--dur-2) var(--ease), background var(--dur-1);
 }
 .fav-btn:hover {
@@ -211,26 +317,10 @@ button.hm-cell:hover {
 .fav-btn:active {
   transform: translateY(0) scale(0.98);
 }
-.fav-text {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-.fav-name {
-  font-size: var(--fs-sm);
-  font-weight: 600;
-}
-.fav-amt {
-  font-size: var(--fs-xs);
-  font-variant-numeric: tabular-nums;
-  color: var(--text-2);
-}
 .fav-del {
   position: absolute;
   top: 6px;
   right: 6px;
-  display: grid;
-  place-items: center;
   width: 22px;
   height: 22px;
   border-radius: var(--radius-sm);
@@ -242,13 +332,6 @@ button.hm-cell:hover {
 .fav-del:focus-visible {
   opacity: 1;
 }
-.fav-del:hover {
-  color: var(--neg);
-  background: var(--neg-soft);
-}
-.fav-del .fi {
-  font-size: var(--icon-xs);
-}
 @media (hover: none) {
   .fav-del {
     opacity: 1;
@@ -257,52 +340,24 @@ button.hm-cell:hover {
 
 /* Target tabungan */
 .goal-list {
-  display: flex;
-  flex-direction: column;
   gap: var(--space-1);
 }
 .goal-row {
-  display: flex;
-  align-items: flex-start;
   gap: var(--space-5);
-  width: calc(100% + 16px);
-  margin: 0 -8px;
   padding: var(--space-4) var(--space-3);
-  border-radius: var(--radius);
-  text-align: left;
-  transition: background var(--dur-1);
-}
-.goal-row:hover {
-  background: var(--fill);
 }
 .goal-main {
-  display: flex;
-  flex-direction: column;
   gap: 7px;
-  flex: 1;
-  min-width: 0;
 }
 .goal-top {
-  display: flex;
-  align-items: baseline;
   gap: var(--space-4);
 }
 .goal-name {
-  flex: 1;
-  min-width: 0;
   font-size: var(--fs-md);
   font-weight: 600;
 }
-.goal-amt {
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  white-space: nowrap;
-}
 .goal-sub {
-  display: flex;
-  align-items: center;
   gap: var(--space-3);
-  min-width: 0;
   font-size: var(--fs-xs);
 }
 .goal-wallets {
@@ -314,16 +369,10 @@ button.hm-cell:hover {
   padding: 2px;
 }
 .gw {
-  display: flex;
-  align-items: center;
   gap: var(--space-3);
-  min-width: 0;
   padding: 8px 9px;
   border-radius: var(--radius);
-  font-size: var(--fs-sm);
   text-align: left;
-  background: var(--surface-2);
-  box-shadow: inset 0 0 0 1px var(--line);
   transition: box-shadow var(--dur-1), background var(--dur-1);
 }
 .gw:hover {
@@ -335,14 +384,10 @@ button.hm-cell:hover {
 }
 .gw .money-val {
   font-size: var(--fs-xs);
-  white-space: nowrap;
 }
 .gw-check {
-  display: grid;
-  place-items: center;
   width: 18px;
   height: 18px;
-  flex: none;
   border-radius: var(--radius-xs);
   box-shadow: inset 0 0 0 1.5px var(--line-strong);
 }
@@ -356,17 +401,9 @@ button.hm-cell:hover {
 }
 .goal-preview {
   padding: var(--space-1) var(--space-5);
-  border-radius: var(--radius-md);
-  background: var(--surface-2);
-  box-shadow: inset 0 0 0 1px var(--line);
 }
 .goal-preview .goal-row {
   pointer-events: none;
-}
-@container modal (width < 520px) {
-  .goal-wallets {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 /* Saldo kas harian */
@@ -377,19 +414,11 @@ button.hm-cell:hover {
   margin-bottom: var(--space-5);
 }
 .dc-stats > div {
-  display: flex;
-  flex-direction: column;
   gap: 2px;
-  min-width: 0;
-}
-.dc-stats span {
-  font-size: var(--fs-xs);
-  color: var(--text-3);
 }
 .dc-stats strong {
   font-size: var(--fs-md);
   font-weight: 700;
-  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -400,49 +429,30 @@ button.hm-cell:hover {
 }
 
 /* Wawasan */
-.insights {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
 .ins {
-  display: flex;
-  align-items: flex-start;
   gap: 11px;
-  margin: 0 -8px;
   padding: 9px 8px;
-  border-radius: var(--radius);
-  font-size: var(--fs-sm);
   line-height: 1.45;
   color: var(--text);
-  transition: background var(--dur-1);
-}
-a.ins:hover {
-  background: var(--fill);
 }
 .ins-ico {
-  display: grid;
-  place-items: center;
   width: 26px;
   height: 26px;
-  flex: none;
   border-radius: var(--radius-sm);
 }
-.ins-ico .fi {
-  font-size: var(--icon-xs);
-}
-.ins-ico.neg {
+.fav-del:hover,
+.ins-ico.neg,
+.integ-status.bad {
   color: var(--neg);
   background: var(--neg-soft);
 }
-.ins-ico.warn {
+.ins-ico.warn,
+.integ-status.warn {
   color: var(--warn);
   background: var(--warn-soft);
 }
-.ins-ico.pos {
+.ins-ico.pos,
+.integ-status.ok {
   color: var(--pos);
   background: var(--pos-soft);
 }
@@ -456,63 +466,37 @@ a.ins:hover {
 .ins-chev {
   font-size: 0.9375rem;
   margin-top: 5px;
-  flex: none;
   color: var(--text-4);
 }
 
 /* Integritas buku */
 .integ-status {
-  display: flex;
-  align-items: center;
   gap: var(--space-5);
   padding: var(--space-5) var(--space-6);
-  border-radius: var(--radius-md);
 }
 .integ-status > .fi {
   font-size: 1.625rem;
-  flex: none;
-}
-.integ-status div {
-  display: flex;
-  flex-direction: column;
 }
 .integ-status strong {
   font-size: var(--fs-md);
   font-weight: 700;
-}
-.integ-status span {
-  font-size: var(--fs-xs);
-  color: var(--text-2);
-}
-.integ-status.ok {
-  color: var(--pos);
-  background: var(--pos-soft);
-}
-.integ-status.warn {
-  color: var(--warn);
-  background: var(--warn-soft);
-}
-.integ-status.bad {
-  color: var(--neg);
-  background: var(--neg-soft);
-}
-.integ-status strong {
   color: var(--text);
 }
 .integ-rows {
-  display: flex;
-  flex-direction: column;
   margin-top: var(--space-4);
+}
+.integ-rows > div,
+.stock-dash-list li {
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
 }
 .integ-rows > div {
   display: flex;
-  justify-content: space-between;
   gap: var(--space-4);
   padding: 7px 0;
-  border-bottom: 1px solid var(--line);
-  font-size: var(--fs-sm);
 }
-.integ-rows > div:last-child {
+.integ-rows > div:last-child,
+.stock-dash-list li:last-child {
   border-bottom: 0;
 }
 .integ-rows span {
@@ -521,9 +505,10 @@ a.ins:hover {
 .integ-issues {
   margin: var(--space-3) 0 0;
   padding: 0 0 0 var(--space-7);
-  font-size: var(--fs-xs);
   line-height: 1.45;
-  color: var(--text-2);
+}
+.integ-issues li {
+  gap: var(--space-3);
 }
 .integ-issues li + li {
   margin-top: var(--space-1);
@@ -534,27 +519,9 @@ a.ins:hover {
 .integ-issues li.warn::marker {
   color: var(--warn);
 }
-.integ-issues li {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-3);
-}
-.stock-dash-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
 .stock-dash-list li {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
   gap: var(--space-5);
   padding: var(--space-3) 0;
-  border-bottom: 1px solid var(--line);
-  font-size: var(--fs-sm);
-}
-.stock-dash-list li:last-child {
-  border-bottom: 0;
 }
 
 @container dash (width <= 640px) {
@@ -585,15 +552,9 @@ a.ins:hover {
 .goal-card {
   padding: var(--space-3) var(--space-7);
 }
-.goal-card .goal-row {
-  width: calc(100% + 16px);
-}
 
 /* ───────── Kartu bertab (widget gabungan) ───────── */
 .w-tabbed {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
   container: tabbed / inline-size;
 }
 /* Kartu sempit: tab membagi lebar sama rata dan ikonnya disembunyikan agar tidak terpotong */
@@ -630,14 +591,8 @@ a.ins:hover {
   min-height: 30px;
   padding: 0 13px;
   border-radius: var(--radius-pill);
-  font-size: var(--fs-sm);
-  font-weight: 600;
   color: var(--text-3);
-  white-space: nowrap;
   transition: background-color var(--dur-1), color var(--dur-1), box-shadow var(--dur-1);
-}
-.tabbed-tab .fi {
-  font-size: var(--icon-xs);
 }
 .tabbed-tab:hover:not(.on) {
   color: var(--text);
@@ -655,25 +610,20 @@ a.ins:hover {
 .tab-stack {
   display: grid;
   flex: 1;
-  min-width: 0;
 }
 .tab-panel {
   grid-area: 1 / 1;
-  min-width: 0;
 }
 .tab-panel:not([data-active]) {
   visibility: hidden;
   pointer-events: none;
 }
-.w-embed {
-  min-width: 0;
-}
-.card-head.embedded {
-  padding-top: var(--space-5);
-  min-height: 0;
-}
+.card-head.embedded,
 .w-tabbed .w-embed .card-body {
   padding-top: var(--space-5);
+}
+.card-head.embedded {
+  min-height: 0;
 }
 
 /* Potongan kecil widget */
@@ -691,7 +641,6 @@ a.ins:hover {
 }
 .mini-title {
   max-width: 100%;
-  font-size: var(--fs-sm);
   font-weight: 580;
 }
 .mini-end {

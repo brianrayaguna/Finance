@@ -20,34 +20,23 @@ import { LogoMark } from '../brand/Logo';
 export function Topbar() {
   const tf = useTransformFrom();
   const scrolled = useScrolled(8);
-  const setPalette = useUI((s) => s.setPalette);
   const mobileNav = useUI((s) => s.mobileNav);
-  const setMobileNav = useUI((s) => s.setMobileNav);
-  const canUndo = useData((s) => s.past.length > 0);
-  const canRedo = useData((s) => s.future.length > 0);
+  const { setPalette, setMobileNav } = useUI.getState();
   const nextLabel = useData((s) => s.past[s.past.length - 1]?.label);
   const redoLabel = useData((s) => s.future[0]?.label);
+  const canUndo = nextLabel !== undefined;
+  const canRedo = redoLabel !== undefined;
 
-  // Rail dan sidebar penuh sudah memuat Cari & Catat, jadi bilah atas hanya berisi konteks halaman.
-  // Compact: logo membuka laci menu, ikon cari tampil di sini, dan Catat ada di tab bar.
   return (
     <header className={`topbar no-print${scrolled ? ' scrolled' : ''}`}>
       <div className="tb-left">
-        <button
-          type="button"
-          className="tb-logo"
-          onClick={() => setMobileNav(true)}
-          aria-expanded={mobileNav}
-          aria-controls="main-sidebar"
-          aria-label="Buka menu"
-        >
+        <button type="button" className="tb-logo" onClick={() => setMobileNav(true)} aria-expanded={mobileNav} aria-controls="main-sidebar" aria-label="Buka menu">
           <LogoMark size={26} aria-hidden />
         </button>
         <Breadcrumb />
       </div>
 
       <div className="tb-right">
-        {/* Urungkan/ulangi hanya muncul bila ada tindakan yang bisa diurungkan */}
         <AnimatePresence initial={false}>
           {(canUndo || canRedo) && (
             <motion.div
@@ -82,16 +71,14 @@ export function Topbar() {
   );
 }
 
-/** Tombol cepat mode privasi nominal (juga tersedia via tombol H & menu profil). */
 function PrivacyToggle() {
   const hideAmounts = usePrefs((s) => s.hideAmounts);
-  const setPrefs = usePrefs((s) => s.set);
   return (
     <Tooltip label={hideAmounts ? 'Tampilkan nominal' : 'Sembunyikan nominal'}>
       <button
         type="button"
         className={`tb-btn tb-privacy${hideAmounts ? ' on' : ''}`}
-        onClick={() => setPrefs({ hideAmounts: !hideAmounts })}
+        onClick={() => usePrefs.getState().set({ hideAmounts: !hideAmounts })}
         aria-pressed={hideAmounts}
         aria-label="Sembunyikan nominal"
       >
@@ -101,33 +88,35 @@ function PrivacyToggle() {
   );
 }
 
-/** Jejak halaman: kelompok › halaman › (laporan/akun yang sedang dibuka) */
 function Breadcrumb() {
   const { pathname } = useLocation();
   const [params] = useSearchParams();
   const accounts = useData((s) => s.data.accounts);
   const section = navSection(pathname);
   const page = navLabel(pathname);
-  let extra: string | undefined;
-  if (pathname.startsWith('/laporan')) extra = REPORTS.find((r) => r.key === params.get('r'))?.label ?? REPORTS[0].label;
-  if (pathname.startsWith('/buku-besar')) extra = accounts.find((a) => a.id === params.get('akun'))?.name;
+  const isReport = pathname.startsWith('/laporan');
   const isSub = pathname.startsWith('/pengaturan/');
-  if (isSub) extra = SETTINGS_SECTIONS.find((x) => pathname === `/pengaturan/${x.id}`)?.label;
+  const extra = isReport
+    ? (REPORTS.find((r) => r.key === params.get('r')) ?? REPORTS[0]).label
+    : pathname.startsWith('/buku-besar')
+      ? accounts.find((a) => a.id === params.get('akun'))?.name
+      : isSub
+        ? SETTINGS_SECTIONS.find((x) => pathname === `/pengaturan/${x.id}`)?.label
+        : undefined;
   const pageRoot = ALL_NAV.find((n) => n.label === page)?.to ?? '/';
-  const today = useToday();
+  const cur = useToday().slice(0, 7);
   const dashMonth = useUI((s) => s.dashMonth);
-  const setDashMonth = useUI((s) => s.setDashMonth);
   const isHome = pathname === '/';
-  const cur = today.slice(0, 7);
+  const crumbClass = ['crumbs', isHome && 'crumbs-home', isReport && 'crumbs-report', isSub && 'crumbs-sub'].filter(Boolean).join(' ');
+
   return (
     <>
-      {/* Ponsel, halaman Ringkasan: pemilih bulan menggantikan nama halaman */}
       {isHome && (
         <span className="tb-month">
-          <MonthSwitcher compact value={dashMonth ?? cur} onChange={(m) => setDashMonth(m === cur ? null : m)} />
+          <MonthSwitcher compact value={dashMonth ?? cur} onChange={(m) => useUI.getState().setDashMonth(m === cur ? null : m)} />
         </span>
       )}
-      <nav className={`crumbs${isHome ? ' crumbs-home' : ''}${pathname.startsWith('/laporan') ? ' crumbs-report' : ''}${isSub ? ' crumbs-sub' : ''}`} aria-label="Lokasi halaman">
+      <nav className={crumbClass} aria-label="Lokasi halaman">
         <ol>
           {section && <li className="crumb-sec">{section}</li>}
           <li className={extra ? 'crumb-page' : 'crumb-page current'} aria-current={extra ? undefined : 'page'}>
@@ -140,24 +129,20 @@ function Breadcrumb() {
               page
             )}
           </li>
-          {extra && (
-            <li className="crumb-extra current" aria-current="page">
-              {extra}
-            </li>
-          )}
+          {extra && <li className="crumb-extra current" aria-current="page">{extra}</li>}
         </ol>
       </nav>
     </>
   );
 }
 
-/** Lonceng pengingat: jatuh tempo, anggaran terlampaui, masalah integritas */
 function ReminderBell() {
   const { items } = useReminders();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLButtonElement>(null);
   const nav = useNavigate();
-  const urgent = items.filter((i) => i.tone === 'neg').length;
+  const urgent = items.some((i) => i.tone === 'neg');
+
   return (
     <>
       <Tooltip label={items.length ? `${items.length} pengingat` : 'Pengingat'}>
@@ -204,12 +189,7 @@ function ReminderBell() {
                     <strong className="truncate">{r.title}</strong>
                     <span className="muted">
                       {r.detail}
-                      {r.when && (
-                        <>
-                          {', '}
-                          <span className="rem-when">{r.when}</span>
-                        </>
-                      )}
+                      {r.when && <>, <span className="rem-when">{r.when}</span></>}
                     </span>
                   </span>
                   <ChevronRight className="rem-chev" />

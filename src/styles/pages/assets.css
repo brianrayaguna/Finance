@@ -35,9 +35,6 @@
 }
 @container page (width < 600px) {
   .asset-table .ac-cost,
-  .asset-table .ac-life,
-  .asset-table .ac-acc,
-  .asset-table .ac-prog,
   .asset-table .ac-status,
   .asset-table .icon-tile {
     display: none;

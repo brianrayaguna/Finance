@@ -4,18 +4,12 @@ export interface PointerReorderOptions<K extends string> {
   bodyClass: string;
   cooldownMs: number;
   autoScroll?: boolean;
-  /** Temukan elemen target dari tumpukan elemen di bawah penunjuk. */
   findTarget: (elements: Element[], active: K) => { key: K; element: HTMLElement } | null;
-  /** Tentukan apakah posisi penunjuk berada sesudah elemen target. */
   isAfter: (element: HTMLElement, x: number, y: number) => boolean;
-  /** Mengembalikan true bila urutan benar-benar berubah (memicu cooldown). */
   onMove: (from: K, to: K, after: boolean) => boolean;
 }
 
-/**
- * Seret-lepas berbasis pointer di window (bukan pointer capture) karena elemen yang diseret
- * berpindah posisi di DOM saat urutan berubah.
- */
+/** Seret-lepas berbasis pointer di window karena elemen berpindah posisi di DOM saat urutan berubah. */
 export function usePointerReorder<K extends string>(opts: PointerReorderOptions<K>) {
   const [dragId, setDragId] = useState<K | null>(null);
   const stopRef = useRef<(() => void) | null>(null);
@@ -28,7 +22,7 @@ export function usePointerReorder<K extends string>(opts: PointerReorderOptions<
     if (e.button !== 0) return;
     e.preventDefault();
     stopRef.current?.();
-    const activePointerId = e.pointerId;
+    const { pointerId } = e;
     const { bodyClass, autoScroll } = optsRef.current;
     let x = e.clientX;
     let y = e.clientY;
@@ -39,13 +33,13 @@ export function usePointerReorder<K extends string>(opts: PointerReorderOptions<
       if (performance.now() < lock) return;
       const cur = optsRef.current;
       const hit = cur.findTarget(document.elementsFromPoint(x, y), id);
-      if (!hit) return;
-      const after = cur.isAfter(hit.element, x, y);
-      if (cur.onMove(id, hit.key, after)) lock = performance.now() + cur.cooldownMs;
+      if (hit && cur.onMove(id, hit.key, cur.isAfter(hit.element, x, y))) {
+        lock = performance.now() + cur.cooldownMs;
+      }
     };
 
     const onMovePtr = (ev: PointerEvent) => {
-      if (ev.pointerId !== activePointerId) return;
+      if (ev.pointerId !== pointerId) return;
       x = ev.clientX;
       y = ev.clientY;
       hitTest();
@@ -73,8 +67,7 @@ export function usePointerReorder<K extends string>(opts: PointerReorderOptions<
     };
 
     const onEnd = (ev: PointerEvent) => {
-      if (ev.pointerId !== activePointerId) return;
-      cleanup();
+      if (ev.pointerId === pointerId) cleanup();
     };
 
     window.addEventListener('pointermove', onMovePtr);

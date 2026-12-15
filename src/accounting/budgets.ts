@@ -250,30 +250,39 @@ export function budgetVsActual(b: Books, from: string, to: string, actualTo = to
   // Satu baris per target; nominal tiap bulan dipilih dari versi rutin / anggaran khusus yang berlaku.
   const targets = new Map<string, Budget>();
   for (const bg of budgets) if (!targets.has(budgetTargetKey(bg))) targets.set(budgetTargetKey(bg), bg);
-  const sourceOf = (key: string) => (singleMonth ? resolveBudgetAmount(budgets, key, singleMonth)?.source : undefined);
+  const baseOf = (
+    key: string,
+    target: BudgetTarget,
+    budget: number,
+    actual: number,
+    meta: Pick<BudgetLineBase, 'label' | 'sublabel' | 'icon' | 'color' | 'sortCode'>,
+  ): Omit<BudgetLineBase, 'kind'> => ({
+    key,
+    target,
+    source: singleMonth ? resolveBudgetAmount(budgets, key, singleMonth)?.source : undefined,
+    ...meta,
+    budget,
+    actual,
+    variance: round2(budget - actual),
+    used: budget ? actual / budget : 0,
+  });
 
   for (const [key, bg] of targets) {
     const target = budgetTargetOf(bg);
     if (bg.kind === 'debt') {
       if (bg.debtId) {
         const origin = txById.get(bg.debtId);
-        if (!origin || origin.type !== 'payable_new') continue;
-        // Sebelum hutang tercatat: jangan tampilkan anggaran hutang tersebut
-        if (origin.date > to) continue;
+        if (!origin || origin.type !== 'payable_new' || origin.date > to) continue;
 
         const actual = sumDebtActual(b, txById, from, actualTo, origin.id);
         const debtAsOf = debtAsOfMap?.get(origin.id);
-        const debtBefore = debtBeforeMap?.get(origin.id);
         const isPaidOff = debtAsOf ? debtAsOf.remaining <= 0.005 : false;
-        const paidBefore = debtBefore ? debtBefore.remaining <= 0.005 : false;
+        const paidBefore = (debtBeforeMap?.get(origin.id)?.remaining ?? 1) <= 0.005;
         const activeInPeriod = !(paidBefore && isZero(actual));
 
         // Prorasi rentang multi-bulan mulai dari bulan asal hutang hingga bulan pelunasan (bila lunas)
         let effFrom = from;
-        if (origin.date > from) {
-          const originMonthStart = startOfMonth(origin.date);
-          if (originMonthStart > effFrom) effFrom = originMonthStart;
-        }
+        if (origin.date > from) effFrom = startOfMonth(origin.date) > effFrom ? startOfMonth(origin.date) : effFrom;
         let effTo = to;
         if (isPaidOff && debtAsOf?.lastPayment) {
           const paidMonthEnd = endOfMonth(debtAsOf.lastPayment);
@@ -285,77 +294,53 @@ export function budgetVsActual(b: Books, from: string, to: string, actualTo = to
         const rawContact = origin.contact?.trim() || 'Hutang';
         const dup = (contactCount.get(rawContact.toLowerCase()) ?? 0) > 1;
         const desc = origin.description?.trim();
-        const label = dup && desc ? `${rawContact} — ${desc}` : rawContact;
-        const sublabel = dup && desc ? formatDate(origin.date) : desc || formatDate(origin.date);
-
         lines.push({
-          key,
-          target,
-          source: sourceOf(key),
+          ...baseOf(key, target, budget, actual, {
+            label: dup && desc ? `${rawContact} — ${desc}` : rawContact,
+            sublabel: dup && desc ? formatDate(origin.date) : desc || formatDate(origin.date),
+            icon: 'handshake',
+            color: 'var(--tone-payable)',
+            sortCode: `9-${origin.date}-${origin.ref}`,
+          }),
           kind: 'debt',
           debtId: origin.id,
           debt: debtAsOf,
           isCreditPurchase: origin.counter === 'category',
           isPaidOff,
           activeInPeriod,
-          label,
-          sublabel,
-          icon: 'handshake',
-          color: 'var(--tone-payable)',
-          sortCode: `9-${origin.date}-${origin.ref}`,
-          budget,
-          actual,
-          variance: round2(budget - actual),
-          used: budget ? actual / budget : 0,
         });
       } else {
         const budget = budgetAmountOver(budgets, key, from, to);
         if (budget <= 0.005) continue;
         const actual = sumDebtActual(b, txById, from, actualTo);
         lines.push({
-          key,
-          target,
-          source: sourceOf(key),
+          ...baseOf(key, target, budget, actual, {
+            label: 'Semua pembayaran hutang',
+            sublabel: 'Seluruh cicilan pokok & bunga bulanan',
+            icon: 'handshake',
+            color: 'var(--tone-payable)',
+            sortCode: '9-0000',
+          }),
           kind: 'debt',
           isCreditPurchase: false,
           isPaidOff: false,
           activeInPeriod: true,
-          label: 'Semua pembayaran hutang',
-          sublabel: 'Seluruh cicilan pokok & bunga bulanan',
-          icon: 'handshake',
-          color: 'var(--tone-payable)',
-          sortCode: '9-0000',
-          budget,
-          actual,
-          variance: round2(budget - actual),
-          used: budget ? actual / budget : 0,
         });
       }
       continue;
     }
 
-    if (!bg.categoryId) continue;
-    const a = b.acc.get(bg.categoryId);
+    const a = bg.categoryId ? b.acc.get(bg.categoryId) : undefined;
     if (!a) continue;
     const budget = budgetAmountOver(budgets, key, from, to);
     if (budget <= 0.005) continue;
     const x = act.get(a.id);
     const actual = round2(x ? x.d - x.c : 0);
     lines.push({
-      key,
-      target,
-      source: sourceOf(key),
+      ...baseOf(key, target, budget, actual, { label: a.name, icon: a.icon, color: a.color, sortCode: a.code }),
       kind: 'expense',
       categoryId: a.id,
       account: a,
-      label: a.name,
-      icon: a.icon,
-      color: a.color,
-      sortCode: a.code,
-      budget,
-      actual,
-      variance: round2(budget - actual),
-      used: budget ? actual / budget : 0,
     });
   }
 
@@ -369,12 +354,13 @@ export function budgetSummary(lines: BudgetLine[]): BudgetSummary {
   const debts = active.filter((l): l is DebtBudgetLine => l.kind === 'debt');
   const agg = debts.find((l) => !l.debtId);
   const specifics = debts.filter((l) => !!l.debtId);
+  const sum = <T,>(arr: T[], pick: (x: T) => number) => round2(arr.reduce((s, x) => s + pick(x), 0));
 
-  const expenseBudget = round2(exp.reduce((s, l) => s + l.budget, 0));
-  const expenseActual = round2(exp.reduce((s, l) => s + l.actual, 0));
-  const specificBudget = round2(specifics.reduce((s, l) => s + l.budget, 0));
+  const expenseBudget = sum(exp, (l) => l.budget);
+  const expenseActual = sum(exp, (l) => l.actual);
+  const specificBudget = sum(specifics, (l) => l.budget);
   const debtBudget = agg ? agg.budget : specificBudget;
-  const debtActual = agg ? agg.actual : round2(specifics.reduce((s, l) => s + l.actual, 0));
+  const debtActual = agg ? agg.actual : sum(specifics, (l) => l.actual);
   const totalBudget = round2(expenseBudget + debtBudget);
   const totalActual = round2(expenseActual + debtActual);
 
@@ -425,91 +411,62 @@ export function budgetThreeMonthAverage(
   };
 }
 
+function expenseEntrySubtitle(b: Books, e: JournalEntry, tx: Transaction | undefined): string {
+  if (!tx) return e.source === 'depreciation' ? 'Penyusutan otomatis' : e.source === 'disposal' ? 'Pelepasan aset tetap' : '';
+  const wallet = tx.accountId ? b.acc.get(tx.accountId)?.name : undefined;
+  if (tx.type === 'income') return wallet ? `Pengembalian dana · ${wallet}` : 'Pengembalian dana';
+  if (tx.type === 'payable_new' && tx.counter === 'category') return `Pembelian kredit · ${tx.contact || 'Hutang'}`;
+  if (tx.type === 'transfer') return wallet ? `Biaya transfer · ${wallet}` : 'Biaya transfer';
+  if (tx.type === 'payable_pay') {
+    const contact = tx.parentId ? b.txById.get(tx.parentId)?.contact : undefined;
+    return `Bunga hutang${contact ? ` · ${contact}` : ''}`;
+  }
+  return tx.type === 'journal' ? 'Jurnal umum' : wallet ?? '';
+}
+
 /** Rincian entri penyusun realisasi anggaran dalam [from, actualTo] yang jumlahnya sama persis dengan `line.actual`. */
 export function budgetBreakdown(b: Books, line: BudgetLine, from: string, actualTo: string): BudgetBreakdownItem[] {
-  const txById = b.txById;
   const items: BudgetBreakdownItem[] = [];
+  for (const e of b.entries) {
+    if (e.date < from) continue;
+    if (e.date > actualTo) break;
+    const tx = e.txId ? b.txById.get(e.txId) : undefined;
+    const base = { id: e.id, date: e.date, ref: e.ref, tx, source: e.source, sort: e.sort };
 
-  if (line.kind === 'expense') {
-    for (const e of b.entries) {
-      if (e.date < from) continue;
-      if (e.date > actualTo) break;
+    if (line.kind === 'expense') {
       let impact = 0;
-      for (const l of e.lines) {
-        if (l.accountId === line.categoryId) impact += l.debit - l.credit;
-      }
+      for (const l of e.lines) if (l.accountId === line.categoryId) impact += l.debit - l.credit;
       impact = round2(impact);
       if (isZero(impact)) continue;
-
-      const tx = e.txId ? txById.get(e.txId) : undefined;
-      let subtitle = '';
-      if (tx) {
-        const wallet = tx.accountId ? b.acc.get(tx.accountId)?.name : undefined;
-        if (tx.type === 'income') subtitle = wallet ? `Pengembalian dana · ${wallet}` : 'Pengembalian dana';
-        else if (tx.type === 'payable_new' && tx.counter === 'category') subtitle = `Pembelian kredit · ${tx.contact || 'Hutang'}`;
-        else if (tx.type === 'transfer') subtitle = wallet ? `Biaya transfer · ${wallet}` : 'Biaya transfer';
-        else if (tx.type === 'payable_pay') {
-          const parent = tx.parentId ? txById.get(tx.parentId) : undefined;
-          subtitle = `Bunga hutang${parent?.contact ? ` · ${parent.contact}` : ''}`;
-        } else if (tx.type === 'journal') subtitle = 'Jurnal umum';
-        else subtitle = wallet ?? '';
-      } else if (e.source === 'depreciation') {
-        subtitle = 'Penyusutan otomatis';
-      } else if (e.source === 'disposal') {
-        subtitle = 'Pelepasan aset tetap';
-      }
-
       items.push({
-        id: e.id,
-        date: e.date,
-        ref: e.ref,
+        ...base,
         title: e.description || line.label,
-        subtitle,
+        subtitle: expenseEntrySubtitle(b, e, tx),
         amount: impact,
         isRefund: impact < 0,
-        tx,
-        source: e.source,
-        sort: e.sort,
       });
-    }
-  } else {
-    for (const e of b.entries) {
-      if (e.date < from) continue;
-      if (e.date > actualTo) break;
-      const contrib = debtPaymentEntryContribution(b, e, txById, line.debtId);
+    } else {
+      const contrib = debtPaymentEntryContribution(b, e, b.txById, line.debtId);
       if (!contrib) continue;
-
-      const tx = e.txId ? txById.get(e.txId) : undefined;
-      let wallet = tx?.accountId ? b.acc.get(tx.accountId)?.name ?? '' : '';
-      if (!wallet) {
-        for (const l of e.lines) {
-          if (l.credit <= 0) continue;
-          const acc = b.acc.get(l.accountId);
-          if (acc && WALLET_SUBTYPE_SET.has(acc.subtype)) {
-            wallet = acc.name;
-            break;
-          }
-        }
-      }
-      const parts: string[] = [];
-      if (contrib.interest > 0) parts.push(`Pokok ${formatMoney(contrib.principal)} · Bunga ${formatMoney(contrib.interest)}`);
-      if (wallet) parts.push(wallet);
-
+      const wallet =
+        (tx?.accountId ? b.acc.get(tx.accountId)?.name : undefined) ??
+        e.lines
+          .map((l) => (l.credit > 0 ? b.acc.get(l.accountId) : undefined))
+          .find((a) => a && WALLET_SUBTYPE_SET.has(a.subtype))?.name ??
+        '';
+      const parts = [
+        ...(contrib.interest > 0 ? [`Pokok ${formatMoney(contrib.principal)} · Bunga ${formatMoney(contrib.interest)}`] : []),
+        ...(wallet ? [wallet] : []),
+      ];
       items.push({
-        id: e.id,
-        date: e.date,
-        ref: e.ref,
+        ...base,
         title: e.description || 'Pembayaran hutang',
         subtitle: parts.join(' · '),
         amount: contrib.amount,
         principal: contrib.principal,
         interest: contrib.interest,
-        tx,
-        source: e.source,
-        sort: e.sort,
       });
     }
   }
-
   return items.sort((x, y) => (x.date < y.date ? 1 : x.date > y.date ? -1 : y.sort - x.sort));
 }

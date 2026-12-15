@@ -54,262 +54,189 @@ export function checkIntegrity(data: AppData): IntegrityIssue[] {
 
 function computeIntegrity(data: AppData): IntegrityIssue[] {
   const issues: IntegrityIssue[] = [];
+  const add = (
+    level: IssueLevel,
+    code: string,
+    message: string,
+    extra?: Omit<IntegrityIssue, 'level' | 'code' | 'message'>,
+  ) => issues.push({ level, code, message, ...extra });
   const ctx = makeCtx(data);
   const has = (id?: string) => !!id && ctx.acc.has(id);
 
-  // 1. Transaksi yang tidak dapat dijurnal
+  // 1. Transaksi: tak dapat dijurnal, pembayaran hutang/piutang, penutup manual, bukti ganda, transfer sama akun
+  const paidBy = new Map<string, number>();
+  const byRef = new Map<string, number>();
   for (const t of data.transactions) {
-    if (journalizeTx(t, ctx)) continue;
-    // saldo awal bernilai nol memang sengaja tidak dijurnal
-    if (t.type === 'opening' && isZero(t.amount || 0) && has(t.accountId)) continue;
-    issues.push({
-      level: 'error',
-      code: 'not-journalized',
-      txId: t.id,
-      ref: t.ref,
-      message: `${TX_META[t.type]?.label ?? 'Transaksi'} ${t.ref} (${formatDate(t.date)}) tidak masuk buku karena ${whyNotJournalized(t, has)}.`,
-    });
+    if (t.ref) byRef.set(t.ref, (byRef.get(t.ref) ?? 0) + 1);
+
+    if (!journalizeTx(t, ctx) && !(t.type === 'opening' && isZero(t.amount || 0) && has(t.accountId)))
+      add(
+        'error',
+        'not-journalized',
+        `${TX_META[t.type]?.label ?? 'Transaksi'} ${t.ref} (${formatDate(t.date)}) tidak masuk buku karena ${whyNotJournalized(t, has)}.`,
+        { txId: t.id, ref: t.ref },
+      );
+
+    if (PAYMENT_TYPES.has(t.type)) {
+      const parent = t.parentId ? ctx.txById.get(t.parentId) : undefined;
+      const wantParent = t.type === 'payable_pay' ? 'payable_new' : 'receivable_new';
+      if (!parent || parent.type !== wantParent) {
+        add(
+          'error',
+          'orphan-payment',
+          `${TX_META[t.type]?.label ?? 'Transaksi'} ${t.ref} tidak terhubung ke ${t.type === 'payable_pay' ? 'hutang' : 'piutang'} yang valid.`,
+          { txId: t.id, ref: t.ref },
+        );
+      } else {
+        if (t.date < parent.date)
+          add(
+            'warn',
+            'payment-before-origin',
+            `${t.ref} bertanggal ${formatDate(t.date)}, sebelum ${parent.ref} dicatat (${formatDate(parent.date)}).`,
+            { txId: t.id, ref: t.ref },
+          );
+        paidBy.set(parent.id, round2((paidBy.get(parent.id) ?? 0) + (t.amount || 0)));
+      }
+    }
+
+    // Jurnal penutup manual: aplikasi menutup buku secara otomatis (virtual) di setiap laporan.
+    if (t.type === 'journal' && t.lines?.length) {
+      const subs = t.lines
+        .filter((l) => (l.debit || 0) || (l.credit || 0))
+        .map((l) => ctx.acc.get(l.accountId))
+        .filter((a): a is Account => Boolean(a));
+      const touchesSummary = subs.some((a) => a.subtype === 'income_summary');
+      const plToRetained = subs.some((a) => a.type === 'revenue' || a.type === 'expense') && subs.some((a) => a.subtype === 'retained_earnings');
+      if (touchesSummary || plToRetained)
+        add(
+          'warn',
+          'manual-closing',
+          `Jurnal ${t.ref} (${formatDate(t.date)}) tampak seperti jurnal penutup. Buku sudah ditutup otomatis di laporan; jurnal ini membuat laba rugi periode itu menjadi nol — sebaiknya dihapus.`,
+          { txId: t.id, ref: t.ref },
+        );
+    }
+
+    if (t.type === 'transfer' && t.accountId && t.accountId === t.toAccountId)
+      add('warn', 'transfer-same-account', `Transfer ${t.ref} (${formatDate(t.date)}) memakai akun asal dan tujuan yang sama.`, { txId: t.id, ref: t.ref });
   }
 
-  // 2. Pembayaran hutang/piutang
-  const paidBy = new Map<string, number>();
-  for (const t of data.transactions) {
-    if (!PAYMENT_TYPES.has(t.type)) continue;
-    const parent = t.parentId ? ctx.txById.get(t.parentId) : undefined;
-    const wantParent = t.type === 'payable_pay' ? 'payable_new' : 'receivable_new';
-    if (!parent || parent.type !== wantParent) {
-      issues.push({
-        level: 'error',
-        code: 'orphan-payment',
-        txId: t.id,
-        ref: t.ref,
-        message: `${TX_META[t.type]?.label ?? 'Transaksi'} ${t.ref} tidak terhubung ke ${t.type === 'payable_pay' ? 'hutang' : 'piutang'} yang valid.`,
-      });
-      continue;
-    }
-    if (t.date < parent.date)
-      issues.push({
-        level: 'warn',
-        code: 'payment-before-origin',
-        txId: t.id,
-        ref: t.ref,
-        message: `${t.ref} bertanggal ${formatDate(t.date)}, sebelum ${parent.ref} dicatat (${formatDate(parent.date)}).`,
-      });
-    paidBy.set(parent.id, round2((paidBy.get(parent.id) ?? 0) + (t.amount || 0)));
-  }
   for (const [id, paid] of paidBy) {
     const o = ctx.txById.get(id)!;
     if (paid - o.amount > 0.005)
-      issues.push({
-        level: 'warn',
-        code: 'overpaid',
-        txId: o.id,
-        ref: o.ref,
-        message: `${o.type === 'payable_new' ? 'Hutang' : 'Piutang'} ${o.contact ?? ''} (${o.ref}) terbayar ${formatMoney(paid)}, melebihi pokok ${formatMoney(o.amount)}.`,
-      });
+      add(
+        'warn',
+        'overpaid',
+        `${o.type === 'payable_new' ? 'Hutang' : 'Piutang'} ${o.contact ?? ''} (${o.ref}) terbayar ${formatMoney(paid)}, melebihi pokok ${formatMoney(o.amount)}.`,
+        { txId: o.id, ref: o.ref },
+      );
   }
+  for (const [ref, n] of byRef) if (n > 1) add('warn', 'duplicate-ref', `Nomor bukti ${ref} dipakai ${n} transaksi.`, { ref });
 
-  // 2a. Jurnal penutup manual: aplikasi menutup buku secara otomatis (virtual) di setiap laporan.
-  // Jurnal umum yang memindahkan pendapatan/beban ke Ikhtisar L/R atau Saldo Laba membuat Laporan
-  // Laba Rugi periode itu nol dan laba tahun berjalan pindah ke saldo laba.
-  for (const t of data.transactions) {
-    if (t.type !== 'journal' || !t.lines?.length) continue;
-    const subs = t.lines
-      .filter((l) => (l.debit || 0) || (l.credit || 0))
-      .map((l) => ctx.acc.get(l.accountId))
-      .filter((a): a is Account => Boolean(a));
-    const touchesSummary = subs.some((a) => a.subtype === 'income_summary');
-    const plToRetained = subs.some((a) => a.type === 'revenue' || a.type === 'expense') && subs.some((a) => a.subtype === 'retained_earnings');
-    if (touchesSummary || plToRetained)
-      issues.push({
-        level: 'warn',
-        code: 'manual-closing',
-        txId: t.id,
-        ref: t.ref,
-        message: `Jurnal ${t.ref} (${formatDate(t.date)}) tampak seperti jurnal penutup. Buku sudah ditutup otomatis di laporan; jurnal ini membuat laba rugi periode itu menjadi nol — sebaiknya dihapus.`,
-      });
-  }
-
-  // 3. Nomor bukti ganda
-  const byRef = new Map<string, number>();
-  for (const t of data.transactions) if (t.ref) byRef.set(t.ref, (byRef.get(t.ref) ?? 0) + 1);
-  for (const [ref, n] of byRef)
-    if (n > 1) issues.push({ level: 'warn', code: 'duplicate-ref', ref, message: `Nomor bukti ${ref} dipakai ${n} transaksi.` });
-
-  // 3a. Transfer ke akun yang sama hanya membukukan biaya admin — hampir pasti salah pilih akun
-  for (const t of data.transactions)
-    if (t.type === 'transfer' && t.accountId && t.accountId === t.toAccountId)
-      issues.push({
-        level: 'warn',
-        code: 'transfer-same-account',
-        txId: t.id,
-        ref: t.ref,
-        message: `Transfer ${t.ref} (${formatDate(t.date)}) memakai akun asal dan tujuan yang sama.`,
-      });
-
-  // 3b. Kemungkinan tercatat dua kali: isian identik yang disimpan berselang kurang dari satu menit
+  // Kemungkinan tercatat dua kali: isian identik yang disimpan berselang kurang dari satu menit
   const recent = new Map<string, Transaction>();
   for (const t of [...data.transactions].sort((a, b) => a.createdAt - b.createdAt)) {
     if (t.type === 'opening' || t.type === 'journal') continue;
     const key = [t.type, t.date, t.time, round2(t.amount || 0), t.accountId, t.toAccountId, t.categoryId, t.parentId, (t.description ?? '').trim()].join('|');
     const prev = recent.get(key);
     if (prev && t.createdAt - prev.createdAt < 60_000)
-      issues.push({
-        level: 'warn',
-        code: 'possible-duplicate',
-        txId: t.id,
-        ref: t.ref,
-        message: `${t.ref} identik dengan ${prev.ref} dan disimpan hampir bersamaan — kemungkinan tercatat dua kali.`,
-      });
+      add('warn', 'possible-duplicate', `${t.ref} identik dengan ${prev.ref} dan disimpan hampir bersamaan — kemungkinan tercatat dua kali.`, { txId: t.id, ref: t.ref });
     recent.set(key, t);
   }
 
-  // 4. Aset tetap
+  // 2. Aset tetap
   for (const a of data.assets) {
-    if (!has(a.accountId))
-      issues.push({ level: 'error', code: 'asset-account', assetId: a.id, ref: a.ref, message: `Aset ${a.name} memakai kelompok akun yang sudah tidak ada.` });
+    const meta = { assetId: a.id, ref: a.ref };
+    if (!has(a.accountId)) add('error', 'asset-account', `Aset ${a.name} memakai kelompok akun yang sudah tidak ada.`, meta);
     if (a.funding === 'wallet' && a.paidFromAccountId && !has(a.paidFromAccountId))
-      issues.push({ level: 'warn', code: 'asset-wallet', assetId: a.id, ref: a.ref, message: `Akun pembayaran aset ${a.name} sudah tidak ada — perolehan dicatat terhadap ekuitas saldo awal.` });
+      add('warn', 'asset-wallet', `Akun pembayaran aset ${a.name} sudah tidak ada — perolehan dicatat terhadap ekuitas saldo awal.`, meta);
     if (a.depreciable !== false && a.residualValue >= a.cost)
-      issues.push({ level: 'warn', code: 'asset-residual', assetId: a.id, ref: a.ref, message: `Nilai sisa aset ${a.name} tidak di bawah harga perolehan, sehingga tidak disusutkan.` });
+      add('warn', 'asset-residual', `Nilai sisa aset ${a.name} tidak di bawah harga perolehan, sehingga tidak disusutkan.`, meta);
     if (a.disposal && a.disposal.date < a.acquisitionDate)
-      issues.push({ level: 'error', code: 'asset-disposal', assetId: a.id, ref: a.ref, message: `Tanggal pelepasan aset ${a.name} mendahului tanggal perolehan; pelepasan diabaikan.` });
+      add('error', 'asset-disposal', `Tanggal pelepasan aset ${a.name} mendahului tanggal perolehan; pelepasan diabaikan.`, meta);
     else if (a.disposal && !has(a.disposal.accountId))
-      issues.push({ level: 'warn', code: 'asset-disposal-account', assetId: a.id, ref: a.ref, message: `Akun penerimaan pelepasan aset ${a.name} sudah tidak ada — pelepasan tidak dicatat dan aset masih disusutkan.` });
+      add('warn', 'asset-disposal-account', `Akun penerimaan pelepasan aset ${a.name} sudah tidak ada — pelepasan tidak dicatat dan aset masih disusutkan.`, meta);
   }
 
-  // 5. Anggaran
+  // 3. Anggaran
   for (const bg of data.budgets) {
     if (bg.kind === 'debt') {
       if (bg.debtId) {
         const origin = ctx.txById.get(bg.debtId);
-        if (!origin || origin.type !== 'payable_new') {
-          issues.push({
-            level: 'warn',
-            code: 'budget-debt',
-            message: `Anggaran pembayaran hutang (${formatMoney(bg.amount)}/bulan) mengacu ke catatan hutang yang sudah tidak ada.`,
-          });
-        }
+        if (!origin || origin.type !== 'payable_new')
+          add('warn', 'budget-debt', `Anggaran pembayaran hutang (${formatMoney(bg.amount)}/bulan) mengacu ke catatan hutang yang sudah tidak ada.`);
       }
       continue;
     }
     const acc = bg.categoryId ? ctx.acc.get(bg.categoryId) : undefined;
-    if (!acc || acc.type !== 'expense') {
-      issues.push({
-        level: 'warn',
-        code: 'budget-account',
-        message: acc
+    if (!acc || acc.type !== 'expense')
+      add(
+        'warn',
+        'budget-account',
+        acc
           ? `Anggaran untuk "${acc.name}" (${acc.code}) bukan lagi berupa akun beban.`
           : `Ada anggaran (${formatMoney(bg.amount)}/bulan) yang mengacu ke kategori beban yang sudah tidak ada.`,
-      });
-    }
+      );
   }
 
-  // 5b. Persediaan
+  // 4. Persediaan
   const itemById = new Map((data.stockItems ?? []).map((it) => [it.id, it]));
   const locById = new Map((data.stockLocations ?? []).map((l) => [l.id, l.name]));
-  const skuSeen = new Map<string, string>();
+  const skuSeen = new Set<string>();
   for (const it of data.stockItems ?? []) {
     if (!has(it.inventoryAccountId))
-      issues.push({
-        level: 'error',
-        code: 'stock-item-account',
-        stockItemId: it.id,
-        message: `Barang ${it.name} memakai akun persediaan yang sudah tidak ada.`,
-      });
+      add('error', 'stock-item-account', `Barang ${it.name} memakai akun persediaan yang sudah tidak ada.`, { stockItemId: it.id });
     const sku = (it.sku ?? '').trim().toLowerCase();
     if (sku) {
-      const prev = skuSeen.get(sku);
-      if (prev)
-        issues.push({
-          level: 'warn',
-          code: 'stock-sku-dup',
-          stockItemId: it.id,
-          message: `SKU “${it.sku}” dipakai lebih dari satu barang.`,
-        });
-      else skuSeen.set(sku, it.id);
+      if (skuSeen.has(sku)) add('warn', 'stock-sku-dup', `SKU “${it.sku}” dipakai lebih dari satu barang.`, { stockItemId: it.id });
+      else skuSeen.add(sku);
     }
   }
   for (const m of data.stockMoves ?? []) {
-    const it = itemById.get(m.itemId);
-    if (!it)
-      issues.push({
-        level: 'error',
-        code: 'stock-orphan-move',
-        stockMoveId: m.id,
-        ref: m.ref,
-        message: `Mutasi stok ${m.ref} merujuk barang yang sudah tidak ada.`,
-      });
-    if (!locById.has(m.locationId))
-      issues.push({
-        level: 'warn',
-        code: 'stock-location',
-        stockMoveId: m.id,
-        ref: m.ref,
-        message: `Mutasi ${m.ref} memakai lokasi yang tidak dikenal.`,
-      });
+    const meta = { stockMoveId: m.id, ref: m.ref };
+    if (!itemById.has(m.itemId)) add('error', 'stock-orphan-move', `Mutasi stok ${m.ref} merujuk barang yang sudah tidak ada.`, meta);
+    if (!locById.has(m.locationId)) add('warn', 'stock-location', `Mutasi ${m.ref} memakai lokasi yang tidak dikenal.`, meta);
     if (m.type === 'in' && !(Math.abs(m.unitCost ?? 0) > 0) && m.funding !== 'none')
-      issues.push({
-        level: 'warn',
-        code: 'stock-in-no-cost',
-        stockMoveId: m.id,
-        ref: m.ref,
-        message: `Masuk stok ${m.ref} tanpa harga satuan — tidak ada jurnal nilai.`,
-      });
+      add('warn', 'stock-in-no-cost', `Masuk stok ${m.ref} tanpa harga satuan — tidak ada jurnal nilai.`, meta);
     if (m.type === 'transfer' && (!m.toLocationId || m.toLocationId === m.locationId))
-      issues.push({
-        level: 'warn',
-        code: 'stock-transfer-same',
-        stockMoveId: m.id,
-        ref: m.ref,
-        message: `Transfer ${m.ref} tidak memiliki lokasi tujuan yang berbeda.`,
-      });
+      add('warn', 'stock-transfer-same', `Transfer ${m.ref} tidak memiliki lokasi tujuan yang berbeda.`, meta);
   }
   const snap = computeStock(data.stockMoves ?? []);
   for (const sf of snap.shortfalls) {
     const name = itemById.get(sf.itemId)?.name ?? sf.itemId;
-    issues.push({
-      level: 'error',
-      code: 'stock-negative',
-      stockMoveId: sf.moveId,
-      stockItemId: sf.itemId,
-      ref: sf.ref,
-      message: `Mutasi ${sf.ref} mengeluarkan ${sf.requested} ${name}, melebihi stok tersedia (${sf.available}; kurang ${sf.shortfall}).`,
-    });
+    add(
+      'error',
+      'stock-negative',
+      `Mutasi ${sf.ref} mengeluarkan ${sf.requested} ${name}, melebihi stok tersedia (${sf.available}; kurang ${sf.shortfall}).`,
+      { stockMoveId: sf.moveId, stockItemId: sf.itemId, ref: sf.ref },
+    );
   }
   for (const [itemId, st] of snap.byItem) {
     for (const [loc, q] of st.byLocation) {
-      if (q < -0.005) {
-        const name = itemById.get(itemId)?.name ?? itemId;
-        const locName = locById.get(loc) ?? loc;
-        issues.push({
-          level: 'warn',
-          code: 'stock-loc-negative',
+      if (q < -0.005)
+        add('warn', 'stock-loc-negative', `Stok ${itemById.get(itemId)?.name ?? itemId} di lokasi ${locById.get(loc) ?? loc} negatif (${q}).`, {
           stockItemId: itemId,
-          message: `Stok ${name} di lokasi ${locName} negatif (${q}).`,
         });
-      }
     }
   }
 
-  // 6. Bagan akun
+  // 5. Bagan akun
   const byCode = new Map<string, string[]>();
   for (const a of data.accounts) {
-    if (!SUBTYPE_META[a.subtype]) issues.push({ level: 'error', code: 'account-subtype', message: `Akun ${a.name} memiliki jenis yang tidak dikenal.` });
+    if (!SUBTYPE_META[a.subtype]) add('error', 'account-subtype', `Akun ${a.name} memiliki jenis yang tidak dikenal.`);
     byCode.set(a.code, [...(byCode.get(a.code) ?? []), a.name]);
   }
   for (const [code, names] of byCode)
-    if (names.length > 1) issues.push({ level: 'warn', code: 'duplicate-code', message: `Kode akun ${code} dipakai oleh ${names.join(', ')}.` });
+    if (names.length > 1) add('warn', 'duplicate-code', `Kode akun ${code} dipakai oleh ${names.join(', ')}.`);
 
-  // 7. Kontrol akhir: total debit = total kredit seluruh buku
+  // 6. Kontrol akhir: total debit = total kredit seluruh buku
   let d = 0;
   let c = 0;
-  for (const e of buildJournal(data)) for (const l of e.lines) {
-    d += l.debit;
-    c += l.credit;
-  }
-  if (!isZero(d - c))
-    issues.push({ level: 'error', code: 'unbalanced-books', message: `Total debit dan kredit buku besar berselisih ${formatMoney(round2(d - c))}.` });
+  for (const e of buildJournal(data))
+    for (const l of e.lines) {
+      d += l.debit;
+      c += l.credit;
+    }
+  if (!isZero(d - c)) add('error', 'unbalanced-books', `Total debit dan kredit buku besar berselisih ${formatMoney(round2(d - c))}.`);
 
   return issues.sort((x, y) => (x.level === y.level ? 0 : x.level === 'error' ? -1 : 1));
 }

@@ -13,17 +13,16 @@ import {
   useData,
 } from '../../store/data';
 import { confirm, usePrefs } from '../../store/ui';
-import { notify } from '../../store/history';
+import { confirmDelete, notify } from '../../store/history';
 import { isLocked } from '../../accounting/lock';
 import { addDays, formatDate, todayISO } from '../../lib/format';
-import { useSubmitRef } from '../../lib/focus';
-import { isImeComposing } from '../../lib/layers';
 import { Modal } from '../ui/Modal';
 import { Select } from '../ui/Select';
 import { AmountInput } from '../ui/AmountInput';
 import { DatePicker } from '../ui/DatePicker';
 import { ColorPicker, IconPicker } from '../ui/Pickers';
 import { Button, Field, IconTile, TextInput } from '../ui/primitives';
+import { useEnterSubmit } from './TxModalParts';
 
 export type AccountKind = 'wallet' | 'category' | 'account';
 
@@ -60,12 +59,12 @@ export function AccountModal({
   const [iconTouched, setIconTouched] = useState(!!editing);
 
   const subtypeOptions = useMemo(() => {
-    let list: AccountSubtype[];
-    if (kind === 'wallet') list = WALLET_SUBTYPES;
-    else if (kind === 'category') list = CATEGORY_SUBTYPES;
-    else list = ALL_SUBTYPES;
-    if (editing) list = list.filter((s) => SUBTYPE_META[s].type === editing.type);
-    return list.map((s) => ({ value: s, label: SUBTYPE_META[s].label, group: TYPE_LABEL[SUBTYPE_META[s].type] }));
+    const base = kind === 'wallet' ? WALLET_SUBTYPES : kind === 'category' ? CATEGORY_SUBTYPES : ALL_SUBTYPES;
+    return (editing ? base.filter((s) => SUBTYPE_META[s].type === editing.type) : base).map((s) => ({
+      value: s,
+      label: SUBTYPE_META[s].label,
+      group: TYPE_LABEL[SUBTYPE_META[s].type],
+    }));
   }, [kind, editing]);
 
   const duplicateName = accounts.some((a) => a.id !== editing?.id && a.name.trim().toLowerCase() === name.trim().toLowerCase());
@@ -84,8 +83,8 @@ export function AccountModal({
         : null;
   const suggestedCode = editing ? editing.code : nextCode(accounts, subtype);
   const simple = usePrefs((s) => s.mode) === 'simple';
-  const title =
-    kind === 'wallet' ? (editing ? 'Ubah dompet' : 'Tambah dompet') : kind === 'category' ? (editing ? 'Ubah kategori' : 'Tambah kategori') : editing ? 'Ubah akun' : 'Tambah akun';
+  const kindLabel = kind === 'wallet' ? 'dompet' : kind === 'category' ? 'kategori' : 'akun';
+  const title = `${editing ? 'Ubah' : 'Tambah'} ${kindLabel}`;
 
   const onSubtype = (s: AccountSubtype) => {
     setSubtype(s);
@@ -101,28 +100,32 @@ export function AccountModal({
   const submit = () => {
     setTried(true);
     if (nameErr || codeErr || openingErr) return;
+    const trimmed = name.trim();
+    const desc = description.trim() || undefined;
+    const trimmedCode = code.trim();
     const type: AccountType = SUBTYPE_META[subtype].type;
+    const base = { name: trimmed, subtype, icon, color, description: desc };
     if (editing) {
-      const patch = { name: name.trim(), subtype, type, icon, color, description: description.trim() || undefined, code: code.trim() || editing.code };
+      const patch = { ...base, type, code: trimmedCode || editing.code };
       // Dompet: akun + saldo awal disimpan dalam satu langkah riwayat agar "Urungkan" membatalkan keduanya.
       const hid =
         kind === 'wallet'
-          ? updateWallet(editing.id, patch, { amount: opening ?? 0, date: openingDate }, `Ubah ${name.trim()}`)
-          : updateAccount(editing.id, patch, `Ubah ${name.trim()}`);
+          ? updateWallet(editing.id, patch, { amount: opening ?? 0, date: openingDate }, `Ubah ${trimmed}`)
+          : updateAccount(editing.id, patch, `Ubah ${trimmed}`);
       if (!hid) return; // ditolak kunci periode (saldo awal di periode tertutup)
-      notify(`${name.trim()} diperbarui`, hid);
-    } else if (kind === 'wallet') {
-      const { historyId } = createWallet({ name: name.trim(), subtype, icon, color, description: description.trim() || undefined, opening: opening ?? 0, openingDate });
-      if (!historyId) return;
-      notify(`${name.trim()} ditambahkan`, historyId);
+      notify(`${trimmed} diperbarui`, hid);
     } else {
-      const { historyId } = addAccount({ name: name.trim(), subtype, type, icon, color, description: description.trim() || undefined, code: code.trim() || undefined });
+      const { historyId } =
+        kind === 'wallet'
+          ? createWallet({ ...base, opening: opening ?? 0, openingDate })
+          : addAccount({ ...base, type, code: trimmedCode || undefined });
       if (!historyId) return;
-      notify(`${kind === 'category' ? 'Kategori' : 'Akun'} ${name.trim()} ditambahkan`, historyId);
+      const prefix = kind === 'wallet' ? '' : kind === 'category' ? 'Kategori ' : 'Akun ';
+      notify(`${prefix}${trimmed} ditambahkan`, historyId);
     }
     onClose();
   };
-  const submitRef = useSubmitRef(submit);
+  const onEnter = useEnterSubmit(submit, '.icon-picker');
 
   const toggleArchive = () => {
     if (!editing) return;
@@ -144,12 +147,15 @@ export function AccountModal({
       if (ok) toggleArchive();
       return;
     }
-    const ok = await confirm({ title: `Hapus ${editing.name}?`, message: 'Akun akan dihapus dari bagan akun.', confirmLabel: 'Hapus', tone: 'danger' });
-    if (!ok) return;
-    const hid = deleteAccount(editing.id);
-    if (!hid) return;
-    notify(`${editing.name} dihapus`, hid, { tone: 'danger' });
-    onClose();
+    if (
+      await confirmDelete({
+        title: `Hapus ${editing.name}?`,
+        message: 'Akun akan dihapus dari bagan akun.',
+        run: () => deleteAccount(editing.id),
+        notice: `${editing.name} dihapus`,
+      })
+    )
+      onClose();
   };
 
   const isLiabilityWallet = subtype === 'credit_card';
@@ -172,30 +178,10 @@ export function AccountModal({
           </div>
         ) : null
       }
-      footer={
-        <>
-          <span className="spacer" />
-          <Button onClick={onClose}>Batal</Button>
-          <Button variant="primary" onClick={() => submitRef.run()}>
-            {editing ? 'Simpan' : 'Tambahkan'}
-          </Button>
-        </>
-      }
+      onSubmit={submit}
+      submitLabel={editing ? 'Simpan' : 'Tambahkan'}
     >
-      <div
-        className="acc-form"
-        data-form
-        onKeyDown={(e) => {
-          if (isImeComposing(e)) return;
-          if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
-            e.preventDefault();
-            submitRef.runFrom(e.target);
-          } else if (e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT' && !(e.target as HTMLElement).closest('.icon-picker')) {
-            e.preventDefault();
-            submitRef.runFrom(e.target);
-          }
-        }}
-      >
+      <div className="acc-form" onKeyDown={onEnter}>
         <div className="acc-fields">
           <Field label="Nama" error={tried && nameErr}>
             <TextInput value={name} onChange={setName} placeholder={kind === 'wallet' ? 'mis. Bank BCA' : kind === 'category' ? 'mis. Kopi & Camilan' : 'Nama akun'} invalid={tried && !!nameErr} autoFocus data-field />

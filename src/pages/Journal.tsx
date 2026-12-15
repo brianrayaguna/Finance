@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Plus, Search, Download, NotebookPen, CircleCheck, TriangleAlert, Lock } from '../lib/glyphs';
 import { useBooks, useToday } from '../hooks/useApp';
@@ -17,6 +17,59 @@ import '../styles/pages/journal.css';
 
 type Src = 'all' | 'tx' | 'manual' | 'adjusting' | 'asset';
 const PAGE = 60;
+const fmtAmt = (v: number) => (v ? formatMoney(v, { symbol: false }) : '');
+
+interface JournalRowBlock {
+  key: string | number;
+  date: string;
+  refCell: ReactNode;
+  lines: { name: string; memo?: string; code?: string; debit: number; credit: number }[];
+  description: string;
+  static?: boolean;
+  onClick?: () => void;
+}
+
+function JournalTable({ label, refClass, refTitle, blocks, footer }: { label: string; refClass: string; refTitle: string; blocks: JournalRowBlock[]; footer?: ReactNode }) {
+  return (
+    <TableWrap label={label}>
+      <table className="table journal-table">
+        <thead>
+          <tr>
+            <th className="jc-date">Tanggal</th>
+            <th className={refClass}>{refTitle}</th>
+            <th>Akun & Keterangan</th>
+            <th className="jc-code">Kode</th>
+            <th className="r jc-amt">Debit</th>
+            <th className="r jc-amt">Kredit</th>
+          </tr>
+        </thead>
+        {blocks.map((blk) => (
+          <tbody key={blk.key} className={blk.static ? 'je-block static' : 'je-block'} {...rowAction(blk.onClick)}>
+            {blk.lines.map((l, i) => (
+              <tr key={i}>
+                <td>{i === 0 ? formatDate(blk.date) : ''}</td>
+                <td>{i === 0 ? blk.refCell : ''}</td>
+                <td className={l.credit ? 'je-acc je-cr' : 'je-acc'}>
+                  {l.name}
+                  {l.memo && <span className="muted">, {l.memo}</span>}
+                </td>
+                <td className="code">{l.code}</td>
+                <td className="r num money-val">{fmtAmt(l.debit)}</td>
+                <td className="r num money-val">{fmtAmt(l.credit)}</td>
+              </tr>
+            ))}
+            <tr className="je-desc">
+              <td />
+              <td />
+              <td colSpan={4}>({blk.description})</td>
+            </tr>
+          </tbody>
+        ))}
+        {footer}
+      </table>
+    </TableWrap>
+  );
+}
 
 export default function Journal() {
   const b = useBooks();
@@ -81,11 +134,12 @@ export default function Journal() {
         title="Jurnal Umum"
         subtitle="Seluruh jurnal berpasangan yang terbentuk dari transaksi, aset, dan jurnal manual"
         toolbar={
-          tab === 'general' ? (
-            <PeriodPicker value={period} onChange={setPeriod} fyStartMonth={b.fyStartMonth} />
-          ) : (
-            <PeriodPicker value={closingPeriod} onChange={setClosingPeriod} fyStartMonth={b.fyStartMonth} exclude={['all']} />
-          )
+          <PeriodPicker
+            value={tab === 'general' ? period : closingPeriod}
+            onChange={tab === 'general' ? setPeriod : setClosingPeriod}
+            fyStartMonth={b.fyStartMonth}
+            exclude={tab === 'closing' ? ['all'] : undefined}
+          />
         }
         secondaryActions={tab === 'general' ? [{ label: 'Ekspor Excel', icon: Download, onSelect: doExport, busy: exporting }] : []}
         primaryAction={{ label: 'Jurnal baru', icon: Plus, onSelect: () => openTx({ type: 'journal' }) }}
@@ -103,103 +157,77 @@ export default function Journal() {
       />
 
       {tab === 'general' ? (
-        <>
-          <div className="card journal-card">
-            <div className="list-toolbar">
-              <div className="lt-row">
-                <div className="fb-search">
-                  <TextInput value={q} onChange={setQ} icon={Search} placeholder="Cari nomor bukti, keterangan, atau akun…" clearable sunken />
-                </div>
-                <Segmented
-                  size="sm"
-                  value={src}
-                  onChange={setSrc}
-                  options={[
-                    { value: 'all', label: 'Semua' },
-                    { value: 'tx', label: 'Transaksi' },
-                    { value: 'manual', label: 'Manual' },
-                    { value: 'adjusting', label: 'Penyesuaian' },
-                    { value: 'asset', label: 'Aset' },
-                  ]}
-                />
+        <div className="card journal-card">
+          <div className="list-toolbar">
+            <div className="lt-row">
+              <div className="fb-search">
+                <TextInput value={q} onChange={setQ} icon={Search} placeholder="Cari nomor bukti, keterangan, atau akun…" clearable sunken />
               </div>
+              <Segmented
+                size="sm"
+                value={src}
+                onChange={setSrc}
+                options={[
+                  { value: 'all', label: 'Semua' },
+                  { value: 'tx', label: 'Transaksi' },
+                  { value: 'manual', label: 'Manual' },
+                  { value: 'adjusting', label: 'Penyesuaian' },
+                  { value: 'asset', label: 'Aset' },
+                ]}
+              />
             </div>
-            {entries.length === 0 ? (
-              <EmptyState icon={NotebookPen} title="Tidak ada jurnal" text="Belum ada jurnal pada periode dan filter ini." />
-            ) : (
-              <TableWrap label="Jurnal umum">
-                <table className="table journal-table">
-                  <thead>
-                    <tr>
-                      <th className="jc-date">Tanggal</th>
-                      <th className="jc-ref">No. Bukti</th>
-                      <th>Akun & Keterangan</th>
-                      <th className="jc-code">Kode</th>
-                      <th className="r jc-amt">Debit</th>
-                      <th className="r jc-amt">Kredit</th>
-                    </tr>
-                  </thead>
-                  {entries.slice(0, limit).map((e) => {
-                    const ordered = [...e.lines].sort((x, y) => (x.debit ? 0 : 1) - (y.debit ? 0 : 1));
-                    return (
-                      <tbody key={e.id} className="je-block" {...rowAction(e.txId || e.assetId ? () => openEntry(e) : undefined)}>
-                        {ordered.map((l, i) => {
-                          const a = b.acc.get(l.accountId);
-                          return (
-                            <tr key={i}>
-                              <td>{i === 0 ? formatDate(e.date) : ''}</td>
-                              <td>
-                                {i === 0 && (
-                                  <span className="row je-ref">
-                                    <span className="code">{e.ref}</span>
-                                    {e.adjusting && <Badge tone="accent">AJP</Badge>}
-                                  </span>
-                                )}
-                              </td>
-                              <td className={l.credit ? 'je-acc je-cr' : 'je-acc'}>
-                                {a?.name ?? '—'}
-                                {l.memo && <span className="muted">, {l.memo}</span>}
-                              </td>
-                              <td className="code">{a?.code}</td>
-                              <td className="r num money-val">{l.debit ? formatMoney(l.debit, { symbol: false }) : ''}</td>
-                              <td className="r num money-val">{l.credit ? formatMoney(l.credit, { symbol: false }) : ''}</td>
-                            </tr>
-                          );
-                        })}
-                        <tr className="je-desc">
-                          <td />
-                          <td />
-                          <td colSpan={4}>({e.description})</td>
-                        </tr>
-                      </tbody>
-                    );
-                  })}
-                  <tfoot>
-                    <tr>
-                      <td colSpan={4}>
-                        <span className="row">
-                          Jumlah ({entries.length.toLocaleString('id-ID')} jurnal)
-                          {isZero(totals.d - totals.c) ? (
-                            <Badge tone="pos" icon={CircleCheck}>Seimbang</Badge>
-                          ) : (
-                            <Badge tone="neg" icon={TriangleAlert}>Tidak seimbang</Badge>
-                          )}
-                        </span>
-                      </td>
-                      <td className="r num money-val">{formatMoney(totals.d, { symbol: false })}</td>
-                      <td className="r num money-val">{formatMoney(totals.c, { symbol: false })}</td>
-                    </tr>
-                  </tfoot>
-                </table>
-              </TableWrap>
-            )}
-            {entries.length > limit && (
-              <div className="load-more">
-                <Button onClick={() => setLimit((l) => l + PAGE)}>Tampilkan {Math.min(PAGE, entries.length - limit)} jurnal lagi</Button>
-              </div>
-            )}
           </div>
-        </>
+          {entries.length === 0 ? (
+            <EmptyState icon={NotebookPen} title="Tidak ada jurnal" text="Belum ada jurnal pada periode dan filter ini." />
+          ) : (
+            <JournalTable
+              label="Jurnal umum"
+              refClass="jc-ref"
+              refTitle="No. Bukti"
+              blocks={entries.slice(0, limit).map((e) => ({
+                key: e.id,
+                date: e.date,
+                refCell: (
+                  <span className="row je-ref">
+                    <span className="code">{e.ref}</span>
+                    {e.adjusting && <Badge tone="accent">AJP</Badge>}
+                  </span>
+                ),
+                lines: [...e.lines]
+                  .sort((x, y) => (x.debit ? 0 : 1) - (y.debit ? 0 : 1))
+                  .map((l) => {
+                    const a = b.acc.get(l.accountId);
+                    return { name: a?.name ?? '—', memo: l.memo, code: a?.code, debit: l.debit, credit: l.credit };
+                  }),
+                description: e.description,
+                onClick: e.txId || e.assetId ? () => openEntry(e) : undefined,
+              }))}
+              footer={
+                <tfoot>
+                  <tr>
+                    <td colSpan={4}>
+                      <span className="row">
+                        Jumlah ({entries.length.toLocaleString('id-ID')} jurnal)
+                        {isZero(totals.d - totals.c) ? (
+                          <Badge tone="pos" icon={CircleCheck}>Seimbang</Badge>
+                        ) : (
+                          <Badge tone="neg" icon={TriangleAlert}>Tidak seimbang</Badge>
+                        )}
+                      </span>
+                    </td>
+                    <td className="r num money-val">{formatMoney(totals.d, { symbol: false })}</td>
+                    <td className="r num money-val">{formatMoney(totals.c, { symbol: false })}</td>
+                  </tr>
+                </tfoot>
+              }
+            />
+          )}
+          {entries.length > limit && (
+            <div className="load-more">
+              <Button onClick={() => setLimit((l) => l + PAGE)}>Tampilkan {Math.min(PAGE, entries.length - limit)} jurnal lagi</Button>
+            </div>
+          )}
+        </div>
       ) : (
         <>
           <p className="closing-note">Jurnal penutup menutup akun pendapatan, beban, dan prive ke saldo laba pada akhir periode.</p>
@@ -207,39 +235,19 @@ export default function Journal() {
             {closing.length === 0 ? (
               <EmptyState icon={Lock} title="Tidak ada akun nominal" text="Tidak ada pendapatan atau beban pada periode ini." />
             ) : (
-              <TableWrap label="Jurnal penutup">
-                <table className="table journal-table">
-                  <thead>
-                    <tr>
-                      <th className="jc-date">Tanggal</th>
-                      <th className="jc-no">No.</th>
-                      <th>Akun & Keterangan</th>
-                      <th className="jc-code">Kode</th>
-                      <th className="r jc-amt">Debit</th>
-                      <th className="r jc-amt">Kredit</th>
-                    </tr>
-                  </thead>
-                  {closing.map((e) => (
-                    <tbody key={e.no} className="je-block static">
-                      {e.lines.map((l, i) => (
-                        <tr key={i}>
-                          <td>{i === 0 ? formatDate(closingPeriod.to) : ''}</td>
-                          <td>{i === 0 ? <span className="code">JPT-{e.no}</span> : ''}</td>
-                          <td className={l.credit ? 'je-acc je-cr' : 'je-acc'}>{l.name}</td>
-                          <td className="code">{l.code}</td>
-                          <td className="r num money-val">{l.debit ? formatMoney(l.debit, { symbol: false }) : ''}</td>
-                          <td className="r num money-val">{l.credit ? formatMoney(l.credit, { symbol: false }) : ''}</td>
-                        </tr>
-                      ))}
-                      <tr className="je-desc">
-                        <td />
-                        <td />
-                        <td colSpan={4}>({e.title})</td>
-                      </tr>
-                    </tbody>
-                  ))}
-                </table>
-              </TableWrap>
+              <JournalTable
+                label="Jurnal penutup"
+                refClass="jc-no"
+                refTitle="No."
+                blocks={closing.map((e) => ({
+                  key: e.no,
+                  date: closingPeriod.to,
+                  refCell: <span className="code">JPT-{e.no}</span>,
+                  lines: e.lines,
+                  description: e.title,
+                  static: true,
+                }))}
+              />
             )}
           </div>
         </>

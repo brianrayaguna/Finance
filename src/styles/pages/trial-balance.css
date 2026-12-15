@@ -21,6 +21,10 @@
   color: var(--neg);
   background: var(--neg-soft);
 }
+.balance-banner.warn {
+  color: var(--warn);
+  background: var(--warn-soft);
+}
 .trial-table .tc-code {
   width: 100px;
 }
@@ -49,9 +53,5 @@
     font-size: var(--fs-sm);
     white-space: nowrap;
   }
-}
-.balance-banner.warn {
-  color: var(--warn);
-  background: var(--warn-soft);
 }
 }

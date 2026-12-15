@@ -1,10 +1,46 @@
-import { createContext, forwardRef, useContext, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react';
+import { createContext, forwardRef, useContext, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type FocusEvent, type ForwardedRef, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react';
 import { Check, Minus, X, CircleAlert } from '../../lib/glyphs';
 import type { Glyph } from '../../lib/glyphs';
 import { ensureInModalViewport, focusNoScroll } from '../../lib/focus';
 import { formatMoney, type MoneyOpts } from '../../lib/format';
 import { getIcon } from '../../lib/icons';
 import { lessMotionNow } from '../charts/motion';
+
+/* ───────── Shared UI helpers ───────── */
+
+export const cx = (...parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join(' ');
+
+export const isCoarsePointer = () => typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
+
+export function assignRef<T>(...refs: (ForwardedRef<T> | undefined)[]) {
+  return (el: T | null) => {
+    for (const r of refs) {
+      if (typeof r === 'function') r(el);
+      else if (r) r.current = el;
+    }
+  };
+}
+
+export function stepIndex(
+  key: string,
+  current: number,
+  length: number,
+  { wrap = true, homeEnd = true, axis = 'y' }: { wrap?: boolean; homeEnd?: boolean; axis?: 'y' | 'x' } = {},
+): number | null {
+  if (!length) return null;
+  const nextKey = axis === 'x' ? 'ArrowRight' : 'ArrowDown';
+  const prevKey = axis === 'x' ? 'ArrowLeft' : 'ArrowUp';
+  if (key === nextKey) return wrap ? (current + 1) % length : Math.min(length - 1, current + 1);
+  if (key === prevKey) return wrap ? (current <= 0 ? length : current) - 1 : Math.max(0, current - 1);
+  if (homeEnd && key === 'Home') return 0;
+  if (homeEnd && key === 'End') return length - 1;
+  return null;
+}
+
+const focusInModal = <T extends HTMLElement>(fn?: (e: FocusEvent<T>) => void) => (e: FocusEvent<T>) => {
+  fn?.(e);
+  requestAnimationFrame(() => ensureInModalViewport(e.currentTarget));
+};
 
 /* ───────── Button ───────── */
 
@@ -25,7 +61,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   { variant = 'secondary', size = 'md', icon: I, iconRight: IR, iconOnly, block, collapse, className = '', children, type = 'button', ...rest },
   ref,
 ) {
-  const cls = [
+  const cls = cx(
     'btn',
     variant !== 'secondary' && `btn-${variant}`,
     size !== 'md' && `btn-${size}`,
@@ -33,9 +69,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     block && 'btn-block',
     collapse && 'btn-collapse',
     className,
-  ]
-    .filter(Boolean)
-    .join(' ');
+  );
   return (
     <button ref={ref} type={type} className={cls} {...rest}>
       {I && <I aria-hidden />}
@@ -67,7 +101,7 @@ export function IconTile({
   const I = typeof icon === 'string' || !icon ? getIcon(icon as string) : icon;
   return (
     <span
-      className={['icon-tile', size && size !== 'md' && size, solid && 'solid', round && 'round', className].filter(Boolean).join(' ')}
+      className={cx('icon-tile', size && size !== 'md' && size, solid && 'solid', round && 'round', className)}
       style={{ ...(color ? ({ '--c': color } as CSSProperties) : {}), ...style }}
       aria-hidden
     >
@@ -92,7 +126,7 @@ export function Badge({
   className?: string;
 }) {
   return (
-    <span className={['badge', tone !== 'default' && `badge-${tone}`, dot && 'badge-dot', className].filter(Boolean).join(' ')}>
+    <span className={cx('badge', tone !== 'default' && `badge-${tone}`, dot && 'badge-dot', className)}>
       {I && <I />}
       {children}
     </span>
@@ -272,20 +306,19 @@ export const TextInput = forwardRef<HTMLInputElement, TextInputProps>(function T
   const inner = useRef<HTMLInputElement | null>(null);
   const f = useFieldCtx();
   return (
-    <div className={['input', invalid && 'invalid', sunken && 'input-sunken', wrapClassName].filter(Boolean).join(' ')} onMouseDown={(e) => {
-      if (e.target === e.currentTarget) {
-        e.preventDefault();
-        focusNoScroll(inner.current);
-      }
-    }}>
+    <div
+      className={cx('input', invalid && 'invalid', sunken && 'input-sunken', wrapClassName)}
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) {
+          e.preventDefault();
+          focusNoScroll(inner.current);
+        }
+      }}
+    >
       {I && <I />}
       {prefix && <span className="input-affix">{prefix}</span>}
       <input
-        ref={(el) => {
-          inner.current = el;
-          if (typeof ref === 'function') ref(el);
-          else if (ref) ref.current = el;
-        }}
+        ref={assignRef(inner, ref)}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         autoComplete="off"
@@ -294,10 +327,7 @@ export const TextInput = forwardRef<HTMLInputElement, TextInputProps>(function T
         aria-describedby={f?.describedBy}
         {...rest}
         id={rest.id ?? f?.id}
-        onFocus={(e) => {
-          rest.onFocus?.(e);
-          requestAnimationFrame(() => ensureInModalViewport(e.currentTarget));
-        }}
+        onFocus={focusInModal(rest.onFocus)}
       />
       {clearable && value && (
         <button
@@ -336,11 +366,7 @@ export const TextArea = forwardRef<HTMLTextAreaElement, TextAreaProps>(function 
   return (
     <div className="input input-textarea">
       <textarea
-        ref={(el) => {
-          inner.current = el;
-          if (typeof ref === 'function') ref(el);
-          else if (ref) ref.current = el;
-        }}
+        ref={assignRef(inner, ref)}
         rows={rows}
         value={value}
         onChange={(e) => onChange(e.target.value)}
@@ -348,10 +374,7 @@ export const TextArea = forwardRef<HTMLTextAreaElement, TextAreaProps>(function 
         enterKeyHint="done"
         {...rest}
         id={rest.id ?? f?.id}
-        onFocus={(e) => {
-          rest.onFocus?.(e);
-          requestAnimationFrame(() => ensureInModalViewport(e.currentTarget));
-        }}
+        onFocus={focusInModal(rest.onFocus)}
       />
     </div>
   );
@@ -369,7 +392,7 @@ export function Money({
   if (tone === 'auto') t = value > 0.004 ? 'pos' : value < -0.004 ? 'neg' : '';
   else if (tone === 'flow') t = value > 0.004 ? 'pos' : '';
   else if (tone !== 'none') t = tone;
-  return <span className={['money-val num', t, className].filter(Boolean).join(' ')}>{formatMoney(value, opts)}</span>;
+  return <span className={cx('money-val num', t, className)}>{formatMoney(value, opts)}</span>;
 }
 
 /* ───────── Tabel yang dapat digulir ───────── */
@@ -391,7 +414,7 @@ export function TableWrap({ label, className, children }: { label: string; class
   return (
     <div
       ref={ref}
-      className={className ? `table-wrap ${className}` : 'table-wrap'}
+      className={cx('table-wrap', className)}
       role={scrolls ? 'region' : undefined}
       aria-label={scrolls ? label : undefined}
       tabIndex={scrolls ? 0 : undefined}
@@ -446,5 +469,28 @@ export function Dots() {
       <span />
       <span />
     </span>
+  );
+}
+
+export interface SummaryItem {
+  label: string;
+  value?: ReactNode;
+  money?: number;
+  tone?: 'none' | 'auto' | 'pos' | 'neg' | 'flow';
+  sign?: MoneyOpts['sign'];
+  compact?: boolean;
+  className?: string;
+}
+
+export function SummaryStrip({ items, big, className = '' }: { items: SummaryItem[]; big?: boolean; className?: string }) {
+  return (
+    <div className={cx('sum-strip', big && 'big', className)}>
+      {items.map((it) => (
+        <div key={it.label}>
+          <span>{it.label}</span>
+          {it.money !== undefined ? <Money value={it.money} tone={it.tone} sign={it.sign} compact={it.compact} className={it.className} /> : it.value}
+        </div>
+      ))}
+    </div>
   );
 }

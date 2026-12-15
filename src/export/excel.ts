@@ -1,8 +1,3 @@
-/*
- * Ekspor Excel berstandar pelaporan keuangan:
- * builder murni menghasilkan ExcelJS.Workbook (dapat diuji langsung),
- * lalu wrapper pengiriman menulis ke berkas lewat port saveFile.
- */
 import type { Workbook } from 'exceljs';
 import {
   agingReport,
@@ -39,44 +34,41 @@ async function deliverWorkbook({ workbook, baseName }: BuiltWorkbook, adapter?: 
   return saveFile({ kind: 'report', name: `${baseName}.xlsx`, mime: XLSX_MIME, blob: new Blob([buf], { type: XLSX_MIME }) }, adapter);
 }
 
-/* ───────── Builder murni (test seam) ───────── */
+function createDoc(b: Books, title: string) {
+  return { workbook: newWorkbook(b, title), ctx: ctxOf(b) };
+}
 
 export function buildReportsWorkbook(b: Books, reports: Report[], base: string): BuiltWorkbook {
-  const workbook = newWorkbook(b, base);
-  const ctx = ctxOf(b);
+  const { workbook, ctx } = createDoc(b, base);
   for (const r of reports) {
     const meta = REPORT_SHEET[r.id] ?? { name: r.title, tab: ACCENT };
-    writeReport(workbook, ctx, r, meta.name, { tab: meta.tab });
+    writeReport(workbook, ctx, r, meta.name, meta);
   }
   return { workbook, baseName: `${ctx.entity} - ${base}` };
 }
 
 export function buildRatiosWorkbook(b: Books, list: Ratio[], p: { from: string; to: string }): BuiltWorkbook {
-  const workbook = newWorkbook(b, 'Rasio Keuangan');
-  const ctx = ctxOf(b);
+  const { workbook, ctx } = createDoc(b, 'Rasio Keuangan');
   writeRatios(workbook, ctx, list, p.from, p.to);
   return { workbook, baseName: `${ctx.entity} - Rasio Keuangan ${p.to}` };
 }
 
 export function buildTransactionsWorkbook(b: Books, txs: Transaction[], p: { from: string; to: string }, today = todayISO()): BuiltWorkbook {
-  const workbook = newWorkbook(b, 'Daftar Transaksi');
-  const ctx = ctxOf(b);
+  const { workbook, ctx } = createDoc(b, 'Daftar Transaksi');
   const { from, to } = resolveBounds(p, txs, today, { toMode: 'max' });
   writeTransactions(workbook, ctx, b, txs, `Periode ${periodLabel(from, to)}, ${txs.length} transaksi`);
   return { workbook, baseName: `${ctx.entity} - Transaksi ${from} sd ${to}` };
 }
 
 export function buildJournalWorkbook(b: Books, entries: JournalEntry[], p: { from: string; to: string }, today = todayISO()): BuiltWorkbook {
-  const workbook = newWorkbook(b, 'Jurnal Umum');
-  const ctx = ctxOf(b);
+  const { workbook, ctx } = createDoc(b, 'Jurnal Umum');
   const { from, to } = resolveBounds(p, entries, today, { toMode: 'max' });
   writeJournal(workbook, ctx, b, entries, `Untuk periode ${periodLabel(from, to)}`);
   return { workbook, baseName: `${ctx.entity} - Jurnal Umum ${from} sd ${to}` };
 }
 
 export function buildLedgerWorkbook(b: Books, p: { from: string; to: string }, ids?: string[], today = todayISO()): BuiltWorkbook {
-  const workbook = newWorkbook(b, 'Buku Besar');
-  const ctx = ctxOf(b);
+  const { workbook, ctx } = createDoc(b, 'Buku Besar');
   const { from, to } = resolveBounds(p, b.entries, today, { toMode: 'max' });
   writeLedger(workbook, ctx, b, from, to, ids);
   const name = ids?.length === 1 ? b.acc.get(ids[0])?.name ?? 'Akun' : 'Semua Akun';
@@ -90,110 +82,61 @@ export function buildPackageWorkbook(
 ): BuiltWorkbook {
   const { compare, include } = o;
   const { from, to } = resolveBounds(o, b.entries, today, { toMode: 'max' });
-  const workbook = newWorkbook(b, 'Laporan Keuangan');
-  const ctx = ctxOf(b);
+  const { workbook, ctx } = createDoc(b, 'Laporan Keuangan');
   const P = { from, to, label: periodLabel(from, to) };
   const cover = addSheet(workbook, 'Sampul', { tab: INK });
   const toc: { sheet: string; desc: string }[] = [];
-  const add = (sheet: string, desc: string) => toc.push({ sheet, desc });
 
-  // Laporan utama dibangun lebih dulu agar ikhtisar sampul dapat merujuk selnya
-  if (include.has('laba-rugi')) {
-    writeReport(workbook, ctx, incomeStatement(b, makePeriods(from, to, compare), ctx.entity), 'Laba Rugi', { tab: 'FF4C8A58' });
-    add('Laba Rugi', 'Pendapatan, beban, laba operasional, dan laba bersih');
-  }
-  if (include.has('neraca')) {
-    writeReport(workbook, ctx, balanceSheet(b, makeDates(to, compare, from), ctx.entity), 'Posisi Keuangan', { tab: 'FF3B6A96' });
-    add('Posisi Keuangan', 'Aset, liabilitas, dan ekuitas pada akhir periode');
-  }
-  if (include.has('arus-kas')) {
-    writeReport(workbook, ctx, cashFlowStatement(b, makePeriods(from, to, compare), ctx.entity), 'Arus Kas', { tab: 'FF2E7F80' });
-    add('Arus Kas', 'Metode langsung dengan rekonsiliasi metode tidak langsung');
-  }
-  if (include.has('ekuitas')) {
-    writeReport(workbook, ctx, equityStatement(b, P, ctx.entity), 'Perubahan Ekuitas', { tab: 'FFB8603C', landscape: true });
-    add('Perubahan Ekuitas', 'Mutasi modal, prive, dan saldo laba');
-  }
-  if (include.has('rasio')) {
-    writeRatios(workbook, ctx, ratios(b, P), from, to);
-    add('Rasio Keuangan', 'Likuiditas, solvabilitas, profitabilitas, kesehatan keuangan');
-  }
-  if (include.has('anggaran')) {
-    writeReport(workbook, ctx, budgetReport(b, P, ctx.entity), 'Anggaran', { tab: 'FFC8792C' });
-    add('Anggaran', 'Anggaran vs realisasi per kategori beban');
-  }
-  if (include.has('umur-piutang')) {
-    writeReport(workbook, ctx, agingReport(b.data, 'receivable', to, ctx.entity), 'Umur Piutang', { tab: 'FF2E7F80', landscape: true });
-    add('Umur Piutang', 'Pengelompokan piutang berdasarkan umur jatuh tempo');
-  }
-  if (include.has('umur-hutang')) {
-    writeReport(workbook, ctx, agingReport(b.data, 'payable', to, ctx.entity), 'Umur Hutang', { tab: 'FFC8792C', landscape: true });
-    add('Umur Hutang', 'Pengelompokan hutang berdasarkan umur jatuh tempo');
-  }
-  if (include.has('neraca-saldo')) {
-    writeReport(workbook, ctx, trialBalance(b, to, ctx.entity), 'Neraca Saldo', { tab: 'FF78736A' });
-    add('Neraca Saldo', 'Saldo debit dan kredit seluruh akun sebelum penutupan');
-  }
-  if (include.has('lajur')) {
-    writeReport(workbook, ctx, worksheetReport(b, P, ctx.entity), 'Neraca Lajur', { tab: 'FF57609F', landscape: true });
-    add('Neraca Lajur', 'Kertas kerja 10 kolom: NS, penyesuaian, NSD, laba rugi, neraca');
-  }
-  if (include.has('jurnal')) {
-    writeJournal(workbook, ctx, b, b.entries.filter((e) => e.date >= from && e.date <= to), `Untuk periode ${periodLabel(from, to)}`);
-    add('Jurnal Umum', 'Seluruh jurnal periode berjalan termasuk penyesuaian');
-  }
-  if (include.has('penutup')) {
-    writeClosing(workbook, ctx, b, from, to);
-    add('Jurnal Penutup', 'Penutupan akun nominal ke saldo laba');
-  }
-  if (include.has('buku-besar')) {
-    writeLedger(workbook, ctx, b, from, to);
-    add('Buku Besar', 'Mutasi dan saldo berjalan per akun dengan rumus');
-  }
-  if (include.has('transaksi')) {
-    writeTransactions(workbook, ctx, b, b.data.transactions.filter((t) => t.date >= from && t.date <= to), `Periode ${periodLabel(from, to)}`);
-    add('Transaksi', 'Daftar transaksi dengan filter dan subtotal otomatis');
-  }
-  if (include.has('aset')) {
-    writeAssets(workbook, ctx, b, to);
-    add('Aset Tetap', 'Daftar aset, akumulasi penyusutan, dan nilai buku');
-  }
-  if (include.has('bagan-akun')) {
-    writeCoa(workbook, ctx, b, to);
-    add('Bagan Akun', 'Struktur akun, saldo normal, dan saldo akhir');
-  }
+  const putReport = (r: Report, desc: string) => {
+    const meta = REPORT_SHEET[r.id];
+    writeReport(workbook, ctx, r, meta.name, meta);
+    toc.push({ sheet: meta.name, desc });
+  };
+  const putSheet = (sheet: string, desc: string, run: () => void) => {
+    run();
+    toc.push({ sheet, desc });
+  };
+
+  const steps: [string, () => void][] = [
+    ['laba-rugi', () => putReport(incomeStatement(b, makePeriods(from, to, compare), ctx.entity), 'Pendapatan, beban, laba operasional, dan laba bersih')],
+    ['neraca', () => putReport(balanceSheet(b, makeDates(to, compare, from), ctx.entity), 'Aset, liabilitas, dan ekuitas pada akhir periode')],
+    ['arus-kas', () => putReport(cashFlowStatement(b, makePeriods(from, to, compare), ctx.entity), 'Metode langsung dengan rekonsiliasi metode tidak langsung')],
+    ['ekuitas', () => putReport(equityStatement(b, P, ctx.entity), 'Mutasi modal, prive, dan saldo laba')],
+    ['rasio', () => putSheet('Rasio Keuangan', 'Likuiditas, solvabilitas, profitabilitas, kesehatan keuangan', () => writeRatios(workbook, ctx, ratios(b, P), from, to))],
+    ['anggaran', () => putReport(budgetReport(b, P, ctx.entity), 'Anggaran vs realisasi per kategori beban')],
+    ['umur-piutang', () => putReport(agingReport(b.data, 'receivable', to, ctx.entity), 'Pengelompokan piutang berdasarkan umur jatuh tempo')],
+    ['umur-hutang', () => putReport(agingReport(b.data, 'payable', to, ctx.entity), 'Pengelompokan hutang berdasarkan umur jatuh tempo')],
+    ['neraca-saldo', () => putReport(trialBalance(b, to, ctx.entity), 'Saldo debit dan kredit seluruh akun sebelum penutupan')],
+    ['lajur', () => putReport(worksheetReport(b, P, ctx.entity), 'Kertas kerja 10 kolom: NS, penyesuaian, NSD, laba rugi, neraca')],
+    ['jurnal', () => putSheet('Jurnal Umum', 'Seluruh jurnal periode berjalan termasuk penyesuaian', () => writeJournal(workbook, ctx, b, b.entries.filter((e) => e.date >= from && e.date <= to), `Untuk periode ${periodLabel(from, to)}`))],
+    ['penutup', () => putSheet('Jurnal Penutup', 'Penutupan akun nominal ke saldo laba', () => writeClosing(workbook, ctx, b, from, to))],
+    ['buku-besar', () => putSheet('Buku Besar', 'Mutasi dan saldo berjalan per akun dengan rumus', () => writeLedger(workbook, ctx, b, from, to))],
+    ['transaksi', () => putSheet('Transaksi', 'Daftar transaksi dengan filter dan subtotal otomatis', () => writeTransactions(workbook, ctx, b, b.data.transactions.filter((t) => t.date >= from && t.date <= to), `Periode ${periodLabel(from, to)}`))],
+    ['aset', () => putSheet('Aset Tetap', 'Daftar aset, akumulasi penyusutan, dan nilai buku', () => writeAssets(workbook, ctx, b, to))],
+    ['bagan-akun', () => putSheet('Bagan Akun', 'Struktur akun, saldo normal, dan saldo akhir', () => writeCoa(workbook, ctx, b, to))],
+  ];
+
+  for (const [id, run] of steps) if (include.has(id)) run();
 
   footer(cover, ctx, 'Sampul');
   writeCover(cover, ctx, from, to, toc);
   return { workbook, baseName: `${ctx.entity} - Laporan Keuangan ${periodLabel(from, to)}` };
 }
 
-/* ───────── API pengiriman berkas ───────── */
+export const exportReports = (b: Books, reports: Report[], base: string, adapter?: FileDeliveryAdapter) =>
+  deliverWorkbook(buildReportsWorkbook(b, reports, base), adapter).then(() => undefined);
 
-export async function exportReports(b: Books, reports: Report[], base: string, adapter?: FileDeliveryAdapter) {
-  await deliverWorkbook(buildReportsWorkbook(b, reports, base), adapter);
-}
+export const exportRatios = (b: Books, list: Ratio[], p: { from: string; to: string }, adapter?: FileDeliveryAdapter) =>
+  deliverWorkbook(buildRatiosWorkbook(b, list, p), adapter).then(() => undefined);
 
-export async function exportRatios(b: Books, list: Ratio[], p: { from: string; to: string }, adapter?: FileDeliveryAdapter) {
-  await deliverWorkbook(buildRatiosWorkbook(b, list, p), adapter);
-}
+export const exportTransactions = (b: Books, txs: Transaction[], p: { from: string; to: string }, adapter?: FileDeliveryAdapter) =>
+  deliverWorkbook(buildTransactionsWorkbook(b, txs, p), adapter).then(() => undefined);
 
-export async function exportTransactions(b: Books, txs: Transaction[], p: { from: string; to: string }, adapter?: FileDeliveryAdapter) {
-  await deliverWorkbook(buildTransactionsWorkbook(b, txs, p), adapter);
-}
+export const exportJournal = (b: Books, entries: JournalEntry[], p: { from: string; to: string }, adapter?: FileDeliveryAdapter) =>
+  deliverWorkbook(buildJournalWorkbook(b, entries, p), adapter).then(() => undefined);
 
-export async function exportJournal(b: Books, entries: JournalEntry[], p: { from: string; to: string }, adapter?: FileDeliveryAdapter) {
-  await deliverWorkbook(buildJournalWorkbook(b, entries, p), adapter);
-}
+export const exportLedger = (b: Books, p: { from: string; to: string }, ids?: string[], adapter?: FileDeliveryAdapter) =>
+  deliverWorkbook(buildLedgerWorkbook(b, p, ids), adapter).then(() => undefined);
 
-export async function exportLedger(b: Books, p: { from: string; to: string }, ids?: string[], adapter?: FileDeliveryAdapter) {
-  await deliverWorkbook(buildLedgerWorkbook(b, p, ids), adapter);
-}
-
-export async function exportPackage(
-  b: Books,
-  o: { from: string; to: string; compare: boolean; include: Set<string> },
-  adapter?: FileDeliveryAdapter,
-) {
-  await deliverWorkbook(buildPackageWorkbook(b, o), adapter);
-}
+export const exportPackage = (b: Books, o: { from: string; to: string; compare: boolean; include: Set<string> }, adapter?: FileDeliveryAdapter) =>
+  deliverWorkbook(buildPackageWorkbook(b, o), adapter).then(() => undefined);

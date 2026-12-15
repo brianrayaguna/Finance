@@ -79,6 +79,7 @@ const C = (accountId: string, amount: number, cf?: CFClass, memo?: string): Jour
 
 export function defaultDescription(tx: Transaction, ctx: Ctx): string {
   const name = (id?: string) => (id ? ctx.acc.get(id)?.name ?? '' : '');
+  const parentContact = () => ctx.txById.get(tx.parentId ?? '')?.contact ?? '';
   switch (tx.type) {
     case 'income':
     case 'expense':
@@ -90,11 +91,11 @@ export function defaultDescription(tx: Transaction, ctx: Ctx): string {
     case 'receivable_new':
       return `Piutang dari ${tx.contact || '—'}`;
     case 'payable_pay':
-      return `Pembayaran hutang ${ctx.txById.get(tx.parentId ?? '')?.contact ?? ''}`.trim();
+      return `Pembayaran hutang ${parentContact()}`.trim();
     case 'receivable_collect':
-      return `Penerimaan piutang ${ctx.txById.get(tx.parentId ?? '')?.contact ?? ''}`.trim();
+      return `Penerimaan piutang ${parentContact()}`.trim();
     case 'receivable_writeoff':
-      return `Penghapusan piutang ${ctx.txById.get(tx.parentId ?? '')?.contact ?? ''}`.trim();
+      return `Penghapusan piutang ${parentContact()}`.trim();
     case 'opening':
       return `Saldo awal ${name(tx.accountId)}`;
     default:
@@ -113,16 +114,21 @@ export function journalizeTx(tx: Transaction, ctx: Ctx): JournalEntry | null {
   const lines: JournalLine[] = [];
   let opening = false;
   const has = (id?: string): id is string => !!id && ctx.acc.has(id);
+  const accOr = (id: string | undefined, fallback: string) => (has(id) ? id : fallback);
+  const debtCtx = (fallback: string, defaultCf: CFClass) => {
+    const origin = debtOrigin(tx, ctx);
+    return {
+      debt: accOr(origin?.debtAccountId, fallback),
+      cf: (origin?.counter === 'category' ? 'O' : defaultCf) as CFClass,
+    };
+  };
 
   switch (tx.type) {
-    case 'income': {
-      if (!has(tx.accountId) || !has(tx.categoryId) || !amt) return null;
-      lines.push(D(tx.accountId, amt), C(tx.categoryId, amt));
-      break;
-    }
+    case 'income':
     case 'expense': {
       if (!has(tx.accountId) || !has(tx.categoryId) || !amt) return null;
-      lines.push(D(tx.categoryId, amt), C(tx.accountId, amt));
+      const [dr, cr] = tx.type === 'income' ? [tx.accountId, tx.categoryId] : [tx.categoryId, tx.accountId];
+      lines.push(D(dr, amt), C(cr, amt));
       break;
     }
     case 'transfer': {
@@ -139,25 +145,26 @@ export function journalizeTx(tx: Transaction, ctx: Ctx): JournalEntry | null {
       lines.push(C(tx.accountId, amt + fee, cashAdvance ? 'F' : undefined));
       break;
     }
-    case 'payable_new': {
-      const debt = has(tx.debtAccountId) ? tx.debtAccountId : SYS.payable;
+    case 'payable_new':
+    case 'receivable_new': {
       if (!amt) return null;
+      const pay = tx.type === 'payable_new';
+      const debt = accOr(tx.debtAccountId, pay ? SYS.payable : SYS.receivable);
       if (tx.counter === 'category') {
         if (!has(tx.categoryId)) return null;
-        lines.push(D(tx.categoryId, amt, 'O'), C(debt, amt, 'O'));
+        lines.push(D(pay ? tx.categoryId : debt, amt, 'O'), C(pay ? debt : tx.categoryId, amt, 'O'));
       } else if (tx.counter === 'opening') {
         opening = true;
-        lines.push(D(SYS.openingEquity, amt), C(debt, amt));
+        lines.push(D(pay ? SYS.openingEquity : debt, amt), C(pay ? debt : SYS.openingEquity, amt));
       } else {
         if (!has(tx.accountId)) return null;
-        lines.push(D(tx.accountId, amt), C(debt, amt, 'F'));
+        if (pay) lines.push(D(tx.accountId, amt), C(debt, amt, 'F'));
+        else lines.push(D(debt, amt, 'I'), C(tx.accountId, amt));
       }
       break;
     }
     case 'payable_pay': {
-      const origin = debtOrigin(tx, ctx);
-      const debt = origin && has(origin.debtAccountId) ? origin.debtAccountId! : SYS.payable;
-      const cf: CFClass = origin?.counter === 'category' ? 'O' : 'F';
+      const { debt, cf } = debtCtx(SYS.payable, 'F');
       const interest = round2(Math.abs(tx.interest || 0));
       if (!has(tx.accountId) || (!amt && !interest)) return null;
       if (amt) lines.push(D(debt, amt, cf, 'Pokok'));
@@ -165,25 +172,8 @@ export function journalizeTx(tx: Transaction, ctx: Ctx): JournalEntry | null {
       lines.push(C(tx.accountId, amt + interest));
       break;
     }
-    case 'receivable_new': {
-      const debt = has(tx.debtAccountId) ? tx.debtAccountId : SYS.receivable;
-      if (!amt) return null;
-      if (tx.counter === 'category') {
-        if (!has(tx.categoryId)) return null;
-        lines.push(D(debt, amt, 'O'), C(tx.categoryId, amt, 'O'));
-      } else if (tx.counter === 'opening') {
-        opening = true;
-        lines.push(D(debt, amt), C(SYS.openingEquity, amt));
-      } else {
-        if (!has(tx.accountId)) return null;
-        lines.push(D(debt, amt, 'I'), C(tx.accountId, amt));
-      }
-      break;
-    }
     case 'receivable_collect': {
-      const origin = debtOrigin(tx, ctx);
-      const debt = origin && has(origin.debtAccountId) ? origin.debtAccountId! : SYS.receivable;
-      const cf: CFClass = origin?.counter === 'category' ? 'O' : 'I';
+      const { debt, cf } = debtCtx(SYS.receivable, 'I');
       const interest = round2(Math.abs(tx.interest || 0));
       if (!has(tx.accountId) || (!amt && !interest)) return null;
       lines.push(D(tx.accountId, amt + interest));
@@ -192,9 +182,7 @@ export function journalizeTx(tx: Transaction, ctx: Ctx): JournalEntry | null {
       break;
     }
     case 'receivable_writeoff': {
-      const origin = debtOrigin(tx, ctx);
-      const debt = origin && has(origin.debtAccountId) ? origin.debtAccountId! : SYS.receivable;
-      const cf: CFClass = origin?.counter === 'category' ? 'O' : 'I';
+      const { debt, cf } = debtCtx(SYS.receivable, 'I');
       if (!amt) return null;
       lines.push(D(SYS.badDebt, amt, 'O'), C(debt, amt, cf));
       break;
@@ -405,11 +393,11 @@ export function stockEntries(
   allMoves: StockMove[],
   precomputedValue?: number,
 ): JournalEntry | null {
-  if (!item || !ctx.acc.has(item.inventoryAccountId)) return null;
-  if (move.type === 'transfer') return null; // transfer antar lokasi: qty saja, nilai GL tidak berubah
+  if (!item || !ctx.acc.has(item.inventoryAccountId) || move.type === 'transfer') return null;
+  const accOr = (id: string | undefined, fallback: string) => (id && ctx.acc.has(id) ? id : fallback);
   const inv = item.inventoryAccountId;
-  const cogs = (item.cogsAccountId && ctx.acc.has(item.cogsAccountId) ? item.cogsAccountId : null) || SYS.cogs;
-  const adjustAcc = ctx.acc.has(SYS.stockAdjust) ? SYS.stockAdjust : cogs;
+  const cogs = accOr(item.cogsAccountId, SYS.cogs);
+  const adjustAcc = accOr(SYS.stockAdjust, cogs);
   const signed = moveSignedQty(move);
   if (isZero(signed) && move.type !== 'adjust') return null;
 
@@ -418,26 +406,20 @@ export function stockEntries(
   let description = '';
 
   if (move.type === 'in' || (move.type === 'adjust' && signed > 0)) {
-    const unit = round2(Math.max(0, move.unitCost ?? 0));
-    const value = round2(Math.abs(signed) * unit);
+    const value = round2(Math.abs(signed) * round2(Math.max(0, move.unitCost ?? 0)));
     if (!(value > 0)) return null;
     lines.push(D(inv, value, 'O', name));
     if (move.type === 'in') {
-      if (move.funding === 'opening') {
-        lines.push(C(SYS.openingEquity, value));
-        description = `Saldo awal stok — ${name}`;
-      } else if (move.funding === 'payable') {
-        const pay = move.payableAccountId && ctx.acc.has(move.payableAccountId) ? move.payableAccountId : SYS.payable;
-        lines.push(C(pay, value));
-        description = `Pembelian stok (kredit) — ${name}`;
-      } else if (move.funding === 'wallet') {
-        const wallet = move.walletAccountId && ctx.acc.has(move.walletAccountId) ? move.walletAccountId : SYS.cash;
-        lines.push(C(wallet, value));
-        description = `Pembelian stok — ${name}`;
-      } else {
-        lines.push(C(SYS.openingEquity, value));
-        description = `Masuk stok — ${name}`;
-      }
+      const [creditAcc, prefix] =
+        move.funding === 'opening'
+          ? [SYS.openingEquity, 'Saldo awal stok']
+          : move.funding === 'payable'
+            ? [accOr(move.payableAccountId, SYS.payable), 'Pembelian stok (kredit)']
+            : move.funding === 'wallet'
+              ? [accOr(move.walletAccountId, SYS.cash), 'Pembelian stok']
+              : [SYS.openingEquity, 'Masuk stok'];
+      lines.push(C(creditAcc, value));
+      description = `${prefix} — ${name}`;
     } else {
       lines.push(C(adjustAcc, value));
       description = `Opname naik — ${name}`;
@@ -448,9 +430,7 @@ export function stockEntries(
         ? precomputedValue
         : (computeStock(allMoves).moveValue.get(move.id) ?? round2(Math.abs(signed) * avgCostBefore(allMoves, move.id, move.itemId)));
     if (!(value > 0)) return null;
-    const expense = move.type === 'out' ? cogs : adjustAcc;
-    lines.push(D(expense, value, 'O', name));
-    lines.push(C(inv, value, 'O', name));
+    lines.push(D(move.type === 'out' ? cogs : adjustAcc, value, 'O', name), C(inv, value, 'O', name));
     description = move.type === 'out' ? `Keluar stok / HPP — ${name}` : `Opname turun — ${name}`;
   } else {
     return null;

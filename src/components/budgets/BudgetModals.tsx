@@ -6,14 +6,13 @@ import { notify } from '../../store/history';
 import { budgetTargetKey, budgetThreeMonthAverage, resolveBudgetAmount, type BudgetLine } from '../../accounting/budgets';
 import type { BudgetKind, BudgetScope, BudgetTarget } from '../../accounting/types';
 import { formatMoney, formatMonth } from '../../lib/format';
-import { useSubmitRef } from '../../lib/focus';
-import { isImeComposing } from '../../lib/layers';
 import { Button, Field, IconTile } from '../ui/primitives';
 import { Modal } from '../ui/Modal';
 import { Select } from '../ui/Select';
 import { Segmented } from '../ui/Segmented';
 import { AmountInput } from '../ui/AmountInput';
 import { useCategoryOptions, usePayableBudgetOptions } from '../forms/options';
+import { useEnterSubmit } from '../forms/TxModalParts';
 
 export interface BudgetEditDraft {
   kind?: BudgetKind;
@@ -38,7 +37,7 @@ export function BudgetModal({ initial, onClose, month }: { initial: BudgetEditDr
   const [amount, setAmount] = useState<number | null>(initial.amount ?? null);
   const [tried, setTried] = useState(false);
 
-  const cats = useCategoryOptions('expense', initial.categoryId ? [initial.categoryId] : undefined);
+  const cats = useCategoryOptions('expense', [initial.categoryId]);
   const debtInclude = initial.debtId && initial.debtId !== '__all__' ? initial.debtId : undefined;
   const debtOpts = usePayableBudgetOptions(debtInclude);
 
@@ -80,7 +79,7 @@ export function BudgetModal({ initial, onClose, month }: { initial: BudgetEditDr
     );
     onClose();
   };
-  const submitRef = useSubmitRef(submit);
+  const onEnter = useEnterSubmit(submit);
 
   return (
     <Modal
@@ -90,26 +89,10 @@ export function BudgetModal({ initial, onClose, month }: { initial: BudgetEditDr
       title={existing ? 'Ubah anggaran' : 'Anggaran baru'}
       subtitle={formatMonth(month)}
       icon={<IconTile icon={kind === 'debt' ? Handshake : Target} color={kind === 'debt' ? 'var(--tone-payable)' : 'var(--accent-ink)'} size="lg" />}
-      footer={
-        <>
-          <span className="spacer" />
-          <Button onClick={onClose}>Batal</Button>
-          <Button variant="primary" onClick={() => submitRef.run()}>
-            Simpan
-          </Button>
-        </>
-      }
+      onSubmit={submit}
+      submitLabel="Simpan"
     >
-      <div
-        className="stack"
-        data-form
-        onKeyDown={(e) => {
-          if (!isImeComposing(e) && e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT') {
-            e.preventDefault();
-            submitRef.runFrom(e.target);
-          }
-        }}
-      >
+      <div className="stack" onKeyDown={onEnter}>
         {!initial.lockedKind && (
           <Field label="Jenis anggaran">
             <Segmented

@@ -2,9 +2,9 @@ import { useMemo, useState } from 'react';
 import { AnimatePresence, m as motion } from 'framer-motion';
 import { Plus, Handshake, HandCoins, Search, Ellipsis, Pencil, Trash2, Eye, CircleCheck, Receipt, X, CalendarClock } from '../lib/glyphs';
 import { useBooks, useToday } from '../hooks/useApp';
-import { useUI, confirm } from '../store/ui';
+import { useUI } from '../store/ui';
 import { deleteTransactions, childCount } from '../store/data';
-import { notify } from '../store/history';
+import { confirmDelete } from '../store/history';
 import { agingBucketIndex, debtInfos, AGING_BUCKETS, type DebtInfo } from '../accounting/reports';
 import { formatDate, formatMoney, initials, normalize, relativeDay } from '../lib/format';
 import { PALETTE } from '../lib/icons';
@@ -76,24 +76,21 @@ export default function Debts() {
   }, [open]);
   const overdueOf = (k: DebtInfo['kind']) => all.filter((d) => d.kind === k && d.status === 'overdue').length;
 
-  const word = kind === 'payable' ? 'hutang' : 'piutang';
-  const payLabel = kind === 'payable' ? 'Bayar' : 'Terima';
-  const act = (d: DebtInfo) => openTx({ type: kind === 'payable' ? 'payable_pay' : 'receivable_collect', parentId: d.tx.id, amount: d.remaining });
-  const addNew = () => openTx({ type: kind === 'payable' ? 'payable_new' : 'receivable_new' });
+  const payable = kind === 'payable';
+  const word = payable ? 'hutang' : 'piutang';
+  const payLabel = payable ? 'Bayar' : 'Terima';
+  const act = (d: DebtInfo) => openTx({ type: payable ? 'payable_pay' : 'receivable_collect', parentId: d.tx.id, amount: d.remaining });
+  const addNew = () => openTx({ type: payable ? 'payable_new' : 'receivable_new' });
 
   const remove = async (d: DebtInfo) => {
     const kids = childCount([d.tx.id]);
-    const ok = await confirm({
-      title: `Hapus ${kind === 'payable' ? 'hutang' : 'piutang'} ${d.tx.contact}?`,
+    const ok = await confirmDelete({
+      title: `Hapus ${d.kind === 'payable' ? 'hutang' : 'piutang'} ${d.tx.contact}?`,
       message: kids ? `Termasuk ${kids} catatan pembayaran. Tindakan ini dapat diurungkan.` : 'Tindakan ini dapat diurungkan.',
-      confirmLabel: 'Hapus',
-      tone: 'danger',
+      run: () => deleteTransactions([d.tx.id]),
+      notice: 'Catatan dihapus',
     });
-    if (!ok) return;
-    const hid = deleteTransactions([d.tx.id]);
-    if (!hid) return;
-    setDetail(null);
-    notify('Catatan dihapus', hid, { tone: 'danger' });
+    if (ok) setDetail(null);
   };
 
   const current = all.find((d) => d.tx.id === detail) ?? null;
@@ -103,7 +100,7 @@ export default function Debts() {
       <PageHeader
         title="Hutang & Piutang"
         subtitle="Buku pembantu per kontak dengan jadwal jatuh tempo"
-        primaryAction={{ label: kind === 'payable' ? 'Hutang baru' : 'Piutang baru', icon: Plus, onSelect: addNew }}
+        primaryAction={{ label: payable ? 'Hutang baru' : 'Piutang baru', icon: Plus, onSelect: addNew }}
         tabs={
           <PageTabs
             value={kind}
@@ -144,21 +141,30 @@ export default function Debts() {
             </div>
           )}
         </div>
-        <div className="card ds-kpi">
-          <span className="kpi-label">Lewat jatuh tempo</span>
-          <strong className={`num money-val ${overdue.length ? 'neg' : ''}`}>{formatMoney(overdue.reduce((s, d) => s + d.remaining, 0))}</strong>
-          <span className="muted">{overdue.length ? `${overdue.length} ${word}` : 'Tidak ada'}</span>
-        </div>
-        <div className="card ds-kpi">
-          <span className="kpi-label">Segera jatuh tempo</span>
-          <strong className="num money-val">{formatMoney(soon.reduce((s, d) => s + d.remaining, 0))}</strong>
-          <span className="muted">{soon.length ? `${soon.length} ${word} dalam 30 hari` : 'Tidak ada dalam 30 hari'}</span>
-        </div>
-        <div className="card ds-kpi">
-          <span className="kpi-label">{kind === 'payable' ? 'Bunga dibayar' : 'Bunga diterima'}</span>
-          <strong className="num money-val">{formatMoney(interest)}</strong>
-          <span className="muted">{ofKind.length ? `Dari ${ofKind.length} ${word}` : `Belum ada ${word}`}</span>
-        </div>
+        {[
+          {
+            label: 'Lewat jatuh tempo',
+            value: overdue.reduce((s, d) => s + d.remaining, 0),
+            neg: overdue.length > 0,
+            sub: overdue.length ? `${overdue.length} ${word}` : 'Tidak ada',
+          },
+          {
+            label: 'Segera jatuh tempo',
+            value: soon.reduce((s, d) => s + d.remaining, 0),
+            sub: soon.length ? `${soon.length} ${word} dalam 30 hari` : 'Tidak ada dalam 30 hari',
+          },
+          {
+            label: payable ? 'Bunga dibayar' : 'Bunga diterima',
+            value: interest,
+            sub: ofKind.length ? `Dari ${ofKind.length} ${word}` : `Belum ada ${word}`,
+          },
+        ].map((k) => (
+          <div key={k.label} className="card ds-kpi">
+            <span className="kpi-label">{k.label}</span>
+            <strong className={`num money-val ${k.neg ? 'neg' : ''}`}>{formatMoney(k.value)}</strong>
+            <span className="muted">{k.sub}</span>
+          </div>
+        ))}
       </div>
 
       <div className="card debt-list">
@@ -181,14 +187,10 @@ export default function Debts() {
         </div>
         {list.length === 0 ? (
           <EmptyState
-            icon={kind === 'payable' ? Handshake : HandCoins}
-            title={status === 'paid' ? 'Belum ada yang lunas' : kind === 'payable' ? 'Tidak ada hutang berjalan' : 'Tidak ada piutang berjalan'}
-            text={kind === 'payable' ? 'Catat pinjaman yang Anda terima atau pembelian secara kredit.' : 'Catat uang yang Anda pinjamkan atau penjualan secara kredit.'}
-            action={
-              <Button variant="primary" icon={Plus} onClick={addNew}>
-                {kind === 'payable' ? 'Catat hutang' : 'Catat piutang'}
-              </Button>
-            }
+            icon={payable ? Handshake : HandCoins}
+            title={status === 'paid' ? 'Belum ada yang lunas' : `Tidak ada ${word} berjalan`}
+            text={payable ? 'Catat pinjaman yang Anda terima atau pembelian secara kredit.' : 'Catat uang yang Anda pinjamkan atau penjualan secara kredit.'}
+            action={<Button variant="primary" icon={Plus} onClick={addNew}>{`Catat ${word}`}</Button>}
           />
         ) : (
           <AnimatePresence initial={false}>
@@ -251,15 +253,7 @@ export default function Debts() {
                         { label: 'Hapus', icon: Trash2, danger: true, onSelect: () => remove(d) },
                       ]}
                       trigger={(p) => (
-                        <button
-                          type="button"
-                          className="tb-btn"
-                          ref={p.ref}
-                          onClick={p.onClick}
-                          aria-expanded={p['aria-expanded']}
-                          aria-haspopup={p['aria-haspopup']}
-                          aria-label={`Menu ${d.tx.contact ?? ''}`.trim()}
-                        >
+                        <button type="button" className="tb-btn" {...p} aria-label={`Menu ${d.tx.contact ?? ''}`.trim()}>
                           <Ellipsis />
                         </button>
                       )}
@@ -273,107 +267,95 @@ export default function Debts() {
       </div>
 
       <Sheet open={!!current} onClose={() => setDetail(null)} width={500} ariaLabel={current ? `Detail ${current.kind === 'payable' ? 'hutang' : 'piutang'} ${current.tx.contact ?? ''}` : undefined}>
-        {current && (
-          <div className="debt-sheet">
-            <div className="dsh-head">
-              <Avatar name={current.tx.contact || '?'} />
-              <div className="grow">
-                <div className="modal-title truncate">{current.tx.contact}</div>
-                <div className="muted dsh-sub">
-                  {current.kind === 'payable' ? 'Hutang' : 'Piutang'} {current.tx.ref}
+        {current && (() => {
+          const curPay = current.kind === 'payable';
+          const curWord = curPay ? 'hutang' : 'piutang';
+          const gridStats = [
+            { label: 'Pokok', value: current.tx.amount },
+            { label: 'Terbayar', value: current.paid },
+            { label: 'Bunga/denda', value: current.interest },
+            ...(current.writtenOff > 0 ? [{ label: 'Dihapusbukukan', value: current.writtenOff, cls: 'neg' }] : []),
+          ];
+          return (
+            <div className="debt-sheet">
+              <div className="dsh-head">
+                <Avatar name={current.tx.contact || '?'} />
+                <div className="grow">
+                  <div className="modal-title truncate">{current.tx.contact}</div>
+                  <div className="muted dsh-sub">
+                    {curPay ? 'Hutang' : 'Piutang'} {current.tx.ref}
+                  </div>
                 </div>
+                <button type="button" className="close-btn" onClick={() => setDetail(null)} aria-label="Tutup">
+                  <X />
+                </button>
               </div>
-              <button type="button" className="close-btn" onClick={() => setDetail(null)} aria-label="Tutup">
-                <X />
-              </button>
-            </div>
-            <div className="dsh-body">
-              <div className="dsh-hero">
-                <span className="muted">Sisa {current.kind === 'payable' ? 'hutang' : 'piutang'}</span>
-                <strong className="num money-val">{formatMoney(current.remaining)}</strong>
-                <Progress value={current.tx.amount ? (current.paid + current.writtenOff) / current.tx.amount : 0} label="Porsi terbayar" color={current.status === 'paid' ? 'var(--pos)' : current.kind === 'payable' ? 'var(--tone-payable)' : 'var(--tone-receivable)'} />
-                <div className="dsh-grid">
-                  <div>
-                    <span>Pokok</span>
-                    <Money value={current.tx.amount} />
+              <div className="dsh-body">
+                <div className="dsh-hero">
+                  <span className="muted">Sisa {curWord}</span>
+                  <strong className="num money-val">{formatMoney(current.remaining)}</strong>
+                  <Progress value={current.tx.amount ? (current.paid + current.writtenOff) / current.tx.amount : 0} label="Porsi terbayar" color={current.status === 'paid' ? 'var(--pos)' : curPay ? 'var(--tone-payable)' : 'var(--tone-receivable)'} />
+                  <div className="dsh-grid">
+                    {gridStats.map((s) => (
+                      <div key={s.label}>
+                        <span>{s.label}</span>
+                        <Money value={s.value} className={s.cls} />
+                      </div>
+                    ))}
                   </div>
-                  <div>
-                    <span>Terbayar</span>
-                    <Money value={current.paid} />
+                  <div className="row dsh-badges">
+                    <StatusBadge d={current} />
+                    {current.tx.dueDate && <Badge icon={CalendarClock}>{relativeDay(current.tx.dueDate, today)}</Badge>}
                   </div>
-                  <div>
-                    <span>Bunga/denda</span>
-                    <Money value={current.interest} />
-                  </div>
-                  {current.writtenOff > 0 && (
-                    <div>
-                      <span>Dihapusbukukan</span>
-                      <Money value={current.writtenOff} className="neg" />
-                    </div>
-                  )}
                 </div>
-                <div className="row dsh-badges">
-                  <StatusBadge d={current} />
-                  {current.tx.dueDate && (
-                    <Badge icon={CalendarClock}>
-                      {relativeDay(current.tx.dueDate, today)}
-                    </Badge>
-                  )}
-                </div>
-              </div>
 
-              <div className="label-caps dsh-section">
-                Riwayat
-              </div>
-              <div className="timeline">
-                <div className="tl-item origin">
-                  <span className="tl-dot" />
-                  <div className="grow">
-                    <strong>{current.tx.description || (current.kind === 'payable' ? 'Hutang dicatat' : 'Piutang dicatat')}</strong>
-                    <div className="muted tl-meta">
-                      {formatDate(current.tx.date, 'long')}, {current.tx.ref}
-                    </div>
-                  </div>
-                  <Money value={current.tx.amount} />
-                </div>
-                {current.payments.map((p) => (
-                  <button type="button" key={p.id} className={`tl-item${p.type === 'receivable_writeoff' ? ' wo' : ''}`} onClick={() => editTx(p)}>
+                <div className="label-caps dsh-section">Riwayat</div>
+                <div className="timeline">
+                  <div className="tl-item origin">
                     <span className="tl-dot" />
                     <div className="grow">
-                      <strong>{p.type === 'receivable_writeoff' ? 'Hapus buku' : current.kind === 'payable' ? 'Pembayaran' : 'Penerimaan'}</strong>
+                      <strong>{current.tx.description || (curPay ? 'Hutang dicatat' : 'Piutang dicatat')}</strong>
                       <div className="muted tl-meta">
-                        {formatDate(p.date, 'long')}
-                        {p.interest ? `, termasuk bunga ${formatMoney(p.interest)}` : `, ${p.ref}`}
+                        {formatDate(current.tx.date, 'long')}, {current.tx.ref}
                       </div>
                     </div>
-                    <Money value={-p.amount} className={p.type === 'receivable_writeoff' ? 'neg' : 'pos'} sign="always" />
-                  </button>
-                ))}
-                {current.payments.length === 0 && <div className="muted tl-empty">Belum ada pembayaran.</div>}
-              </div>
-              {current.tx.note && (
-                <div className="note-box">
-                  <IconTile icon="pen" size="xs" color="var(--text-3)" />
-                  {current.tx.note}
+                    <Money value={current.tx.amount} />
+                  </div>
+                  {current.payments.map((p) => (
+                    <button type="button" key={p.id} className={`tl-item${p.type === 'receivable_writeoff' ? ' wo' : ''}`} onClick={() => editTx(p)}>
+                      <span className="tl-dot" />
+                      <div className="grow">
+                        <strong>{p.type === 'receivable_writeoff' ? 'Hapus buku' : curPay ? 'Pembayaran' : 'Penerimaan'}</strong>
+                        <div className="muted tl-meta">
+                          {formatDate(p.date, 'long')}
+                          {p.interest ? `, termasuk bunga ${formatMoney(p.interest)}` : `, ${p.ref}`}
+                        </div>
+                      </div>
+                      <Money value={-p.amount} className={p.type === 'receivable_writeoff' ? 'neg' : 'pos'} sign="always" />
+                    </button>
+                  ))}
+                  {current.payments.length === 0 && <div className="muted tl-empty">Belum ada pembayaran.</div>}
                 </div>
-              )}
+                {current.tx.note && (
+                  <div className="note-box">
+                    <IconTile icon="pen" size="xs" color="var(--text-3)" />
+                    {current.tx.note}
+                  </div>
+                )}
+              </div>
+              <div className="modal-foot">
+                <Button variant="danger-ghost" icon={Trash2} onClick={() => remove(current)}>Hapus</Button>
+                <span className="spacer" />
+                <Button icon={Pencil} onClick={() => editTx(current.tx)}>Ubah</Button>
+                {current.status !== 'paid' && (
+                  <Button variant="primary" onClick={() => act(current)}>
+                    {curPay ? 'Bayar hutang' : 'Terima pembayaran'}
+                  </Button>
+                )}
+              </div>
             </div>
-            <div className="modal-foot">
-              <Button variant="danger-ghost" icon={Trash2} onClick={() => remove(current)}>
-                Hapus
-              </Button>
-              <span className="spacer" />
-              <Button icon={Pencil} onClick={() => editTx(current.tx)}>
-                Ubah
-              </Button>
-              {current.status !== 'paid' && (
-                <Button variant="primary" onClick={() => act(current)}>
-                  {current.kind === 'payable' ? 'Bayar hutang' : 'Terima pembayaran'}
-                </Button>
-              )}
-            </div>
-          </div>
-        )}
+          );
+        })()}
       </Sheet>
     </div>
   );

@@ -11,7 +11,7 @@ html {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
-  scroll-padding-top: calc(var(--topbar-total) + 12px);
+  scroll-padding-block: calc(var(--topbar-total) + 12px) calc(4.5rem + var(--safe-bottom));
 }
 @media (prefers-reduced-motion: no-preference) {
   html:not([data-motion='reduce']) {
@@ -116,8 +116,9 @@ table {
   box-shadow: var(--focus-ring);
 }
 
-#main-content:focus:not(:focus-visible) {
-  outline: none;
+#main-content:focus:not(:focus-visible),
+input:focus-visible,
+textarea:focus-visible {
   box-shadow: none;
 }
 
@@ -127,12 +128,11 @@ table {
   left: 12px;
   z-index: 9999;
   padding: 10px 16px;
-  border-radius: var(--radius-pill, 999px);
+  border-radius: var(--radius-pill);
   background: var(--text);
   color: var(--canvas);
   font-weight: 600;
   font-size: var(--fs-md);
-  text-decoration: none;
   transform: translateY(-200%);
   opacity: 0;
   pointer-events: none;
@@ -143,12 +143,6 @@ table {
   transform: translateY(0);
   opacity: 1;
   pointer-events: auto;
-  box-shadow: var(--focus-ring);
-}
-
-input:focus-visible,
-textarea:focus-visible {
-  box-shadow: none;
 }
 
 /* Scrollbar tipis */
@@ -173,18 +167,13 @@ textarea:focus-visible {
   background-color: var(--line-strong);
 }
 
-.num,
-.tabular {
+.num {
   font-variant-numeric: tabular-nums;
-  font-feature-settings: 'tnum';
   letter-spacing: -0.012em;
 }
 
 .muted {
   color: var(--text-3);
-}
-.muted-2 {
-  color: var(--text-2);
 }
 .pos {
   color: var(--pos);
@@ -194,9 +183,6 @@ textarea:focus-visible {
 }
 .warn {
   color: var(--warn);
-}
-.accent-text {
-  color: var(--accent-ink);
 }
 
 .sr-only {
@@ -272,9 +258,6 @@ textarea:focus-visible {
   transition-duration: var(--dur-1) !important;
   transition-delay: 0s !important;
 }
-:root[data-motion='reduce'] .spin {
-  animation: spin 1.6s linear infinite !important;
-}
 
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -285,9 +268,6 @@ textarea:focus-visible {
     transition-property: color, background-color, border-color, box-shadow, opacity !important;
     transition-duration: var(--dur-1) !important;
     transition-delay: 0s !important;
-  }
-  .spin {
-    animation: spin 1.6s linear infinite !important;
   }
 }
 
@@ -301,7 +281,6 @@ textarea:focus-visible {
 @media (hover: none) {
   .btn .kbd,
   .sb-search .kbd,
-  .tb-search .kbd,
   .ac-kbd-hint {
     display: none !important;
   }
@@ -338,15 +317,9 @@ textarea:focus-visible {
 :root[data-perf='lite'] .route {
   animation: none !important;
 }
-html {
-  scroll-padding-bottom: calc(4.5rem + var(--safe-bottom));
-}
-
 /* Ponsel & layar sentuh: token --glass disamakan dengan --canvas agar latar topbar solid 100%. */
 @media (pointer: coarse), (width < 1024px) {
-  :root,
-  :root[data-theme='light'],
-  :root[data-theme='dark'] {
+  :root {
     --glass: var(--canvas);
   }
 }

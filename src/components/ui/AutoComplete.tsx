@@ -4,7 +4,7 @@ import { Popover } from './Popover';
 import { ensureInModalViewport } from '../../lib/focus';
 import { normalize } from '../../lib/format';
 import { isImeComposing } from '../../lib/layers';
-import { useFieldCtx } from './primitives';
+import { stepIndex, useFieldCtx } from './primitives';
 
 export interface Suggestion {
   value: string;
@@ -113,12 +113,10 @@ export function AutoComplete({
         }}
         onKeyDown={(e) => {
           if (!open || isImeComposing(e)) return;
-          if (e.key === 'ArrowDown') {
+          const step = stepIndex(e.key, active, list.length, { homeEnd: false });
+          if (step !== null) {
             e.preventDefault();
-            setActive((a) => (a + 1) % list.length);
-          } else if (e.key === 'ArrowUp') {
-            e.preventDefault();
-            setActive((a) => (a <= 0 ? list.length - 1 : a - 1));
+            setActive(step);
           } else if ((e.key === 'Enter' || e.key === 'Tab') && active >= 0 && !e.metaKey && !e.ctrlKey) {
             e.preventDefault();
             e.stopPropagation();

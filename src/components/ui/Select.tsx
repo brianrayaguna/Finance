@@ -1,21 +1,13 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Check, ChevronDown, Search } from '../../lib/glyphs';
 import { Popover } from './Popover';
-import { IconTile, useFieldCtx } from './primitives';
+import { IconTile, cx, isCoarsePointer, stepIndex, useFieldCtx } from './primitives';
 import { normalize } from '../../lib/format';
 import { focusField, focusNext, focusNoScroll, scrollChildIntoContainer } from '../../lib/focus';
 import { isImeComposing } from '../../lib/layers';
 import { currentWindowClass } from '../../app/breakpoints';
 
-/** Sentuhan / layar sempit: jangan autofokus search (keyboard + zoom + vv loncat). */
-function preferTouchUi() {
-  if (typeof window === 'undefined') return false;
-  return (
-    window.matchMedia('(pointer: coarse)').matches ||
-    currentWindowClass() === 'compact' ||
-    (navigator.maxTouchPoints ?? 0) > 0
-  );
-}
+const preferTouchUi = () => typeof window !== 'undefined' && (isCoarsePointer() || currentWindowClass() === 'compact' || (navigator.maxTouchPoints ?? 0) > 0);
 
 export interface SelectOption<T extends string = string> {
   value: T;
@@ -136,72 +128,33 @@ export function Select<T extends string>({
     });
   };
 
-  const move = (dir: 1 | -1) => {
-    if (!enabledIdx.length) return;
-    const pos = enabledIdx.indexOf(active);
-    const next = pos < 0 ? enabledIdx[0] : enabledIdx[(pos + dir + enabledIdx.length) % enabledIdx.length];
-    setActive(next);
-  };
-
   const onListKey = (e: React.KeyboardEvent) => {
-    switch (e.key) {
-      case 'ArrowDown':
-        e.preventDefault();
-        move(1);
-        break;
-      case 'ArrowUp':
-        e.preventDefault();
-        move(-1);
-        break;
-      case 'Home':
-        if (!isSearch) {
-          e.preventDefault();
-          setActive(enabledIdx[0] ?? 0);
-        }
-        break;
-      case 'End':
-        if (!isSearch) {
-          e.preventDefault();
-          setActive(enabledIdx[enabledIdx.length - 1] ?? 0);
-        }
-        break;
-      case 'Enter':
-        if (isImeComposing(e)) return;
-        if (e.metaKey || e.ctrlKey) {
-          setOpen(false);
-          setQ('');
-          return;
-        }
-        e.preventDefault();
-        e.stopPropagation();
-        choose(filtered[active]);
-        break;
-      case 'Tab': {
-        e.preventDefault();
-        const item = !e.shiftKey ? filtered[active] : undefined;
-        if (item && !item.disabled) {
-          choose(item);
-        } else {
-          setOpen(false);
-          setQ('');
-          requestAnimationFrame(() => {
-            if (trigger.current) focusNext(trigger.current, e.shiftKey ? -1 : 1);
-          });
-        }
-        break;
+    const step = stepIndex(e.key, enabledIdx.indexOf(active), enabledIdx.length, { homeEnd: !isSearch });
+    if (step !== null) {
+      e.preventDefault();
+      setActive(enabledIdx[step] ?? 0);
+      return;
+    }
+    if (e.key === 'Enter') {
+      if (isImeComposing(e)) return;
+      if (e.metaKey || e.ctrlKey) return close(false);
+      e.preventDefault();
+      e.stopPropagation();
+      choose(filtered[active]);
+    } else if (e.key === 'Tab') {
+      e.preventDefault();
+      const item = !e.shiftKey ? filtered[active] : undefined;
+      if (item && !item.disabled) choose(item);
+      else {
+        close(false);
+        requestAnimationFrame(() => trigger.current && focusNext(trigger.current, e.shiftKey ? -1 : 1));
       }
-      default:
-        if (!isSearch && e.key.length === 1 && /\S/.test(e.key)) {
-          const k = normalize(e.key);
-          const start = active + 1;
-          for (let j = 0; j < filtered.length; j++) {
-            const i = (start + j) % filtered.length;
-            if (!filtered[i].disabled && normalize(filtered[i].label).startsWith(k)) {
-              setActive(i);
-              break;
-            }
-          }
-        }
+    } else if (!isSearch && e.key.length === 1 && /\S/.test(e.key)) {
+      const k = normalize(e.key);
+      for (let j = 0; j < filtered.length; j++) {
+        const i = (active + 1 + j) % filtered.length;
+        if (!filtered[i].disabled && normalize(filtered[i].label).startsWith(k)) return setActive(i);
+      }
     }
   };
 
@@ -216,7 +169,7 @@ export function Select<T extends string>({
         aria-describedby={field?.describedBy}
         aria-invalid={invalid || undefined}
         type="button"
-        className={['select-trigger', invalid && 'invalid', compact && 'compact'].filter(Boolean).join(' ')}
+        className={cx('select-trigger', invalid && 'invalid', compact && 'compact')}
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={open ? listId : undefined}

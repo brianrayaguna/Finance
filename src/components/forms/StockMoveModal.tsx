@@ -7,8 +7,6 @@ import type { StockFunding, StockMove, StockMoveType } from '../../accounting/ty
 import { addStockMove, useData } from '../../store/data';
 import { notify } from '../../store/history';
 import { formatDate, formatMoney } from '../../lib/format';
-import { useSubmitRef } from '../../lib/focus';
-import { isImeComposing } from '../../lib/layers';
 import { useToday } from '../../hooks/useApp';
 import { Modal } from '../ui/Modal';
 import { Segmented } from '../ui/Segmented';
@@ -16,7 +14,7 @@ import { AmountInput } from '../ui/AmountInput';
 import { Select } from '../ui/Select';
 import { DatePicker } from '../ui/DatePicker';
 import { Button, Field, IconTile, TextInput } from '../ui/primitives';
-import { useWalletOptions } from './options';
+import { STOCK_FUNDING_OPTIONS, useWalletOptions } from './options';
 
 const MODES: { value: StockMoveType; label: string; icon: typeof Download }[] = [
   { value: 'in', label: 'Masuk', icon: Download },
@@ -24,10 +22,6 @@ const MODES: { value: StockMoveType; label: string; icon: typeof Download }[] = 
   { value: 'adjust', label: 'Opname', icon: Scale },
   { value: 'transfer', label: 'Transfer', icon: ArrowLeftRight },
 ];
-
-function modeTitle(type: StockMoveType) {
-  return MODES.find((m) => m.value === type)?.label ?? 'Mutasi';
-}
 
 export function StockMoveModal({
   initialType = 'in',
@@ -73,18 +67,16 @@ export function StockMoveModal({
   const [tried, setTried] = useState(false);
   const qtyRef = useRef<HTMLInputElement>(null);
 
+  const isIn = type === 'in';
   useEffect(() => {
-    if (type !== 'in') return;
-    const it = activeItems.find((x) => x.id === item);
-    if (it?.costPrice != null && it.costPrice > 0) setUnitCost(it.costPrice);
-  }, [item, type, activeItems]);
+    if (isIn && selected?.costPrice != null && selected.costPrice > 0) setUnitCost(selected.costPrice);
+  }, [selected, isIn]);
 
-  const dateLock = isLocked(date, lockDate);
   const errs = {
     item: !item ? 'Pilih barang' : null,
     qty: !qty || qty <= 0 ? 'Qty harus > 0' : null,
-    cost: type === 'in' && funding !== 'none' && !(unitCost && unitCost > 0) ? 'Harga satuan wajib' : null,
-    date: dateLock ? `Periode sampai ${formatDate(lockDate!)} sudah dikunci` : null,
+    cost: isIn && funding !== 'none' && !(unitCost && unitCost > 0) ? 'Harga satuan wajib' : null,
+    date: isLocked(date, lockDate) ? `Periode sampai ${formatDate(lockDate!)} sudah dikunci` : null,
     transfer: type === 'transfer' && (!toLocationId || toLocationId === locationId) ? 'Pilih lokasi tujuan berbeda' : null,
   };
 
@@ -93,8 +85,7 @@ export function StockMoveModal({
     setNote('');
     setTried(false);
     setAdjustSign(1);
-    const it = activeItems.find((x) => x.id === item);
-    setUnitCost(it?.costPrice ?? null);
+    setUnitCost(selected?.costPrice ?? null);
     requestAnimationFrame(() => qtyRef.current?.focus());
   };
 
@@ -108,22 +99,20 @@ export function StockMoveModal({
       locationId,
       toLocationId: type === 'transfer' ? toLocationId : undefined,
       qty: qty!,
-      unitCost: type === 'in' || (type === 'adjust' && adjustSign === 1) ? unitCost ?? undefined : undefined,
-      funding: type === 'in' ? funding : 'none',
-      walletAccountId: type === 'in' && funding === 'wallet' ? wallet : undefined,
-      payableAccountId: type === 'in' && funding === 'payable' ? SYS.payable : undefined,
+      unitCost: isIn || (type === 'adjust' && adjustSign === 1) ? unitCost ?? undefined : undefined,
+      funding: isIn ? funding : 'none',
+      walletAccountId: isIn && funding === 'wallet' ? wallet : undefined,
+      payableAccountId: isIn && funding === 'payable' ? SYS.payable : undefined,
       adjustSign: type === 'adjust' ? adjustSign : undefined,
       note: note.trim() || undefined,
     };
     const { historyId } = addStockMove(payload);
-    if (historyId) notify(`${modeTitle(type)} stok`, historyId);
+    if (historyId) notify(`${MODES.find((m) => m.value === type)?.label ?? 'Mutasi'} stok`, historyId);
     if (mode === 'new') resetForm();
     else onClose();
   };
-  const submitRef = useSubmitRef((m?: 'close' | 'new') => submit(m ?? 'close'));
 
-  const switchType = (v: string) => {
-    const next = v as StockMoveType;
+  const switchType = (next: StockMoveType) => {
     setType(next);
     if (next === 'in') setFunding((f) => (f === 'none' ? 'wallet' : f));
   };
@@ -135,37 +124,22 @@ export function StockMoveModal({
       subtitle={selected ? `${selected.name}${selected.sku ? ` · ${selected.sku}` : ''}` : 'Mutasi persediaan'}
       onClose={onClose}
       size="lg"
+      onSubmit={() => submit('close')}
       footer={
         <>
           <Button onClick={onClose}>Batal</Button>
           <span className="spacer" />
-          <Button variant="ghost" icon={Plus} onClick={() => submitRef.run('new')}>
+          <Button variant="ghost" icon={Plus} onClick={() => submit('new')}>
             Simpan &amp; baru
           </Button>
-          <Button variant="primary" onClick={() => submitRef.run('close')}>
+          <Button variant="primary" onClick={() => submit('close')}>
             Simpan
           </Button>
         </>
       }
     >
-      <div
-        className="tx-form"
-        data-form
-        onKeyDown={(e) => {
-          if (!isImeComposing(e) && e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
-            e.preventDefault();
-            submitRef.runFrom(e.target, 'close');
-          }
-        }}
-      >
-        <Segmented
-          value={type}
-          onChange={switchType}
-          options={MODES.map((m) => ({ value: m.value, label: m.label, icon: m.icon }))}
-          block
-          ariaLabel="Jenis mutasi"
-          className="tx-modes"
-        />
+      <div className="tx-form">
+        <Segmented value={type} onChange={switchType} options={MODES} block ariaLabel="Jenis mutasi" className="tx-modes" />
 
         <div className="mt-6">
           <Field error={tried && errs.qty}>
@@ -244,17 +218,7 @@ export function StockMoveModal({
           {type === 'in' && (
             <>
               <Field label="Pendanaan" className="span-2">
-                <Segmented
-                  block
-                  size="sm"
-                  value={funding}
-                  onChange={(v) => setFunding(v as StockFunding)}
-                  options={[
-                    { value: 'wallet', label: 'Kas/bank' },
-                    { value: 'payable', label: 'Hutang' },
-                    { value: 'opening', label: 'Saldo awal' },
-                  ]}
-                />
+                <Segmented block size="sm" value={funding} onChange={setFunding} options={STOCK_FUNDING_OPTIONS} />
               </Field>
               {funding === 'wallet' && (
                 <Field label="Dompet" className="span-2">

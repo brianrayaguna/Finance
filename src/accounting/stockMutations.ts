@@ -1,19 +1,17 @@
 import { SYS } from './coa';
-import { issueRef, withSeq } from './book';
+import { mapById, resolveRef } from './book';
 import { stockMovePrefix } from './normalize';
-import { DEFAULT_LOCATION_ID } from './stock';
+import { DEFAULT_LOCATION_ID, poLineRemaining } from './stock';
 import type { AppData, PurchaseOrder, StockCategory, StockItem, StockLocation, StockMove } from './types';
 import { round2, uid } from '../lib/format';
 
 function cleanItemFields(it: StockItem): StockItem {
   const next = { ...it };
-  if (next.costPrice !== undefined) {
-    next.costPrice = round2(Math.max(0, next.costPrice));
-    if (!(next.costPrice > 0)) delete next.costPrice;
-  }
-  if (next.reorderQty !== undefined) {
-    next.reorderQty = round2(Math.max(0, next.reorderQty));
-    if (!(next.reorderQty > 0)) delete next.reorderQty;
+  for (const k of ['costPrice', 'reorderQty'] as const) {
+    if (next[k] !== undefined) {
+      next[k] = round2(Math.max(0, next[k]!));
+      if (!(next[k]! > 0)) delete next[k];
+    }
   }
   for (const k of ['barcode', 'brand', 'description', 'notes'] as const) {
     if (next[k] !== undefined) {
@@ -40,14 +38,13 @@ export function addStockCategoryTo(s: AppData, input: { name: string; icon?: str
 export function updateStockCategoryIn(s: AppData, id: string, patch: Partial<StockCategory>): AppData {
   return {
     ...s,
-    stockCategories: (s.stockCategories ?? []).map((c) => {
-      if (c.id !== id) return c;
-      const next = { ...c, ...patch };
-      if (patch.name !== undefined) next.name = patch.name.trim() || c.name;
-      if (patch.icon !== undefined) next.icon = patch.icon.trim() || c.icon;
-      if (patch.color !== undefined) next.color = patch.color.trim() || c.color;
-      return next;
-    }),
+    stockCategories: mapById(s.stockCategories ?? [], id, (c) => ({
+      ...c,
+      ...patch,
+      name: patch.name !== undefined ? patch.name.trim() || c.name : c.name,
+      icon: patch.icon !== undefined ? patch.icon.trim() || c.icon : c.icon,
+      color: patch.color !== undefined ? patch.color.trim() || c.color : c.color,
+    })),
   };
 }
 
@@ -70,17 +67,15 @@ export function addStockItemTo(s: AppData, input: Omit<StockItem, 'id' | 'create
 export function updateStockItemIn(s: AppData, id: string, patch: Partial<StockItem>): AppData {
   return {
     ...s,
-    stockItems: s.stockItems.map((it) => {
-      if (it.id !== id) return it;
-      let next: StockItem = { ...it, ...patch };
+    stockItems: mapById(s.stockItems, id, (it) => {
+      const next: StockItem = { ...it, ...patch };
       if (patch.name !== undefined) next.name = patch.name.trim() || it.name;
       if (patch.sku !== undefined) next.sku = patch.sku.trim();
       if (patch.unit !== undefined) next.unit = patch.unit.trim() || 'pcs';
       if (patch.minQty !== undefined) next.minQty = Math.max(0, round2(patch.minQty));
       if (patch.sellPrice !== undefined) next.sellPrice = round2(Math.max(0, patch.sellPrice));
       if (patch.categoryId === '') next.categoryId = undefined;
-      next = cleanItemFields(next);
-      return next;
+      return cleanItemFields(next);
     }),
   };
 }
@@ -108,25 +103,18 @@ export function deleteStockLocationFrom(s: AppData, id: string): AppData | null 
 }
 
 export function addStockMoveTo(s: AppData, input: Omit<StockMove, 'id' | 'ref' | 'createdAt'> & { ref?: string }): { data: AppData; move: StockMove } {
-  const issued = input.ref ? null : issueRef(s, stockMovePrefix(input.type), input.date, s.stockMoves);
+  const { ref, profile } = resolveRef(s, stockMovePrefix(input.type), input.date, s.stockMoves, input.ref);
   const move: StockMove = {
     ...input,
     id: uid('smv'),
     qty: round2(Math.abs(input.qty || 0)),
     unitCost: input.unitCost !== undefined ? round2(Math.max(0, input.unitCost)) : undefined,
-    ref: input.ref || issued!.ref,
+    ref,
     funding: input.funding ?? (input.type === 'in' ? 'wallet' : 'none'),
     adjustSign: input.type === 'adjust' ? (input.adjustSign === -1 ? -1 : 1) : undefined,
     createdAt: Date.now(),
   };
-  return {
-    move,
-    data: {
-      ...s,
-      profile: issued ? withSeq(s.profile, issued.head, issued.n) : s.profile,
-      stockMoves: [...s.stockMoves, move],
-    },
-  };
+  return { move, data: { ...s, profile, stockMoves: [...s.stockMoves, move] } };
 }
 
 export function deleteStockMoveFrom(s: AppData, id: string): AppData {
@@ -138,7 +126,7 @@ export function addPurchaseOrderTo(
   input: Omit<PurchaseOrder, 'id' | 'ref' | 'createdAt' | 'updatedAt'> & { ref?: string },
 ): { data: AppData; po: PurchaseOrder } {
   const now = Date.now();
-  const issued = input.ref ? null : issueRef(s, 'PO', input.date, s.purchaseOrders);
+  const { ref, profile } = resolveRef(s, 'PO', input.date, s.purchaseOrders, input.ref);
   const po: PurchaseOrder = {
     ...input,
     id: uid('po'),
@@ -148,25 +136,15 @@ export function addPurchaseOrderTo(
       unitCost: round2(Math.max(0, l.unitCost)),
       receivedQty: round2(Math.max(0, l.receivedQty || 0)),
     })),
-    ref: input.ref || issued!.ref,
+    ref,
     createdAt: now,
     updatedAt: now,
   };
-  return {
-    po,
-    data: {
-      ...s,
-      profile: issued ? withSeq(s.profile, issued.head, issued.n) : s.profile,
-      purchaseOrders: [...s.purchaseOrders, po],
-    },
-  };
+  return { po, data: { ...s, profile, purchaseOrders: [...s.purchaseOrders, po] } };
 }
 
 export function updatePurchaseOrderIn(s: AppData, id: string, patch: Partial<PurchaseOrder>): AppData {
-  return {
-    ...s,
-    purchaseOrders: s.purchaseOrders.map((p) => (p.id === id ? { ...p, ...patch, updatedAt: Date.now() } : p)),
-  };
+  return { ...s, purchaseOrders: mapById(s.purchaseOrders, id, (p) => ({ ...p, ...patch, updatedAt: Date.now() })) };
 }
 
 export function deletePurchaseOrderFrom(s: AppData, id: string): AppData {
@@ -188,11 +166,10 @@ export function receivePurchaseOrderIn(
   for (const r of receipts) {
     const line = lines.find((l) => l.itemId === r.itemId);
     if (!line) continue;
-    const remain = round2(Math.max(0, line.qty - line.receivedQty));
-    const qty = round2(Math.min(remain, Math.abs(r.qty)));
+    const qty = round2(Math.min(poLineRemaining(line), Math.abs(r.qty)));
     if (!(qty > 0)) continue;
-    const issued = issueRef({ ...s, profile }, 'STM', opts.date, [...s.stockMoves, ...moves]);
-    profile = withSeq(profile, issued.head, issued.n);
+    const next = resolveRef({ ...s, profile }, 'STM', opts.date, [...s.stockMoves, ...moves]);
+    profile = next.profile;
     moves.push({
       id: uid('smv'),
       date: opts.date,
@@ -202,7 +179,7 @@ export function receivePurchaseOrderIn(
       qty,
       unitCost: line.unitCost,
       note: `Terima ${po.ref}`,
-      ref: issued.ref,
+      ref: next.ref,
       funding: opts.funding,
       walletAccountId: opts.walletAccountId,
       payableAccountId: opts.payableAccountId,
@@ -218,6 +195,6 @@ export function receivePurchaseOrderIn(
     ...s,
     profile,
     stockMoves: [...s.stockMoves, ...moves],
-    purchaseOrders: s.purchaseOrders.map((p) => (p.id === poId ? { ...p, lines, status, updatedAt: Date.now() } : p)),
+    purchaseOrders: mapById(s.purchaseOrders, poId, (p) => ({ ...p, lines, status, updatedAt: Date.now() })),
   };
 }

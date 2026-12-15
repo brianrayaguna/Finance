@@ -5,9 +5,50 @@ import { useTransformFrom } from '../../lib/motion';
 import { Check, ChevronRight, type Glyph } from '../../lib/glyphs';
 import { focusNoScroll } from '../../lib/focus';
 import { useLayer } from '../../lib/layers';
+import { stepIndex } from './primitives';
 
 /** Posisi diam popover — daftar fungsi transform harus sama dengan nilai awal/keluar (lihat lib/motion.ts). */
 const REST = 'translateY(0px) scale(1)';
+
+export function showTopLayer(el: HTMLElement | null, promote = false): void {
+  if (!el || typeof el.showPopover !== 'function') return;
+  try {
+    if (promote && el.matches(':popover-open')) el.hidePopover();
+    if (!el.matches(':popover-open')) el.showPopover();
+  } catch {
+    /* abaikan bila belum terhubung atau belum didukung */
+  }
+}
+
+export function hideTopLayer(el: HTMLElement | null): void {
+  if (!el || typeof el.hidePopover !== 'function') return;
+  try {
+    if (el.matches(':popover-open')) el.hidePopover();
+  } catch {
+    /* abaikan */
+  }
+}
+
+export const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(v, max));
+
+export function viewportRect(gap = 8) {
+  const vv = window.visualViewport;
+  const x = vv?.offsetLeft ?? 0;
+  const y = vv?.offsetTop ?? 0;
+  const w = vv?.width ?? window.innerWidth;
+  const h = vv?.height ?? window.innerHeight;
+  return { top: y + gap, bottom: y + h - gap, left: x + gap, right: x + w - gap, width: w, height: h };
+}
+
+type Pos = { top: number; left: number; origin: string; w?: number; maxH: number };
+
+const samePos = (a: Pos | null, b: Pos) =>
+  !!a &&
+  Math.abs(a.top - b.top) < 0.5 &&
+  Math.abs(a.left - b.left) < 0.5 &&
+  a.origin === b.origin &&
+  a.w === b.w &&
+  Math.abs(a.maxH - b.maxH) < 0.5;
 
 const ParentPopoverCtx = createContext<string | null>(null);
 
@@ -76,7 +117,7 @@ export function Popover({
   const ref = useRef<HTMLDivElement>(null);
   const popId = useId();
   const parentId = useContext(ParentPopoverCtx);
-  const [pos, setPos] = useState<{ top: number; left: number; origin: string; w?: number; maxH: number } | null>(null);
+  const [pos, setPos] = useState<Pos | null>(null);
   // Host dialog disimpan di ref agar portal tidak mount dulu ke body lalu pindah (remount mematahkan touch di mobile).
   const hostRef = useRef<HTMLElement | null>(null);
   const openedAt = useRef(0);
@@ -87,9 +128,7 @@ export function Popover({
 
   if (open && typeof document !== 'undefined') {
     const next = openDialogHost();
-    if (hostRef.current !== next) {
-      hostRef.current = next;
-    }
+    if (hostRef.current !== next) hostRef.current = next;
   }
 
   useLayoutEffect(() => {
@@ -105,29 +144,17 @@ export function Popover({
   const place = useCallback((): void => {
     const el = ref.current;
     if (!el) return;
-    if (typeof el.showPopover === 'function' && !el.matches(':popover-open')) {
-      try {
-        el.showPopover();
-      } catch {
-        /* abaikan bila belum terhubung */
-      }
-    }
+    showTopLayer(el);
     const r = anchorRect(anchor);
-    const rawW = width === 'anchor' ? r.width : typeof width === 'number' ? width : undefined;
+    const rawW = width === 'anchor' ? r.width : width;
     const w = rawW !== undefined && minWidth !== undefined ? Math.max(rawW, minWidth) : rawW;
     // Ukuran tata letak (offset*), bukan getBoundingClientRect: saat animasi masuk popover masih
     // diskalakan 0,96 sehingga lebarnya terukur lebih kecil dan popover di tepi kanan meluber.
     const pw = Math.max(w ?? el.offsetWidth, minWidth ?? 0);
-    const gap = 8;
-    const vv = window.visualViewport;
-    const vw = vv?.width ?? window.innerWidth;
-    const vh = vv?.height ?? window.innerHeight;
-    const vx = vv?.offsetLeft ?? 0;
-    const vy = vv?.offsetTop ?? 0;
-    const viewTop = vy + gap;
-    const viewBottom = vy + vh - gap;
-    const viewLeft = vx + gap;
-    const viewRight = vx + vw - gap;
+    const v = viewportRect();
+    const applyMaxH = (h: number) => {
+      if (Math.abs((parseFloat(el.style.maxHeight) || 0) - h) > 0.5) el.style.maxHeight = `${h}px`;
+    };
 
     let top = 0;
     let left = 0;
@@ -135,86 +162,59 @@ export function Popover({
     let originX = placement.endsWith('end') ? 'right' : 'left';
     let maxH = 120;
     let placeBelow = true;
+
     if (placement === 'right-start') {
-      // baris pertama anak menu sejajar dengan baris pemicunya (menu punya padding 5–6px)
       left = r.right + offset;
       top = r.top - 6;
       originX = 'left';
-      if (left + pw > viewRight) {
+      if (left + pw > v.right) {
         const altLeft = r.left - offset - pw;
-        if (altLeft >= viewLeft) {
+        if (altLeft >= v.left) {
           left = altLeft;
           originX = 'right';
         } else {
-          // Layar sempit: tempatkan di bawah baris pemicu sedikit menjorok agar tidak menimpa induknya.
-          left = Math.min(r.left + 12, viewRight - pw);
+          left = Math.min(r.left + 12, v.right - pw);
           top = r.bottom + 4;
-          originX = 'left';
-          origin = 'top';
         }
       }
-      maxH = Math.max(120, viewBottom - Math.max(top, viewTop));
+      maxH = Math.max(120, v.bottom - Math.max(top, v.top));
     } else {
-      const spaceBelow = Math.max(0, viewBottom - (r.bottom + offset));
-      const spaceAbove = Math.max(0, r.top - offset - viewTop);
-      const preferTop = placement.startsWith('top');
-      // Ambang = tinggi alami isi (mis. kalender ±360px), dibatasi 70% layar. Dengan ambang tetap 160px
-      // kalender tanggal terbuka ke bawah lalu terpotong separuh di ponsel.
-      const minUseful = Math.max(160, Math.min(el.scrollHeight, vh * 0.7));
+      const spaceBelow = Math.max(0, v.bottom - (r.bottom + offset));
+      const spaceAbove = Math.max(0, r.top - offset - v.top);
+      // Ambang = tinggi alami isi (mis. kalender ±360px), dibatasi 70% layar agar kalender tidak terpotong di ponsel.
+      const minUseful = Math.max(160, Math.min(el.scrollHeight, v.height * 0.7));
       if (spaceBelow < minUseful && spaceAbove < minUseful && !nudged.current && 'current' in anchor && anchor.current) {
         nudged.current = true;
-        const before = r.top;
         anchor.current.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
-        if (Math.abs(anchorRect(anchor).top - before) > 1) {
+        if (Math.abs(anchorRect(anchor).top - r.top) > 1) {
           openedAt.current = performance.now();
           return place();
         }
       }
-      // Pilih sisi yang muat; jika keduanya sempit, ambil yang lebih lapang.
-      placeBelow = !preferTop;
-      if (preferTop) {
-        placeBelow = spaceAbove < minUseful && spaceBelow > spaceAbove;
-      } else if (spaceBelow < minUseful && spaceAbove > spaceBelow) {
-        placeBelow = false;
-      }
+      placeBelow = placement.startsWith('top')
+        ? spaceAbove < minUseful && spaceBelow > spaceAbove
+        : !(spaceBelow < minUseful && spaceAbove > spaceBelow);
       maxH = Math.max(120, placeBelow ? spaceBelow : spaceAbove);
       origin = placeBelow ? 'top' : 'bottom';
       left = placement.endsWith('end') ? r.right - pw : r.left;
     }
 
-    const applyMaxH = (h: number) => {
-      if (Math.abs((parseFloat(el.style.maxHeight) || 0) - h) > 0.5) el.style.maxHeight = `${h}px`;
-    };
     applyMaxH(maxH);
-    let ph = el.offsetHeight;
-    if (placement !== 'right-start') {
-      top = placeBelow ? r.bottom + offset : r.top - offset - ph;
-    }
-    // Klem ke viewport, lalu ketatkan maxHeight ke sisa ruang aktual (bawah atau atas).
     if (placeBelow || placement === 'right-start') {
-      top = Math.max(viewTop, Math.min(top, viewBottom - Math.min(ph, maxH)));
-      maxH = Math.max(120, Math.min(maxH, viewBottom - top));
+      if (placement !== 'right-start') top = r.bottom + offset;
+      top = clamp(top, v.top, v.bottom - Math.min(el.offsetHeight, maxH));
+      maxH = Math.max(120, Math.min(maxH, v.bottom - top));
       applyMaxH(maxH);
     } else {
       const anchorTop = r.top - offset;
-      top = Math.max(viewTop, Math.min(top, anchorTop - 120));
+      top = clamp(anchorTop - el.offsetHeight, v.top, anchorTop - 120);
       maxH = Math.max(120, Math.min(maxH, anchorTop - top));
       applyMaxH(maxH);
-      ph = el.offsetHeight;
-      top = Math.max(viewTop, anchorTop - ph);
+      top = Math.max(v.top, anchorTop - el.offsetHeight);
     }
-    left = Math.max(viewLeft, Math.min(left, viewRight - pw));
-    const next = { top, left, origin: `${origin} ${originX}`, w, maxH };
-    setPos((p) =>
-      p &&
-      Math.abs(p.top - next.top) < 0.5 &&
-      Math.abs(p.left - next.left) < 0.5 &&
-      p.origin === next.origin &&
-      p.w === next.w &&
-      Math.abs(p.maxH - next.maxH) < 0.5
-        ? p
-        : next,
-    );
+    left = clamp(left, v.left, v.right - pw);
+    const next: Pos = { top, left, origin: `${origin} ${originX}`, w, maxH };
+    setPos((p) => (samePos(p, next) ? p : next));
   }, [anchor, placement, width, minWidth, offset]);
 
   useLayoutEffect(() => {
@@ -243,13 +243,7 @@ export function Popover({
       if (t) cancelAnimationFrame(t);
       // Lepas dari top-layer segera agar exit Framer tidak meninggalkan ghost yang mencuri tap.
       const el = ref.current;
-      if (el && typeof el.hidePopover === 'function' && el.matches(':popover-open')) {
-        try {
-          el.hidePopover();
-        } catch {
-          /* abaikan */
-        }
-      }
+      hideTopLayer(el);
       if (!returnFocus) return;
       const a = document.activeElement;
       if ('current' in anchor && anchor.current?.isConnected && (!a || a === document.body || el?.contains(a))) {
@@ -260,63 +254,49 @@ export function Popover({
 
   useEffect(() => {
     if (!open) return;
-    const isInside = (t: EventTarget | null) => {
-      if (!(t instanceof Node)) return false;
-      if (ref.current?.contains(t)) return true;
-      if ('current' in anchor && anchor.current?.contains(t)) return true;
-      if (t instanceof Element && t.closest(`[data-popover-id="${CSS.escape(popId)}"]`)) return true;
-      if (isDescendantPopover(t, popId)) return true;
-      return false;
-    };
-    // Scroll di luar → tutup (jangan place()/mengejar trigger). Scroll di dalam panel atau anak → biarkan.
+    const justOpened = () => performance.now() - openedAt.current < 320;
+    const isInside = (t: EventTarget | null) =>
+      t instanceof Node &&
+      (!!ref.current?.contains(t) ||
+        ('current' in anchor && !!anchor.current?.contains(t)) ||
+        isDescendantPopover(t, popId));
+    // Scroll di luar → tutup (jangan mengejar trigger). Scroll di dalam panel atau anak → biarkan.
     const onScroll = (e: Event) => {
-      if (performance.now() - openedAt.current < 320) return;
+      if (justOpened()) return;
       const t = e.target;
       if (t instanceof Node && (ref.current?.contains(t) || isDescendantPopover(t, popId))) return;
       onClose();
     };
-    // Tap luar menutup; pan luar yang memicu scroll host ditutup lewat onScroll di atas.
-    const TAP_SLOP = 10;
+    const TAP_SLOP_SQ = 100;
     let down: { x: number; y: number; id: number } | null = null;
     const onDown = (e: PointerEvent) => {
-      if (!closeOnOutside) return;
-      if (isInside(e.target)) {
-        down = null;
-        return;
-      }
-      down = { x: e.clientX, y: e.clientY, id: e.pointerId };
+      down = isInside(e.target) ? null : { x: e.clientX, y: e.clientY, id: e.pointerId };
     };
     const onUp = (e: PointerEvent) => {
-      if (!closeOnOutside) return;
       const start = down && down.id === e.pointerId ? down : null;
       down = null;
-      if (!start) return;
-      if (performance.now() - openedAt.current < 320) return;
-      if (isInside(e.target)) return;
+      if (!start || justOpened() || isInside(e.target)) return;
       const dx = e.clientX - start.x;
       const dy = e.clientY - start.y;
-      if (dx * dx + dy * dy > TAP_SLOP * TAP_SLOP) return;
-      onClose();
+      if (dx * dx + dy * dy <= TAP_SLOP_SQ) onClose();
     };
+    const ac = new AbortController();
+    const sig = { signal: ac.signal };
+    const cap = { capture: true, signal: ac.signal };
     const vv = window.visualViewport;
-    window.addEventListener('resize', place);
-    window.addEventListener('scroll', onScroll, true);
-    vv?.addEventListener('resize', place);
-    // vv scroll (keyboard/chrome) cukup reposisi — bukan scroll konten host
-    vv?.addEventListener('scroll', place);
-    document.addEventListener('pointerdown', onDown, true);
-    document.addEventListener('pointerup', onUp, true);
-    document.addEventListener('pointercancel', onUp, true);
+    window.addEventListener('resize', place, sig);
+    window.addEventListener('scroll', onScroll, cap);
+    vv?.addEventListener('resize', place, sig);
+    vv?.addEventListener('scroll', place, sig);
+    if (closeOnOutside) {
+      document.addEventListener('pointerdown', onDown, cap);
+      document.addEventListener('pointerup', onUp, cap);
+      document.addEventListener('pointercancel', onUp, cap);
+    }
     const ro = ref.current ? new ResizeObserver(() => place()) : null;
     if (ro && ref.current) ro.observe(ref.current);
     return () => {
-      window.removeEventListener('resize', place);
-      window.removeEventListener('scroll', onScroll, true);
-      vv?.removeEventListener('resize', place);
-      vv?.removeEventListener('scroll', place);
-      document.removeEventListener('pointerdown', onDown, true);
-      document.removeEventListener('pointerup', onUp, true);
-      document.removeEventListener('pointercancel', onUp, true);
+      ac.abort();
       ro?.disconnect();
     };
   }, [open, place, anchor, onClose, closeOnOutside, popId]);
@@ -429,13 +409,10 @@ export function MenuList({
 
   const onKey = (e: React.KeyboardEvent) => {
     if (sub !== null) return; // anak menu yang terbuka menangani tombolnya sendiri
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Home' || e.key === 'End') {
+    const step = stepIndex(e.key, actionable.findIndex((x) => x.i === active), actionable.length);
+    if (step !== null) {
       e.preventDefault();
-      if (!actionable.length) return;
-      const idx = actionable.findIndex((x) => x.i === active);
-      const n =
-        e.key === 'Home' ? 0 : e.key === 'End' ? actionable.length - 1 : e.key === 'ArrowDown' ? (idx + 1) % actionable.length : (idx - 1 + actionable.length) % actionable.length;
-      setActive(actionable[n]?.i ?? -1);
+      setActive(actionable[step].i);
     } else if (e.key === 'ArrowRight' && items[active]?.submenu) {
       e.preventDefault();
       openSub(active);

@@ -6,8 +6,6 @@ import type { StockItem, StockMoveType } from '../../accounting/types';
 import { addStockItem, addStockLocation, updateStockItem, useData } from '../../store/data';
 import { notify } from '../../store/history';
 import { formatMoney, round2 } from '../../lib/format';
-import { useSubmitRef } from '../../lib/focus';
-import { isImeComposing } from '../../lib/layers';
 import { Badge, Button, Field, Switch, TextArea, TextInput } from '../ui/primitives';
 import { Modal } from '../ui/Modal';
 import { Select } from '../ui/Select';
@@ -15,6 +13,12 @@ import { AmountInput } from '../ui/AmountInput';
 
 const UNIT_PRESETS = ['pcs', 'box', 'kg', 'liter', 'pack'] as const;
 const UNIT_OTHER = '__other__';
+const UNIT_OPTIONS = [...UNIT_PRESETS.map((u) => ({ value: u, label: u })), { value: UNIT_OTHER, label: 'Lainnya…' }];
+const HEALTH_BADGE = {
+  out: { tone: 'neg' as const, label: 'Habis' },
+  low: { tone: 'warn' as const, label: 'Stok rendah' },
+  ok: { tone: 'pos' as const, label: 'Aman' },
+};
 
 export function ItemDetailSheet({
   item,
@@ -38,7 +42,7 @@ export function ItemDetailSheet({
   const st = snap.byItem.get(item.id);
   const qty = st?.qty ?? 0;
   const m = stockMarginPct(item.costPrice, item.sellPrice);
-  const h = stockHealth(qty, item.minQty);
+  const hb = HEALTH_BADGE[stockHealth(qty, item.minQty)];
   return (
     <Modal
       open
@@ -67,19 +71,9 @@ export function ItemDetailSheet({
       <div className="stock-detail">
         <div className="stock-detail-card">
           <div className="row wrap mb-5">
-            {h === 'out' ? (
-              <Badge tone="neg" dot>
-                Habis
-              </Badge>
-            ) : h === 'low' ? (
-              <Badge tone="warn" dot>
-                Stok rendah
-              </Badge>
-            ) : (
-              <Badge tone="pos" dot>
-                Aman
-              </Badge>
-            )}
+            <Badge tone={hb.tone} dot>
+              {hb.label}
+            </Badge>
             {catName && <Badge>{catName}</Badge>}
             {item.brand && <Badge>{item.brand}</Badge>}
           </div>
@@ -180,12 +174,12 @@ export function StockItemModal({
   const [trackBatch, setTrackBatch] = useState(!!editing?.trackBatch);
   const [description, setDescription] = useState(editing?.description ?? '');
   const [tried, setTried] = useState(false);
-  const errs = { name: !name.trim() ? 'Nama wajib' : null };
+  const nameErr = !name.trim() ? 'Nama wajib' : null;
   const m = stockMarginPct(cost ?? undefined, sell ?? undefined);
 
   const submit = () => {
     setTried(true);
-    if (errs.name) return;
+    if (nameErr) return;
     const catId = categoryId || undefined;
     const unit = unitSel === UNIT_OTHER ? unitCustom.trim() || 'pcs' : unitSel;
     const payload = {
@@ -204,16 +198,12 @@ export function StockItemModal({
       cogsAccountId: editing?.cogsAccountId || SYS.cogs,
       trackBatch: trackBatch || undefined,
     };
-    if (editing) {
-      const hid = updateStockItem(editing.id, { ...payload, categoryId: catId ?? '' });
-      if (hid) notify('Barang disimpan', hid);
-    } else {
-      const { historyId } = addStockItem(payload);
-      if (historyId) notify('Barang ditambah', historyId);
-    }
+    const hid = editing
+      ? updateStockItem(editing.id, { ...payload, categoryId: catId ?? '' })
+      : addStockItem(payload).historyId;
+    if (hid) notify(editing ? 'Barang disimpan' : 'Barang ditambah', hid);
     onClose();
   };
-  const submitRef = useSubmitRef(submit);
 
   return (
     <Modal
@@ -222,29 +212,13 @@ export function StockItemModal({
       subtitle="Katalog stok — harga beli dipakai default saat masuk barang"
       onClose={onClose}
       size="lg"
-      footer={
-        <>
-          {m !== null && <span className="hint">Margin {m.toFixed(0)}%</span>}
-          <span className="spacer" />
-          <Button onClick={onClose}>Batal</Button>
-          <Button variant="primary" onClick={() => submitRef.run()}>
-            {editing ? 'Simpan' : 'Tambahkan barang'}
-          </Button>
-        </>
-      }
+      onSubmit={submit}
+      submitLabel={editing ? 'Simpan' : 'Tambahkan barang'}
+      footerLeft={m !== null ? <span className="hint">Margin {m.toFixed(0)}%</span> : undefined}
     >
-      <div
-        className="tx-grid mt-1"
-        data-form
-        onKeyDown={(e) => {
-          if (!isImeComposing(e) && e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
-            e.preventDefault();
-            submitRef.runFrom(e.target);
-          }
-        }}
-      >
-        <Field label="Nama barang" error={tried && errs.name} className="span-2">
-          <TextInput value={name} onChange={setName} autoFocus placeholder="mis. Teh botol 350 ml" data-field invalid={tried && !!errs.name} />
+      <div className="tx-grid mt-1">
+        <Field label="Nama barang" error={tried && nameErr} className="span-2">
+          <TextInput value={name} onChange={setName} autoFocus placeholder="mis. Teh botol 350 ml" data-field invalid={tried && !!nameErr} />
         </Field>
         <Field label="SKU" optional>
           <TextInput value={sku} onChange={setSku} placeholder="Kode unik" data-field />
@@ -253,26 +227,16 @@ export function StockItemModal({
           <TextInput value={barcode} onChange={setBarcode} placeholder="Terpisah dari SKU" data-field />
         </Field>
         <Field label="Satuan">
-          <Select
-            value={unitSel}
-            onChange={setUnitSel}
-            options={[...UNIT_PRESETS.map((u) => ({ value: u, label: u })), { value: UNIT_OTHER, label: 'Lainnya…' }]}
-          />
+          <Select value={unitSel} onChange={setUnitSel} options={UNIT_OPTIONS} />
         </Field>
-        {unitSel === UNIT_OTHER ? (
+        {unitSel === UNIT_OTHER && (
           <Field label="Satuan kustom">
             <TextInput value={unitCustom} onChange={setUnitCustom} placeholder="mis. roll" data-field />
           </Field>
-        ) : (
-          <Field label="Merek" optional>
-            <TextInput value={brand} onChange={setBrand} placeholder="Opsional" data-field />
-          </Field>
         )}
-        {unitSel === UNIT_OTHER && (
-          <Field label="Merek" optional className="span-2">
-            <TextInput value={brand} onChange={setBrand} placeholder="Opsional" data-field />
-          </Field>
-        )}
+        <Field label="Merek" optional className={unitSel === UNIT_OTHER ? 'span-2' : undefined}>
+          <TextInput value={brand} onChange={setBrand} placeholder="Opsional" data-field />
+        </Field>
         <Field label="Kategori" optional className="span-2">
           <div className="row items-stretch">
             <div className="grow">
@@ -326,21 +290,7 @@ export function StockLocationModal({ onClose }: { onClose: () => void }) {
     onClose();
   };
   return (
-    <Modal
-      open
-      title="Tambah lokasi"
-      onClose={onClose}
-      size="sm"
-      footer={
-        <>
-          <span className="spacer" />
-          <Button onClick={onClose}>Batal</Button>
-          <Button variant="primary" onClick={submit}>
-            Simpan
-          </Button>
-        </>
-      }
-    >
+    <Modal open title="Tambah lokasi" onClose={onClose} size="sm" onSubmit={submit} submitLabel="Simpan">
       <Field label="Nama lokasi">
         <TextInput value={name} onChange={setName} autoFocus placeholder="Gudang cabang…" />
       </Field>

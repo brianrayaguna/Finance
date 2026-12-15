@@ -29,7 +29,7 @@ import { formatDate, formatMoney, normalize } from '../../lib/format';
 import { TX_META } from '../../accounting/engine';
 import { TYPE_LABEL } from '../../accounting/coa';
 import { DialogSurface } from '../ui/Modal';
-import { IconTile } from '../ui/primitives';
+import { IconTile, stepIndex } from '../ui/primitives';
 import { runTemplate } from '../tx/templates';
 
 interface Item {
@@ -158,8 +158,23 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
       if (s) out.push({ id: 'p-' + p.to, group: 'Halaman', title: p.label, sub: p.desc ?? 'Buka halaman', icon: glyphTile(p.icon, 'var(--text-2)'), run: go(() => nav(p.to)), score: s + 1 });
     }
 
+    const accById = new Map(data.accounts.map((a) => [a.id, a]));
+    const pushTx = (t: (typeof data.transactions)[number], group: string, score: number, showSign: boolean) => {
+      const catAcc = accById.get(t.categoryId ?? '') ?? accById.get(t.accountId ?? '');
+      const isIn = showSign && (t.type === 'income' || t.type === 'receivable_collect' || t.type === 'payable_new');
+      out.push({
+        id: 't-' + t.id,
+        group,
+        title: t.description || catAcc?.name || TX_META[t.type].label,
+        sub: `${formatDate(t.date)}, ${t.ref}`,
+        right: <span className={isIn ? 'pos money-val' : 'money-val'}>{formatMoney(t.amount)}</span>,
+        icon: <IconTile icon={catAcc?.icon ?? 'receipt'} color={catAcc?.color} size="sm" />,
+        run: go(() => editTx(t)),
+        score,
+      });
+    };
+
     if (n) {
-      const accById = new Map(data.accounts.map((a) => [a.id, a]));
       const digits = query.replace(/[^\d]/g, '');
       const txs = [...data.transactions].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.createdAt - a.createdAt));
       let count = 0;
@@ -167,54 +182,27 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
         if (count >= 12) break;
         const cat = accById.get(t.categoryId ?? '')?.name ?? '';
         const acc = accById.get(t.accountId ?? '')?.name ?? '';
-        const hay = `${t.description} ${cat} ${acc} ${t.ref} ${t.contact ?? ''} ${t.note ?? ''} ${TX_META[t.type].label}`;
-        let s = match(hay);
+        let s = match(`${t.description} ${cat} ${acc} ${t.ref} ${t.contact ?? ''} ${t.note ?? ''} ${TX_META[t.type].label}`);
         if (!s && digits.length >= 3 && String(Math.round(t.amount)).includes(digits)) s = 1;
         if (!s) continue;
         count++;
-        const title = t.description || cat || TX_META[t.type].label;
-        const isIn = t.type === 'income' || t.type === 'receivable_collect' || t.type === 'payable_new';
-        const catAcc = accById.get(t.categoryId ?? '') ?? accById.get(t.accountId ?? '');
-        out.push({
-          id: 't-' + t.id,
-          group: 'Transaksi',
-          title,
-          sub: `${formatDate(t.date)}, ${t.ref}`,
-          right: <span className={isIn ? 'pos money-val' : 'money-val'}>{formatMoney(t.amount)}</span>,
-          icon: <IconTile icon={catAcc?.icon ?? 'receipt'} color={catAcc?.color} size="sm" />,
-          run: go(() => editTx(t)),
-          score: s,
-        });
+        pushTx(t, 'Transaksi', s, true);
       }
       for (const a of data.accounts) {
         const s = match(`${a.name} ${a.code}`);
-        if (!s) continue;
-        out.push({
-          id: 'acc-' + a.id,
-          group: 'Akun',
-          title: a.name,
-          sub: `${a.code}, ${TYPE_LABEL[a.type]}`,
-          icon: <IconTile icon={a.icon} color={a.color} size="sm" />,
-          run: go(() => nav(`/buku-besar?akun=${a.id}`)),
-          score: s,
-        });
+        if (s)
+          out.push({
+            id: 'acc-' + a.id,
+            group: 'Akun',
+            title: a.name,
+            sub: `${a.code}, ${TYPE_LABEL[a.type]}`,
+            icon: <IconTile icon={a.icon} color={a.color} size="sm" />,
+            run: go(() => nav(`/buku-besar?akun=${a.id}`)),
+            score: s,
+          });
       }
     } else {
-      const recent = [...data.transactions].sort((a, b) => b.createdAt - a.createdAt).slice(0, 5);
-      const accById = new Map(data.accounts.map((a) => [a.id, a]));
-      for (const t of recent) {
-        const catAcc = accById.get(t.categoryId ?? '') ?? accById.get(t.accountId ?? '');
-        out.push({
-          id: 't-' + t.id,
-          group: 'Terakhir dicatat',
-          title: t.description || catAcc?.name || TX_META[t.type].label,
-          sub: `${formatDate(t.date)}, ${t.ref}`,
-          right: <span className="money-val">{formatMoney(t.amount)}</span>,
-          icon: <IconTile icon={catAcc?.icon ?? 'receipt'} color={catAcc?.color} size="sm" />,
-          run: go(() => editTx(t)),
-          score: 0,
-        });
-      }
+      for (const t of [...data.transactions].sort((a, b) => b.createdAt - a.createdAt).slice(0, 5)) pushTx(t, 'Terakhir dicatat', 0, false);
     }
 
     const order = ['Tindakan', 'Favorit', 'Halaman', 'Transaksi', 'Akun', 'Terakhir dicatat'];
@@ -239,12 +227,10 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
 
   const onKey = (e: React.KeyboardEvent) => {
     if (isImeComposing(e.nativeEvent)) return;
-    if (e.key === 'ArrowDown') {
+    const step = stepIndex(e.key, active, items.length, { wrap: false, homeEnd: false });
+    if (step !== null) {
       e.preventDefault();
-      setActive((a) => (items.length ? Math.min(items.length - 1, a + 1) : 0));
-    } else if (e.key === 'ArrowUp') {
-      e.preventDefault();
-      setActive((a) => Math.max(0, a - 1));
+      setActive(step);
     } else if (e.key === 'Enter' && activeItem) {
       e.preventDefault();
       activeItem.run();

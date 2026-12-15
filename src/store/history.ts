@@ -1,5 +1,5 @@
 import { useData } from './data';
-import { toast, useToasts } from './ui';
+import { confirm, toast, useToasts } from './ui';
 import { modKey } from '../lib/layers';
 
 const clearUndoToasts = () =>
@@ -40,4 +40,19 @@ export function notify(message: string, historyId: string | null | undefined, op
         }
       : undefined,
   });
+}
+
+export async function confirmDelete(opts: {
+  title: string;
+  message: string;
+  confirmLabel?: string;
+  run: () => string | null | undefined;
+  notice: string;
+  detail?: string;
+}): Promise<boolean> {
+  if (!(await confirm({ title: opts.title, message: opts.message, confirmLabel: opts.confirmLabel ?? 'Hapus', tone: 'danger' }))) return false;
+  const hid = opts.run();
+  if (!hid) return false;
+  notify(opts.notice, hid, { tone: 'danger', detail: opts.detail });
+  return true;
 }

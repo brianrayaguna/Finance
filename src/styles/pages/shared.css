@@ -96,7 +96,6 @@
   min-width: 0;
   padding: 0 var(--space-2);
   font-size: var(--fs-sm);
-  font-weight: 600;
   white-space: nowrap;
 }
 
@@ -122,6 +121,7 @@
   /* Sel menjadi wadah: nominal dibatasi 12% lebar selnya (cqi), cukup untuk "−Rp 999.999.999" utuh
      berapa pun ukuran huruf. */
   container-type: inline-size;
+  animation: rise-in 460ms var(--ease-out) both;
 }
 .sum-strip > div > span:first-child {
   font-size: var(--fs-sm);
@@ -153,9 +153,6 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-.sum-strip > div {
-  animation: rise-in 460ms var(--ease-out) both;
-}
 .sum-strip > div:nth-child(2) {
   animation-delay: 45ms;
 }
@@ -175,20 +172,6 @@
     transform: none;
   }
 }
-@container page (width < 520px) {
-  .sum-strip > div {
-    gap: 2px;
-    padding: 10px 14px 11px;
-  }
-  .sum-strip > div > span:first-child {
-    font-size: var(--fs-xs);
-  }
-  .sum-strip .money-val,
-  .sum-strip strong,
-  .sum-strip.big .money-val {
-    font-size: min(1rem, 12cqi);
-  }
-}
 
 .list-toolbar {
   display: flex;
@@ -203,9 +186,7 @@
   gap: var(--space-4);
   flex-wrap: wrap;
 }
-.lt-row .seg {
-  flex: none;
-}
+.lt-row .seg,
 .lt-row .period-trigger {
   flex: none;
 }
@@ -214,6 +195,18 @@
   min-width: 220px;
 }
 @container page (width < 520px) {
+  .sum-strip > div {
+    gap: 2px;
+    padding: 10px 14px 11px;
+  }
+  .sum-strip > div > span:first-child {
+    font-size: var(--fs-xs);
+  }
+  .sum-strip .money-val,
+  .sum-strip strong,
+  .sum-strip.big .money-val {
+    font-size: min(1rem, 12cqi);
+  }
   .list-toolbar {
     padding: var(--space-5);
     gap: var(--space-4);
@@ -226,6 +219,14 @@
     min-width: 0;
     max-width: none;
     margin-left: 0;
+  }
+  /* Kepala kartu grafik: legenda turun ke bawah judul */
+  .dash .card-head:has(.legend) {
+    flex-wrap: wrap;
+    row-gap: var(--space-3);
+  }
+  .dash .card-head:has(.legend) .legend {
+    width: 100%;
   }
 }
 .mini-row {
@@ -347,10 +348,8 @@
     var(--surface-2);
   box-shadow: inset 0 0 0 1px var(--line);
 }
-.recharts-wrapper *:focus {
-  outline: none;
-}
-.donut {
+.donut,
+.ring {
   position: relative;
   flex: none;
   width: var(--size);
@@ -361,27 +360,7 @@
   cursor: pointer;
   outline: none;
 }
-.donut-center {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  pointer-events: none;
-  padding: 0 34px;
-  line-height: 1.3;
-}
-.ring {
-  position: relative;
-  flex: none;
-  width: var(--size);
-  height: var(--size);
-}
-.ring-svg {
-  transform: rotate(-90deg);
-}
+.donut-center,
 .ring-center {
   position: absolute;
   inset: 0;
@@ -389,6 +368,15 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
+}
+.donut-center {
+  text-align: center;
+  pointer-events: none;
+  padding: 0 34px;
+  line-height: 1.3;
+}
+.ring-svg {
+  transform: rotate(-90deg);
 }
 /* Keadaan akhir (garis utuh) adalah gaya dasarnya, sehingga garis tetap tampil saat animasi
    dimatikan (gerak dikurangi, layar sentuh). */
@@ -547,12 +535,6 @@
 .table tr.archived td {
   opacity: 0.55;
 }
-.ct-lock {
-  position: absolute;
-  top: 7px;
-  right: 7px;
-  color: var(--text-4);
-}
 .acc-form {
   display: grid;
   grid-template-columns: 1.1fr 1fr;
@@ -596,12 +578,10 @@
   .kpi,
   .table tr {
     break-inside: avoid;
-    page-break-inside: avoid;
   }
   .k-section,
   .k-group {
     break-after: avoid;
-    page-break-after: avoid;
   }
 }
 
@@ -611,7 +591,7 @@
 }
 .tx-row:focus-visible,
 .tx-row:has(.stretch-trigger:focus-visible) {
-  outline: 2px solid var(--focus-border, var(--accent-ink));
+  outline: 2px solid var(--focus-border);
   outline-offset: -2px;
 }
 .wallet-card:focus-visible,
@@ -645,17 +625,6 @@
   .fb-search .kbd,
   .modal-foot .hint .kbd {
     display: none;
-  }
-}
-
-@container page (width < 520px) {
-  /* Kepala kartu grafik: legenda turun ke bawah judul */
-  .dash .card-head:has(.legend) {
-    flex-wrap: wrap;
-    row-gap: var(--space-3);
-  }
-  .dash .card-head:has(.legend) .legend {
-    width: 100%;
   }
 }
 

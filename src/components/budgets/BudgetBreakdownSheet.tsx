@@ -24,6 +24,7 @@ import { usePrefs, useUI } from '../../store/ui';
 import { Sheet } from '../ui/Modal';
 import { Tooltip } from '../ui/Tooltip';
 import { Badge, Button, EmptyState, IconTile, Money, Progress } from '../ui/primitives';
+import { BUDGET_STATUS_META } from './BudgetModals';
 
 interface Props {
   line: BudgetLine | null;
@@ -38,30 +39,13 @@ interface Props {
   onDelete: (line: BudgetLine) => void;
 }
 
-import { BUDGET_STATUS_META } from './BudgetModals';
-
-const STATUS_META = BUDGET_STATUS_META;
-
-export function BudgetBreakdownSheet({
-  line,
-  b,
-  month,
-  from,
-  actualTo,
-  isCurrent,
-  pace,
-  onClose,
-  onEdit,
-  onDelete,
-}: Props) {
+export function BudgetBreakdownSheet({ line, b, month, from, actualTo, isCurrent, pace, onClose, onEdit, onDelete }: Props) {
   const openTx = useUI((s) => s.openTx);
   const editTx = useUI((s) => s.editTx);
   const mode = usePrefs((s) => s.mode);
+  const isDebt = line?.kind === 'debt';
 
-  const items = useMemo(
-    () => (line ? budgetBreakdown(b, line, from, actualTo) : []),
-    [b, line, from, actualTo],
-  );
+  const items = useMemo(() => (line ? budgetBreakdown(b, line, from, actualTo) : []), [b, line, from, actualTo]);
 
   const avg = useMemo(() => {
     if (!line) return { average: 0, activeMonths: 0 };
@@ -73,41 +57,25 @@ export function BudgetBreakdownSheet({
   }, [b, line, month]);
 
   const st = line ? budgetStatus(line.used, pace) : 'safe';
-  const sm = STATUS_META[st];
+  const sm = BUDGET_STATUS_META[st];
   const barColor = st === 'over' ? 'var(--neg)' : st === 'warn' ? 'var(--warn)' : line?.color ?? 'var(--accent-ink)';
+  const periodSubtitle = isCurrent ? `1–${Number(actualTo.slice(8))} ${formatMonth(month)}` : formatMonth(month);
 
-  const periodSubtitle = isCurrent
-    ? `1–${Number(actualTo.slice(8))} ${formatMonth(month)}`
-    : formatMonth(month);
-
-  const txLink = line
-    ? line.kind === 'expense'
+  const txLink = !line
+    ? '/transaksi'
+    : line.kind === 'expense'
       ? `/transaksi?kategori=${line.categoryId}&bulan=${month}`
-      : line.debtId
-        ? `/transaksi?jenis=debt_payment&induk=${line.debtId}&bulan=${month}`
-        : `/transaksi?jenis=debt_payment&bulan=${month}`
-    : '/transaksi';
+      : `/transaksi?jenis=debt_payment${line.debtId ? `&induk=${line.debtId}` : ''}&bulan=${month}`;
 
   const handleQuickRecord = () => {
     if (!line) return;
-    if (line.kind === 'expense') {
-      openTx({ type: 'expense', categoryId: line.categoryId });
-    } else if (line.debtId && line.debt && !line.isPaidOff) {
-      openTx({ type: 'payable_pay', parentId: line.debtId, amount: line.debt.remaining });
-    } else {
-      openTx({ type: 'payable_pay' });
-    }
+    if (line.kind === 'expense') openTx({ type: 'expense', categoryId: line.categoryId });
+    else if (line.debtId && line.debt && !line.isPaidOff) openTx({ type: 'payable_pay', parentId: line.debtId, amount: line.debt.remaining });
+    else openTx({ type: 'payable_pay' });
   };
 
-  const showPayAction = line && (line.kind === 'expense' || !line.isPaidOff);
-
   return (
-    <Sheet
-      open={!!line}
-      onClose={onClose}
-      width={500}
-      ariaLabel={line ? `Rincian anggaran ${line.label}` : undefined}
-    >
+    <Sheet open={!!line} onClose={onClose} width={500} ariaLabel={line ? `Rincian anggaran ${line.label}` : undefined}>
       {line && (
         <div className="debt-sheet budget-sheet">
           <div className="dsh-head">
@@ -115,7 +83,7 @@ export function BudgetBreakdownSheet({
             <div className="grow">
               <div className="modal-title truncate">{line.label}</div>
               <div className="muted fs-sm">
-                {line.kind === 'debt' ? 'Anggaran pembayaran hutang' : 'Anggaran pengeluaran'} · {periodSubtitle}
+                {isDebt ? 'Anggaran pembayaran hutang' : 'Anggaran pengeluaran'} · {periodSubtitle}
               </div>
             </div>
             <button type="button" className="close-btn" onClick={onClose} aria-label="Tutup">
@@ -128,14 +96,8 @@ export function BudgetBreakdownSheet({
               <div className="bsh-hero-top">
                 <span className="kpi-label">Realisasi</span>
                 <div className="bsh-hero-badges">
-                  <Badge tone={sm.tone} icon={sm.icon}>
-                    {sm.label}
-                  </Badge>
-                  {line.kind === 'debt' && line.isPaidOff && (
-                    <Badge tone="pos" icon={CircleCheck}>
-                      Lunas
-                    </Badge>
-                  )}
+                  <Badge tone={sm.tone} icon={sm.icon}>{sm.label}</Badge>
+                  {line.kind === 'debt' && line.isPaidOff && <Badge tone="pos" icon={CircleCheck}>Lunas</Badge>}
                 </div>
               </div>
               <div className="bsh-total">
@@ -145,15 +107,8 @@ export function BudgetBreakdownSheet({
                 </span>
               </div>
               <div className="bsh-progress">
-                <Progress
-                  value={line.used}
-                  color={barColor}
-                  marker={pace}
-                  label={`Anggaran ${line.label} terpakai`}
-                />
-                {isCurrent && (
-                  <span className="muted bsh-pace-hint">Laju waktu berjalan {formatPercent(pace, 0)}</span>
-                )}
+                <Progress value={line.used} color={barColor} marker={pace} label={`Anggaran ${line.label} terpakai`} />
+                {isCurrent && <span className="muted bsh-pace-hint">Laju waktu berjalan {formatPercent(pace, 0)}</span>}
               </div>
               <div className="dsh-grid">
                 <div>
@@ -176,9 +131,7 @@ export function BudgetBreakdownSheet({
                 <IconTile icon="handshake" color="var(--tone-payable)" size="sm" />
                 <div className="grow">
                   <div className="bsh-link-title">Sisa pokok hutang</div>
-                  <div className="muted truncate fs-xs">
-                    {line.debt.tx.description || line.debt.tx.ref}
-                  </div>
+                  <div className="muted truncate fs-xs">{line.debt.tx.description || line.debt.tx.ref}</div>
                 </div>
                 <Money value={line.debt.remaining} />
                 <ChevronRight size={15} className="muted" />
@@ -197,7 +150,7 @@ export function BudgetBreakdownSheet({
             <section className="bsh-section">
               <div className="bsh-sec-head">
                 <span className="label-caps">
-                  {line.kind === 'debt' ? 'Rincian pembayaran' : 'Rincian transaksi'} ({items.length})
+                  {isDebt ? 'Rincian pembayaran' : 'Rincian transaksi'} ({items.length})
                 </span>
                 <Link to={txLink} onClick={onClose} className="link bsh-see-all">
                   Lihat di Transaksi
@@ -209,27 +162,18 @@ export function BudgetBreakdownSheet({
                   <EmptyState
                     compact
                     heading="h3"
-                    icon={line.kind === 'debt' ? Handshake : Receipt}
-                    title={line.kind === 'debt' ? 'Belum ada pembayaran' : 'Belum ada transaksi'}
-                    text={
-                      line.kind === 'debt'
-                        ? 'Pembayaran hutang pada bulan ini akan tampil di sini.'
-                        : 'Pengeluaran untuk kategori ini pada bulan ini akan tampil di sini.'
-                    }
+                    icon={isDebt ? Handshake : Receipt}
+                    title={isDebt ? 'Belum ada pembayaran' : 'Belum ada transaksi'}
+                    text={isDebt ? 'Pembayaran hutang pada bulan ini akan tampil di sini.' : 'Pengeluaran untuk kategori ini pada bulan ini akan tampil di sini.'}
                   />
                 </div>
               ) : (
                 <div className="bsh-list">
                   {items.map((item) => {
-                    const rowIcon = item.tx
-                      ? line.kind === 'debt'
-                        ? 'handshake'
-                        : line.icon
-                      : 'building-2';
-                    const rowColor = item.isRefund ? 'var(--pos)' : line.color;
+                    const rowIcon = item.tx ? (isDebt ? 'handshake' : line.icon) : 'building-2';
                     const rowContent = (
                       <>
-                        <IconTile icon={rowIcon} color={rowColor} size="sm" />
+                        <IconTile icon={rowIcon} color={item.isRefund ? 'var(--pos)' : line.color} size="sm" />
                         <div className="bsh-item-main">
                           <div className="bsh-item-title truncate">{item.title}</div>
                           <div className="bsh-item-sub muted truncate">
@@ -246,19 +190,11 @@ export function BudgetBreakdownSheet({
                         <ChevronRight size={14} className="bsh-chev" aria-hidden />
                       </>
                     );
-                    if (item.tx) {
-                      return (
-                        <button
-                          key={item.id}
-                          type="button"
-                          className="bsh-item"
-                          onClick={() => editTx(item.tx!)}
-                        >
-                          {rowContent}
-                        </button>
-                      );
-                    }
-                    return (
+                    return item.tx ? (
+                      <button key={item.id} type="button" className="bsh-item" onClick={() => editTx(item.tx!)}>
+                        {rowContent}
+                      </button>
+                    ) : (
                       <Link key={item.id} to="/aset" onClick={onClose} className="bsh-item">
                         {rowContent}
                       </Link>
@@ -281,30 +217,15 @@ export function BudgetBreakdownSheet({
 
           <div className="dsh-foot">
             <Tooltip label="Hapus anggaran">
-              <Button
-                variant="danger-ghost"
-                size="sm"
-                icon={Trash2}
-                onClick={() => onDelete(line)}
-                aria-label={`Hapus anggaran ${line.label}`}
-              />
+              <Button variant="danger-ghost" size="sm" icon={Trash2} onClick={() => onDelete(line)} aria-label={`Hapus anggaran ${line.label}`} />
             </Tooltip>
             <span className="spacer" />
-            <Button
-              size="sm"
-              icon={Pencil}
-              onClick={() => onEdit(line)}
-            >
+            <Button size="sm" icon={Pencil} onClick={() => onEdit(line)}>
               Ubah batas
             </Button>
-            {showPayAction && (
-              <Button
-                variant="primary"
-                size="sm"
-                icon={Plus}
-                onClick={handleQuickRecord}
-              >
-                {line.kind === 'debt' ? 'Bayar hutang' : 'Catat pengeluaran'}
+            {(line.kind === 'expense' || !line.isPaidOff) && (
+              <Button variant="primary" size="sm" icon={Plus} onClick={handleQuickRecord}>
+                {isDebt ? 'Bayar hutang' : 'Catat pengeluaran'}
               </Button>
             )}
           </div>

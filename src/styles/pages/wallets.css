@@ -34,24 +34,13 @@
 .wallet-card::after {
   content: '';
   position: absolute;
-  left: 18px;
-  right: 18px;
-  top: 0;
+  inset: 0 18px auto;
   height: 2px;
   border-radius: 0 0 2px 2px;
   background: var(--c);
   opacity: 0;
   pointer-events: none;
   transition: opacity var(--dur-2);
-}
-@media (hover: hover) {
-  .wallet-card:hover::after {
-    opacity: 0.9;
-  }
-  .wallet-card:hover {
-    transform: translateY(-2px);
-    box-shadow: var(--shadow-md);
-  }
 }
 .wallet-card.archived {
   opacity: 0.6;
@@ -117,6 +106,13 @@
   transition: color var(--dur-2) var(--ease), border-color var(--dur-2) var(--ease), background-color var(--dur-2) var(--ease);
 }
 @media (hover: hover) {
+  .wallet-card:hover::after {
+    opacity: 0.9;
+  }
+  .wallet-card:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-md);
+  }
   .add-tile:hover {
     color: var(--accent-ink);
     border-color: var(--accent-line);
@@ -141,15 +137,13 @@
 @media print {
   .wallet-card {
     break-inside: avoid;
-    page-break-inside: avoid;
   }
 }
-
 
 /* Fokus keyboard pada kartu dompet */
 .wallet-card:focus-visible,
 .wallet-card:has(.stretch-trigger:focus-visible) {
-  outline: 2px solid var(--focus-border, var(--accent-ink));
+  outline: 2px solid var(--focus-border);
   outline-offset: -2px;
 }
 

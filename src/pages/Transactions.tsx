@@ -21,9 +21,9 @@ import {
   Handshake,
 } from '../lib/glyphs';
 import { useBooks, useToday } from '../hooks/useApp';
-import { useUI, confirm } from '../store/ui';
+import { useUI } from '../store/ui';
 import { canDuplicateTransaction, deleteTransactions, duplicateTransaction, childCount, SYS } from '../store/data';
-import { notify } from '../store/history';
+import { confirmDelete, notify } from '../store/history';
 import { matchesDebtPaymentBudget } from '../accounting/budgets';
 import type { Transaction, TxType } from '../accounting/types';
 import { formatDate, formatMoney, normalize, endOfMonth, DAYS, DAYS_SHORT, MONTHS_SHORT, parseISO, round2, isZero } from '../lib/format';
@@ -52,6 +52,16 @@ const KIND_TYPES: Record<Kind, TxType[] | null> = {
   journal: ['journal', 'opening'],
 };
 
+const KIND_OPTIONS = [
+  // Di ponsel hanya ikon (label tetap terbaca pembaca layar & muncul sebagai tooltip).
+  { value: 'all' as Kind, label: 'Semua', icon: LayoutGrid, title: 'Semua' },
+  { value: 'in' as Kind, label: 'Masuk', icon: ArrowDownLeft, title: 'Pemasukan' },
+  { value: 'out' as Kind, label: 'Keluar', icon: ArrowUpRight, title: 'Pengeluaran' },
+  { value: 'transfer' as Kind, label: 'Transfer', icon: ArrowLeftRight, title: 'Transfer' },
+  { value: 'debt' as Kind, label: 'Hutang/Piutang', icon: Handshake, title: 'Hutang & piutang' },
+  { value: 'journal' as Kind, label: 'Jurnal', icon: NotebookPen, title: 'Jurnal' },
+];
+
 const PAGE = 120;
 
 export default function Transactions() {
@@ -66,15 +76,15 @@ export default function Transactions() {
   const expCats = useCategoryOptions('expense');
   const revCats = useCategoryOptions('revenue');
 
-  const initialPeriod = (): PeriodValue => {
-    const m = params.get('bulan');
+  const periodForParams = (p: URLSearchParams): PeriodValue => {
+    const m = p.get('bulan');
     if (m) return { preset: 'month', from: m + '-01', to: endOfMonth(m + '-01') };
-    return resolvePreset(params.get('kategori') || params.get('akun') || params.get('jenis') ? 'all' : 'this_month', b.fyStartMonth, today);
+    return resolvePreset(p.get('kategori') || p.get('akun') || p.get('jenis') ? 'all' : 'this_month', b.fyStartMonth, today);
   };
 
   const [q, setQ] = useState('');
   const [kind, setKind] = useState<Kind>('all');
-  const [period, setPeriod] = useState<PeriodValue>(initialPeriod);
+  const [period, setPeriod] = useState<PeriodValue>(() => periodForParams(params));
   const [account, setAccount] = useState(params.get('akun') ?? '');
   const [category, setCategory] = useState(params.get('kategori') ?? '');
   const [debtPayFilter, setDebtPayFilter] = useState(params.get('jenis') === 'debt_payment');
@@ -92,31 +102,22 @@ export default function Transactions() {
   // Tautan masuk (rekening di bilah sisi, wawasan dasbor, rincian anggaran): ?akun, ?kategori, ?jenis, ?induk, ?bulan.
   useEffect(() => {
     const akun = params.get('akun') ?? '';
-    const kategori = params.get('kategori');
-    const jenis = params.get('jenis');
-    const induk = params.get('induk');
-    const bulan = params.get('bulan');
-    if (kategori !== null || jenis !== null || induk !== null || bulan !== null || akun !== account) {
+    const transient = ['kategori', 'jenis', 'induk', 'bulan'] as const;
+    const hasTransient = transient.some((k) => params.get(k) !== null);
+    if (hasTransient || akun !== account) {
       setQ('');
       setKind('all');
       setAccount(akun);
-      setCategory(kategori ?? '');
-      setDebtPayFilter(jenis === 'debt_payment');
-      setParentFilter(induk ?? '');
-      setPeriod(
-        bulan
-          ? { preset: 'month', from: bulan + '-01', to: endOfMonth(bulan + '-01') }
-          : resolvePreset(akun || kategori || jenis ? 'all' : 'this_month', b.fyStartMonth, today),
-      );
+      setCategory(params.get('kategori') ?? '');
+      setDebtPayFilter(params.get('jenis') === 'debt_payment');
+      setParentFilter(params.get('induk') ?? '');
+      setPeriod(periodForParams(params));
     }
-    if (kategori !== null || jenis !== null || induk !== null || bulan !== null)
+    if (hasTransient)
       setParams(
         (p) => {
           const n = new URLSearchParams(p);
-          n.delete('kategori');
-          n.delete('jenis');
-          n.delete('induk');
-          n.delete('bulan');
+          for (const k of transient) n.delete(k);
           return n;
         },
         { replace: true },
@@ -137,7 +138,7 @@ export default function Transactions() {
     );
   }, [account]);
 
-  const txById = useMemo(() => new Map(b.data.transactions.map((t) => [t.id, t])), [b]);
+  const txById = b.txById;
 
   const filtered = useMemo(() => {
     const types = KIND_TYPES[kind];
@@ -236,17 +237,13 @@ export default function Transactions() {
   const removeIds = async (ids: string[]) => {
     if (!ids.length) return;
     const kids = childCount(ids);
-    const ok = await confirm({
+    const ok = await confirmDelete({
       title: ids.length > 1 ? `Hapus ${ids.length} transaksi?` : 'Hapus transaksi ini?',
       message: kids ? `Termasuk ${kids} pembayaran hutang/piutang terkait. Tindakan ini dapat diurungkan.` : 'Jurnal terkait ikut dihapus dari buku besar. Tindakan ini dapat diurungkan.',
-      confirmLabel: 'Hapus',
-      tone: 'danger',
+      run: () => deleteTransactions(ids),
+      notice: ids.length > 1 ? `${ids.length} transaksi dihapus` : 'Transaksi dihapus',
     });
-    if (!ok) return;
-    const hid = deleteTransactions(ids);
-    if (!hid) return; // sebagian berada di periode terkunci — pilihan dipertahankan
-    setSelected(new Set());
-    notify(ids.length > 1 ? `${ids.length} transaksi dihapus` : 'Transaksi dihapus', hid, { tone: 'danger' });
+    if (ok) setSelected(new Set());
   };
 
   const duplicate = (t: Transaction, date?: string) => {
@@ -343,6 +340,7 @@ export default function Transactions() {
   const selTotal = useMemo(() => [...selected].reduce((s, id) => s + (txById.get(id)?.amount ?? 0), 0), [selected, txById]);
   const allSel = visible.length > 0 && visible.every((t) => selected.has(t.id));
   const someSel = selected.size > 0 && !allSel;
+  const inSelect = selectMode || selected.size > 0;
 
   const catOptions = useMemo(() => [{ value: '', label: 'Semua kategori' }, ...expCats, ...revCats], [expCats, revCats]);
   const accOptions = useMemo(() => [{ value: '', label: 'Semua akun' }, ...walletOpts.map((w) => ({ ...w, sub: undefined }))], [walletOpts]);
@@ -382,37 +380,15 @@ export default function Transactions() {
         </div>
       </div>
 
-      <div className={`card tx-card${selectMode || selected.size > 0 ? ' select-mode' : ''}`} ref={listRef}>
+      <div className={`card tx-card${inSelect ? ' select-mode' : ''}`} ref={listRef}>
         <div className="list-toolbar">
           <div className="lt-row">
             <div className="fb-search">
-              <TextInput
-                ref={searchRef}
-                value={q}
-                onChange={setQ}
-                icon={Search}
-                placeholder="Cari keterangan, kategori, nominal, nomor bukti…"
-                clearable
-                sunken
-              />
+              <TextInput ref={searchRef} value={q} onChange={setQ} icon={Search} placeholder="Cari keterangan, kategori, nominal, nomor bukti…" clearable sunken />
             </div>
           </div>
           <div className="lt-row">
-            <Segmented
-              size="sm"
-              className="tx-type-seg"
-              value={kind}
-              onChange={setKind}
-              options={[
-                // Di ponsel hanya ikon (label tetap terbaca pembaca layar & muncul sebagai tooltip).
-                { value: 'all', label: 'Semua', icon: LayoutGrid, title: 'Semua' },
-                { value: 'in', label: 'Masuk', icon: ArrowDownLeft, title: 'Pemasukan' },
-                { value: 'out', label: 'Keluar', icon: ArrowUpRight, title: 'Pengeluaran' },
-                { value: 'transfer', label: 'Transfer', icon: ArrowLeftRight, title: 'Transfer' },
-                { value: 'debt', label: 'Hutang/Piutang', icon: Handshake, title: 'Hutang & piutang' },
-                { value: 'journal', label: 'Jurnal', icon: NotebookPen, title: 'Jurnal' },
-              ]}
-            />
+            <Segmented size="sm" className="tx-type-seg" value={kind} onChange={setKind} options={KIND_OPTIONS} />
             <div className="lt-filters">
               <div className="lt-date">
                 <Select compact value={account} onChange={setAccount} options={accOptions} placeholder="Semua akun" width={260} />
@@ -477,15 +453,15 @@ export default function Transactions() {
               <button
                 type="button"
                 className="tx-select-toggle"
-                aria-pressed={selectMode || selected.size > 0}
+                aria-pressed={inSelect}
                 onClick={() => {
-                  if (selectMode || selected.size > 0) {
+                  if (inSelect) {
                     setSelectMode(false);
                     setSelected(new Set());
                   } else setSelectMode(true);
                 }}
               >
-                {selectMode || selected.size > 0 ? 'Selesai' : 'Pilih'}
+                {inSelect ? 'Selesai' : 'Pilih'}
               </button>
             </div>
             {groups.map((g) => {

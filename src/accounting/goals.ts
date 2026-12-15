@@ -23,16 +23,7 @@ export interface GoalProgress {
   status: GoalStatus;
 }
 
-const linkedAccountIds = (b: Books, g: Goal): string[] => {
-  const seen = new Set<string>();
-  const valid: string[] = [];
-  for (const id of g.accountIds) {
-    if (seen.has(id) || !b.acc.has(id)) continue;
-    seen.add(id);
-    valid.push(id);
-  }
-  return valid;
-};
+const linkedAccountIds = (b: Books, g: Goal): string[] => [...new Set(g.accountIds)].filter((id) => b.acc.has(id));
 
 const linkedBalance = (b: Books, ids: string[], to: string) => {
   const m = balancesAt(b, to);

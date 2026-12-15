@@ -99,11 +99,12 @@ export function positionAt(b: Books, to: string): Position {
     const g = SUBTYPE_META[a.subtype].group;
     if (a.type === 'asset') {
       const sv = a.subtype === 'accum_depreciation' ? -v : v;
+      const isCash = b.cashIds.has(a.id);
       assets += sv;
       if (g === 'Aset Lancar') currentAssets += sv;
-      if (CASH_SUBTYPES.includes(a.subtype)) cash += sv;
+      if (isCash) cash += sv;
       if (a.subtype === 'receivable') receivables += sv;
-      if (CASH_SUBTYPES.includes(a.subtype) || a.subtype === 'receivable' || a.subtype === 'investment') quick += sv;
+      if (isCash || a.subtype === 'receivable' || a.subtype === 'investment') quick += sv;
     } else if (a.type === 'liability') {
       liabilities += v;
       if (g === 'Liabilitas Jangka Pendek') currentLiabilities += v;
@@ -156,11 +157,13 @@ export interface DebtInfo {
   lastPayment?: string;
 }
 
+const DEBT_STATUS_RANK: Record<DebtStatus, number> = { overdue: 0, due_soon: 1, active: 2, paid: 3 };
+
 export function debtInfos(data: AppData, asOf = todayISO()): DebtInfo[] {
   const children = new Map<string, Transaction[]>();
   for (const t of data.transactions) {
+    if (t.date > asOf) continue;
     if (t.parentId && (t.type === 'payable_pay' || t.type === 'receivable_collect' || t.type === 'receivable_writeoff')) {
-      if (t.date > asOf) continue;
       const arr = children.get(t.parentId) ?? [];
       arr.push(t);
       children.set(t.parentId, arr);
@@ -168,18 +171,23 @@ export function debtInfos(data: AppData, asOf = todayISO()): DebtInfo[] {
   }
   const out: DebtInfo[] = [];
   for (const t of data.transactions) {
-    if (t.type !== 'payable_new' && t.type !== 'receivable_new') continue;
-    if (t.date > asOf) continue;
+    if ((t.type !== 'payable_new' && t.type !== 'receivable_new') || t.date > asOf) continue;
     const pays = (children.get(t.id) ?? []).sort((a, b) => (a.date < b.date ? -1 : 1));
-    const paid = round2(pays.filter((p) => p.type !== 'receivable_writeoff').reduce((s, p) => s + p.amount, 0));
-    const interest = round2(pays.reduce((s, p) => s + (p.interest || 0), 0));
-    const writtenOff = round2(pays.filter((p) => p.type === 'receivable_writeoff').reduce((s, p) => s + p.amount, 0));
+    let paid = 0;
+    let interest = 0;
+    let writtenOff = 0;
+    for (const p of pays) {
+      if (p.type === 'receivable_writeoff') writtenOff += p.amount;
+      else paid += p.amount;
+      interest += p.interest || 0;
+    }
+    paid = round2(paid);
+    interest = round2(interest);
+    writtenOff = round2(writtenOff);
     const remaining = round2(t.amount - paid - writtenOff);
     const daysToDue = t.dueDate ? daysBetween(asOf, t.dueDate) : null;
-    let status: DebtStatus = 'active';
-    if (remaining <= 0.005) status = 'paid';
-    else if (daysToDue !== null && daysToDue < 0) status = 'overdue';
-    else if (daysToDue !== null && daysToDue <= 7) status = 'due_soon';
+    const status: DebtStatus =
+      remaining <= 0.005 ? 'paid' : daysToDue !== null && daysToDue < 0 ? 'overdue' : daysToDue !== null && daysToDue <= 7 ? 'due_soon' : 'active';
     out.push({
       tx: t,
       kind: t.type === 'payable_new' ? 'payable' : 'receivable',
@@ -193,8 +201,5 @@ export function debtInfos(data: AppData, asOf = todayISO()): DebtInfo[] {
       lastPayment: pays.length ? pays[pays.length - 1].date : undefined,
     });
   }
-  return out.sort((a, b) => {
-    const rank = (s: DebtStatus) => ({ overdue: 0, due_soon: 1, active: 2, paid: 3 })[s];
-    return rank(a.status) - rank(b.status) || (a.tx.dueDate ?? '9999').localeCompare(b.tx.dueDate ?? '9999');
-  });
+  return out.sort((a, b) => DEBT_STATUS_RANK[a.status] - DEBT_STATUS_RANK[b.status] || (a.tx.dueDate ?? '9999').localeCompare(b.tx.dueDate ?? '9999'));
 }

@@ -20,7 +20,7 @@ import {
 } from '../lib/format';
 import { isImeComposing, isTypingTarget, layerCount } from '../lib/layers';
 import { PageHeader } from '../components/layout/Page';
-import { Badge, Button, EmptyState, IconTile, Money } from '../components/ui/primitives';
+import { Badge, Button, EmptyState, IconTile, Money, SummaryStrip } from '../components/ui/primitives';
 import { Segmented } from '../components/ui/Segmented';
 import { isWeekend, monthMatrix, weekDays } from '../lib/week';
 import { TxRow } from '../components/tx/TxRow';
@@ -122,6 +122,8 @@ export default function CalendarPage() {
     setSel(m.slice(0, 7) === today.slice(0, 7) ? today : m);
   };
 
+  const shiftPeriod = (n: number) => (view === 'year' ? setMonth(addMonths(month, n * 12)) : shiftMonth(n));
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (isImeComposing(e) || layerCount() > 0 || isTypingTarget(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -131,12 +133,10 @@ export default function CalendarPage() {
         moveSel(addDays(sel, map[e.key]));
       } else if (e.key === 'PageUp' || e.key === '[') {
         e.preventDefault();
-        if (view === 'year') setMonth(addMonths(month, -12));
-        else shiftMonth(-1);
+        shiftPeriod(-1);
       } else if (e.key === 'PageDown' || e.key === ']') {
         e.preventDefault();
-        if (view === 'year') setMonth(addMonths(month, 12));
-        else shiftMonth(1);
+        shiftPeriod(1);
       } else if (e.key.toLowerCase() === 't') {
         e.preventDefault();
         moveSel(today);
@@ -153,7 +153,7 @@ export default function CalendarPage() {
 
   const selAgg = byDay.get(sel);
   const selDues = dues.get(sel) ?? [];
-  const txById = useMemo(() => new Map(b.data.transactions.map((t) => [t.id, t])), [b]);
+  const selDate = parseISO(sel);
   const m = parseISO(month);
 
   return (
@@ -186,10 +186,10 @@ export default function CalendarPage() {
           {view === 'month' ? `${MONTHS[m.getMonth()]} ${m.getFullYear()}` : m.getFullYear()}
         </h2>
         <div className="month-switch">
-          <button type="button" className="ms-btn" onClick={() => (view === 'year' ? setMonth(addMonths(month, -12)) : shiftMonth(-1))} aria-label={view === 'year' ? 'Tahun sebelumnya' : 'Bulan sebelumnya'}>
+          <button type="button" className="ms-btn" onClick={() => shiftPeriod(-1)} aria-label={view === 'year' ? 'Tahun sebelumnya' : 'Bulan sebelumnya'}>
             <ChevronLeft />
           </button>
-          <button type="button" className="ms-btn" onClick={() => (view === 'year' ? setMonth(addMonths(month, 12)) : shiftMonth(1))} aria-label={view === 'year' ? 'Tahun berikutnya' : 'Bulan berikutnya'}>
+          <button type="button" className="ms-btn" onClick={() => shiftPeriod(1)} aria-label={view === 'year' ? 'Tahun berikutnya' : 'Bulan berikutnya'}>
             <ChevronRight />
           </button>
         </div>
@@ -296,9 +296,9 @@ export default function CalendarPage() {
                 <div className="cs-head">
                   <div className="cs-daybig">{Number(sel.slice(8))}</div>
                   <div className="grow">
-                    <div className="cs-dname">{DAYS[parseISO(sel).getDay()]}</div>
+                    <div className="cs-dname">{DAYS[selDate.getDay()]}</div>
                     <div className="muted fs-sm">
-                      {MONTHS[parseISO(sel).getMonth()]} {sel.slice(0, 4)}
+                      {MONTHS[selDate.getMonth()]} {sel.slice(0, 4)}
                     </div>
                   </div>
                   {sel === today && <Badge tone="accent">Hari ini</Badge>}
@@ -337,7 +337,7 @@ export default function CalendarPage() {
                   {selAgg?.txs.length ? (
                     <div className="tx-list compact-list">
                       {selAgg.txs.map((t) => (
-                        <TxRow key={t.id} tx={t} acc={b.acc} parent={t.parentId ? txById.get(t.parentId) : undefined} onOpen={editTx} />
+                        <TxRow key={t.id} tx={t} acc={b.acc} parent={t.parentId ? b.txById.get(t.parentId) : undefined} onOpen={editTx} />
                       ))}
                     </div>
                   ) : (
@@ -392,24 +392,14 @@ function YearView({
   const level = (v: number) => (v <= 0 ? 0 : stats.max ? Math.min(4, Math.max(1, Math.ceil(Math.sqrt(v / stats.max) * 4))) : 0);
   return (
     <div className="stack">
-      <div className="sum-strip">
-        <div>
-          <span>Pemasukan {year}</span>
-          <Money value={stats.inc} className="pos" />
-        </div>
-        <div>
-          <span>Pengeluaran {year}</span>
-          <Money value={stats.exp} />
-        </div>
-        <div>
-          <span>Selisih</span>
-          <Money value={stats.inc - stats.exp} tone="auto" sign="always" />
-        </div>
-        <div>
-          <span>Rata-rata / bulan</span>
-          <Money value={stats.exp / 12} />
-        </div>
-      </div>
+      <SummaryStrip
+        items={[
+          { label: `Pemasukan ${year}`, money: stats.inc, className: 'pos' },
+          { label: `Pengeluaran ${year}`, money: stats.exp },
+          { label: 'Selisih', money: stats.inc - stats.exp, tone: 'auto', sign: 'always' },
+          { label: 'Rata-rata / bulan', money: stats.exp / 12 },
+        ]}
+      />
       <div className="year-grid">
         {MONTHS.map((mn, mi) => {
           const first = `${year}-${String(mi + 1).padStart(2, '0')}-01`;

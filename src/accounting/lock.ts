@@ -28,77 +28,6 @@ const ASSET_BOOK_KEYS: (keyof FixedAsset)[] = [
   'paidFromAccountId',
 ];
 
-function txViolations(prev: Transaction[], next: Transaction[], lock: string): LockViolation[] {
-  const out: LockViolation[] = [];
-  const locked = (d?: string) => isLocked(d, lock);
-  const before = new Map(prev.map((t) => [t.id, t]));
-  const seen = new Set<string>();
-  for (const t of next) {
-    seen.add(t.id);
-    const o = before.get(t.id);
-    if (o === t) continue;
-    if (!o) {
-      if (locked(t.date)) out.push({ kind: 'tx', ref: t.ref, date: t.date });
-    } else if (locked(o.date) || locked(t.date)) {
-      out.push({ kind: 'tx', ref: o.ref || t.ref, date: locked(o.date) ? o.date : t.date });
-    }
-  }
-  for (const o of prev) if (!seen.has(o.id) && locked(o.date)) out.push({ kind: 'tx', ref: o.ref, date: o.date });
-  return out;
-}
-
-function assetViolations(prev: FixedAsset[], next: FixedAsset[], lock: string): LockViolation[] {
-  const out: LockViolation[] = [];
-  const locked = (d?: string) => isLocked(d, lock);
-  const before = new Map(prev.map((a) => [a.id, a]));
-  const seen = new Set<string>();
-  for (const a of next) {
-    seen.add(a.id);
-    const o = before.get(a.id);
-    if (o === a) continue;
-    if (!o) {
-      if (locked(a.acquisitionDate)) out.push({ kind: 'asset', ref: a.ref, date: a.acquisitionDate });
-      continue;
-    }
-    // Perubahan nilai/umur aset yang sudah diperoleh di periode terkunci mengubah jurnal di periode itu.
-    const bookChanged = ASSET_BOOK_KEYS.some((k) => o[k] !== a[k]);
-    if (bookChanged && (locked(o.acquisitionDate) || locked(a.acquisitionDate)))
-      out.push({ kind: 'asset', ref: o.ref, date: locked(o.acquisitionDate) ? o.acquisitionDate : a.acquisitionDate });
-    const od = o.disposal;
-    const nd = a.disposal;
-    const disposalChanged = od?.date !== nd?.date || od?.proceeds !== nd?.proceeds || od?.accountId !== nd?.accountId;
-    if (disposalChanged && (locked(od?.date) || locked(nd?.date)))
-      out.push({ kind: 'asset', ref: o.ref, date: (locked(od?.date) ? od?.date : nd?.date) ?? a.acquisitionDate });
-  }
-  for (const o of prev) if (!seen.has(o.id) && locked(o.acquisitionDate)) out.push({ kind: 'asset', ref: o.ref, date: o.acquisitionDate });
-  return out;
-}
-
-/** Apakah akun dipakai oleh transaksi/aset yang bertanggal pada atau sebelum tanggal kunci. */
-function usedInLocked(data: AppData, id: string, lock: string): boolean {
-  const originById = new Map(data.transactions.map((t) => [t.id, t]));
-  for (const t of data.transactions) {
-    if (!isLocked(t.date, lock)) continue;
-    if (t.accountId === id || t.toAccountId === id || t.categoryId === id || t.debtAccountId === id) return true;
-    if (t.lines?.some((l) => l.accountId === id)) return true;
-    // pembayaran hutang/piutang memakai akun kontrol milik transaksi induknya
-    if (t.parentId && originById.get(t.parentId)?.debtAccountId === id) return true;
-  }
-  for (const a of data.assets) {
-    if (isLocked(a.acquisitionDate, lock) && (a.accountId === id || a.paidFromAccountId === id)) return true;
-    if (a.disposal && isLocked(a.disposal.date, lock) && a.disposal.accountId === id) return true;
-  }
-  for (const it of data.stockItems ?? []) {
-    if (it.inventoryAccountId === id || it.cogsAccountId === id || it.revenueAccountId === id) {
-      if ((data.stockMoves ?? []).some((m) => m.itemId === it.id && isLocked(m.date, lock))) return true;
-    }
-  }
-  for (const m of data.stockMoves ?? []) {
-    if (isLocked(m.date, lock) && (m.walletAccountId === id || m.payableAccountId === id)) return true;
-  }
-  return false;
-}
-
 const STOCK_BOOK_KEYS: (keyof StockMove)[] = [
   'date',
   'type',
@@ -114,25 +43,75 @@ const STOCK_BOOK_KEYS: (keyof StockMove)[] = [
   'batchId',
 ];
 
-function stockViolations(prev: StockMove[], next: StockMove[], lock: string): LockViolation[] {
+function diffViolations<T extends { id: string; ref: string }>(
+  prev: T[],
+  next: T[],
+  lock: string,
+  kind: LockViolation['kind'],
+  dateOf: (x: T) => string,
+  onModified: (o: T, n: T, locked: (d?: string) => boolean, push: (ref: string, date: string) => void) => void,
+): LockViolation[] {
   const out: LockViolation[] = [];
   const locked = (d?: string) => isLocked(d, lock);
-  const before = new Map(prev.map((m) => [m.id, m]));
+  const push = (ref: string, date: string) => out.push({ kind, ref, date });
+  const before = new Map(prev.map((x) => [x.id, x]));
   const seen = new Set<string>();
-  for (const m of next) {
-    seen.add(m.id);
-    const o = before.get(m.id);
-    if (o === m) continue;
+  for (const n of next) {
+    seen.add(n.id);
+    const o = before.get(n.id);
+    if (o === n) continue;
     if (!o) {
-      if (locked(m.date)) out.push({ kind: 'stock', ref: m.ref, date: m.date });
-      continue;
+      if (locked(dateOf(n))) push(n.ref, dateOf(n));
+    } else {
+      onModified(o, n, locked, push);
     }
-    const changed = STOCK_BOOK_KEYS.some((k) => o[k] !== m[k]);
-    if (changed && (locked(o.date) || locked(m.date)))
-      out.push({ kind: 'stock', ref: o.ref || m.ref, date: locked(o.date) ? o.date : m.date });
   }
-  for (const o of prev) if (!seen.has(o.id) && locked(o.date)) out.push({ kind: 'stock', ref: o.ref, date: o.date });
+  for (const o of prev) if (!seen.has(o.id) && locked(dateOf(o))) push(o.ref, dateOf(o));
   return out;
+}
+
+const txViolations = (prev: Transaction[], next: Transaction[], lock: string) =>
+  diffViolations(prev, next, lock, 'tx', (t) => t.date, (o, t, locked, push) => {
+    if (locked(o.date) || locked(t.date)) push(o.ref || t.ref, locked(o.date) ? o.date : t.date);
+  });
+
+const assetViolations = (prev: FixedAsset[], next: FixedAsset[], lock: string) =>
+  diffViolations(prev, next, lock, 'asset', (a) => a.acquisitionDate, (o, a, locked, push) => {
+    if (ASSET_BOOK_KEYS.some((k) => o[k] !== a[k]) && (locked(o.acquisitionDate) || locked(a.acquisitionDate)))
+      push(o.ref, locked(o.acquisitionDate) ? o.acquisitionDate : a.acquisitionDate);
+    const od = o.disposal;
+    const nd = a.disposal;
+    const disposalChanged = od?.date !== nd?.date || od?.proceeds !== nd?.proceeds || od?.accountId !== nd?.accountId;
+    if (disposalChanged && (locked(od?.date) || locked(nd?.date)))
+      push(o.ref, (locked(od?.date) ? od?.date : nd?.date) ?? a.acquisitionDate);
+  });
+
+const stockViolations = (prev: StockMove[], next: StockMove[], lock: string) =>
+  diffViolations(prev, next, lock, 'stock', (m) => m.date, (o, m, locked, push) => {
+    if (STOCK_BOOK_KEYS.some((k) => o[k] !== m[k]) && (locked(o.date) || locked(m.date)))
+      push(o.ref || m.ref, locked(o.date) ? o.date : m.date);
+  });
+
+/** Apakah akun dipakai oleh transaksi/aset yang bertanggal pada atau sebelum tanggal kunci. */
+function usedInLocked(data: AppData, id: string, lock: string): boolean {
+  const originById = new Map(data.transactions.map((t) => [t.id, t]));
+  for (const t of data.transactions) {
+    if (!isLocked(t.date, lock)) continue;
+    if (t.accountId === id || t.toAccountId === id || t.categoryId === id || t.debtAccountId === id) return true;
+    if (t.lines?.some((l) => l.accountId === id)) return true;
+    // pembayaran hutang/piutang memakai akun kontrol milik transaksi induknya
+    if (t.parentId && originById.get(t.parentId)?.debtAccountId === id) return true;
+  }
+  for (const a of data.assets) {
+    if (isLocked(a.acquisitionDate, lock) && (a.accountId === id || a.paidFromAccountId === id)) return true;
+    if (a.disposal && isLocked(a.disposal.date, lock) && a.disposal.accountId === id) return true;
+  }
+  const lockedMoves = (data.stockMoves ?? []).filter((m) => isLocked(m.date, lock));
+  for (const it of data.stockItems ?? []) {
+    if ((it.inventoryAccountId === id || it.cogsAccountId === id || it.revenueAccountId === id) && lockedMoves.some((m) => m.itemId === it.id))
+      return true;
+  }
+  return lockedMoves.some((m) => m.walletAccountId === id || m.payableAccountId === id);
 }
 
 /**

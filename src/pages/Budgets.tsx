@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { enter } from '../lib/motion';
 import {
   CalendarClock,
@@ -42,7 +42,18 @@ import '../styles/pages/budgets.css';
 
 /** Batas perencanaan ke depan pada pemilih bulan halaman Anggaran. */
 const PLAN_AHEAD_MONTHS = 12;
-const STATUS_META = BUDGET_STATUS_META;
+
+function BudgetSectionHead({ title, sub, action }: { title: string; sub: ReactNode; action?: ReactNode }) {
+  return (
+    <div className="section-head">
+      <div className="sh-text">
+        <h2>{title}</h2>
+        <span className="muted">{sub}</span>
+      </div>
+      {action}
+    </div>
+  );
+}
 
 export default function Budgets() {
   const b = useBooks();
@@ -91,11 +102,11 @@ export default function Budgets() {
 
   const openEditFor = (l: BudgetLine) => {
     const scope: BudgetScope = l.source === 'month' ? 'only' : 'onward';
-    if (l.kind === 'debt') {
-      setEdit({ kind: 'debt', debtId: l.debtId ?? '__all__', amount: l.budget, lockedKind: true, scope });
-    } else {
-      setEdit({ kind: 'expense', categoryId: l.categoryId, amount: l.budget, lockedKind: true, scope });
-    }
+    setEdit(
+      l.kind === 'debt'
+        ? { kind: 'debt', debtId: l.debtId ?? '__all__', amount: l.budget, lockedKind: true, scope }
+        : { kind: 'expense', categoryId: l.categoryId, amount: l.budget, lockedKind: true, scope },
+    );
   };
 
   const removeBudget = (l: BudgetLine, scope: BudgetScope) => {
@@ -108,16 +119,16 @@ export default function Budgets() {
   };
 
   const totalUsed = sum.totalBudget ? sum.totalActual / sum.totalBudget : 0;
-  const ringColor =
-    sum.totalBudget && totalUsed > 1
-      ? 'var(--neg)'
-      : sum.totalBudget && totalUsed > pace + 0.1
-        ? 'var(--warn)'
-        : 'var(--bar-accent)';
+  const ringColor = sum.totalBudget && totalUsed > 1 ? 'var(--neg)' : sum.totalBudget && totalUsed > pace + 0.1 ? 'var(--warn)' : 'var(--bar-accent)';
+  const perDayText = isFuture
+    ? formatMoney(Math.floor(sum.totalBudget / totalDays))
+    : isCur && daysLeft > 0
+      ? formatMoney(Math.floor(Math.max(0, sum.remaining) / daysLeft))
+      : '—';
 
   const renderCard = (l: BudgetLine, i: number) => {
     const st = budgetStatus(l.used, pace);
-    const sm = STATUS_META[st];
+    const sm = BUDGET_STATUS_META[st];
     const barColor = st === 'over' ? 'var(--neg)' : st === 'warn' ? 'var(--warn)' : l.color;
     const paidInactive = l.kind === 'debt' && !l.activeInPeriod;
 
@@ -144,23 +155,10 @@ export default function Budgets() {
                 { label: 'Lihat rincian', icon: Eye, onSelect: () => setDetailKey(l.key) },
                 { label: 'Ubah batas', icon: Pencil, onSelect: () => openEditFor(l) },
                 { separator: true },
-                {
-                  label: 'Hapus anggaran',
-                  icon: Trash2,
-                  danger: true,
-                  onSelect: () => setRemoving(l),
-                },
+                { label: 'Hapus anggaran', icon: Trash2, danger: true, onSelect: () => setRemoving(l) },
               ]}
               trigger={(p) => (
-                <button
-                  type="button"
-                  className="tb-btn"
-                  ref={p.ref}
-                  onClick={p.onClick}
-                  aria-expanded={p['aria-expanded']}
-                  aria-haspopup={p['aria-haspopup']}
-                  aria-label={`Menu anggaran ${l.label}`}
-                >
+                <button type="button" className="tb-btn" {...p} aria-label={`Menu anggaran ${l.label}`}>
                   <Ellipsis />
                 </button>
               )}
@@ -169,17 +167,11 @@ export default function Budgets() {
         </div>
         <div className="bc-badges">
           {isFuture ? (
-            <Badge tone="info" icon={CalendarClock}>
-              Direncanakan
-            </Badge>
+            <Badge tone="info" icon={CalendarClock}>Direncanakan</Badge>
           ) : l.kind === 'debt' && l.isPaidOff ? (
-            <Badge tone="pos" icon={CircleCheck}>
-              Lunas
-            </Badge>
+            <Badge tone="pos" icon={CircleCheck}>Lunas</Badge>
           ) : (
-            <Badge tone={sm.tone} icon={sm.icon}>
-              {sm.label}
-            </Badge>
+            <Badge tone={sm.tone} icon={sm.icon}>{sm.label}</Badge>
           )}
           {l.kind === 'debt' && !l.debtId && <Badge>Semua hutang</Badge>}
           {l.source === 'month' && <Badge tone="accent">Khusus {formatMonth(month, true)}</Badge>}
@@ -272,31 +264,16 @@ export default function Budgets() {
               <div className="bh-side">
                 <div>
                   <span className="muted">{isFuture ? 'Batas per hari' : 'Sisa per hari'}</span>
-                  <strong className="num money-val">
-                    {isFuture
-                      ? formatMoney(Math.floor(sum.totalBudget / totalDays))
-                      : isCur && daysLeft > 0
-                        ? formatMoney(Math.floor(Math.max(0, sum.remaining) / daysLeft))
-                        : '—'}
-                  </strong>
+                  <strong className="num money-val">{perDayText}</strong>
                   <span className="muted bh-hint">
                     {isCur ? `${daysLeft} hari tersisa` : isFuture ? `${totalDays} hari` : 'Periode selesai'}
                   </span>
                 </div>
                 <div>
-                  {isFuture ? (
-                    <>
-                      <span className="muted">Jumlah anggaran</span>
-                      <strong>{sum.activeCount}</strong>
-                    </>
-                  ) : (
-                    <>
-                      <span className="muted">{sum.hasDebt ? 'Anggaran melebihi' : 'Kategori melebihi'}</span>
-                      <strong className={sum.overCount ? 'neg' : 'pos'}>
-                        {sum.overCount} dari {sum.activeCount}
-                      </strong>
-                    </>
-                  )}
+                  <span className="muted">{isFuture ? 'Jumlah anggaran' : sum.hasDebt ? 'Anggaran melebihi' : 'Kategori melebihi'}</span>
+                  <strong className={isFuture ? undefined : sum.overCount ? 'neg' : 'pos'}>
+                    {isFuture ? sum.activeCount : `${sum.overCount} dari ${sum.activeCount}`}
+                  </strong>
                 </div>
               </div>
             </div>
@@ -312,42 +289,44 @@ export default function Budgets() {
 
           {expLines.length > 0 && (
             <section className="budget-section">
-              <div className="section-head">
-                <div className="sh-text">
-                  <h2>Anggaran pengeluaran</h2>
-                  <span className="muted">
+              <BudgetSectionHead
+                title="Anggaran pengeluaran"
+                sub={
+                  <>
                     <span className="money-val">{formatMoney(sum.expenseActual)}</span> dari{' '}
                     <span className="money-val">{formatMoney(sum.expenseBudget)}</span>
-                  </span>
-                </div>
-                <Button size="sm" icon={Plus} collapse onClick={() => setEdit({ kind: 'expense' })}>
-                  Tambah pengeluaran
-                </Button>
-              </div>
+                  </>
+                }
+                action={
+                  <Button size="sm" icon={Plus} collapse onClick={() => setEdit({ kind: 'expense' })}>
+                    Tambah pengeluaran
+                  </Button>
+                }
+              />
               <div className="budget-grid">{expLines.map((l, i) => renderCard(l, i))}</div>
             </section>
           )}
 
           {(debtLines.length > 0 || activePayableCount > 0) && (
             <section className="budget-section">
-              <div className="section-head">
-                <div className="sh-text">
-                  <h2>Anggaran pembayaran hutang</h2>
-                  <span className="muted">
-                    {debtLines.length > 0 ? (
-                      <>
-                        Pokok &amp; bunga · <span className="money-val">{formatMoney(sum.debtActual)}</span> dari{' '}
-                        <span className="money-val">{formatMoney(sum.debtBudget)}</span>
-                      </>
-                    ) : (
-                      `${activePayableCount} hutang aktif belum dianggarkan`
-                    )}
-                  </span>
-                </div>
-                <Button size="sm" icon={Handshake} collapse onClick={() => setEdit({ kind: 'debt' })}>
-                  Tambah anggaran hutang
-                </Button>
-              </div>
+              <BudgetSectionHead
+                title="Anggaran pembayaran hutang"
+                sub={
+                  debtLines.length > 0 ? (
+                    <>
+                      Pokok &amp; bunga · <span className="money-val">{formatMoney(sum.debtActual)}</span> dari{' '}
+                      <span className="money-val">{formatMoney(sum.debtBudget)}</span>
+                    </>
+                  ) : (
+                    `${activePayableCount} hutang aktif belum dianggarkan`
+                  )
+                }
+                action={
+                  <Button size="sm" icon={Handshake} collapse onClick={() => setEdit({ kind: 'debt' })}>
+                    Tambah anggaran hutang
+                  </Button>
+                }
+              />
               {debtLines.length === 0 ? (
                 <div className="card budget-prompt">
                   <IconTile icon={Handshake} color="var(--tone-payable)" />
@@ -380,19 +359,19 @@ export default function Budgets() {
       )}
 
       <section id="target" className="goals-section">
-        <div className="section-head">
-          <div className="sh-text">
-            <h2>Target tabungan</h2>
-            <span className="muted">
-              {goalList.length
-                ? `${goalList.filter((p) => p.status === 'done').length} dari ${goalList.length} tercapai`
-                : 'Dihitung dari saldo dompet yang ditautkan'}
-            </span>
-          </div>
-          <Button size="sm" icon={Plus} collapse onClick={goalModal.openNew}>
-            Tambah target
-          </Button>
-        </div>
+        <BudgetSectionHead
+          title="Target tabungan"
+          sub={
+            goalList.length
+              ? `${goalList.filter((p) => p.status === 'done').length} dari ${goalList.length} tercapai`
+              : 'Dihitung dari saldo dompet yang ditautkan'
+          }
+          action={
+            <Button size="sm" icon={Plus} collapse onClick={goalModal.openNew}>
+              Tambah target
+            </Button>
+          }
+        />
         {goalList.length === 0 ? (
           <div className="card">
             <EmptyState
@@ -421,14 +400,14 @@ export default function Budgets() {
 
       {unbudgeted.length > 0 && (
         <section className="budget-section">
-          <div className="section-head">
-            <div className="sh-text">
-              <h2>Pengeluaran tanpa anggaran</h2>
-              <span className="muted">
+          <BudgetSectionHead
+            title="Pengeluaran tanpa anggaran"
+            sub={
+              <>
                 Total bulan ini <span className="num money-val">{formatMoney(unbudgeted.reduce((s, x) => s + x.v, 0))}</span>
-              </span>
-            </div>
-          </div>
+              </>
+            }
+          />
           <div className="card unbudgeted-list">
             {unbudgeted.map((x) => (
               <div key={x.a.id} className="unbudgeted-row">

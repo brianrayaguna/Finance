@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import {
   Plus,
   Package,
@@ -21,8 +21,8 @@ import {
   updatePurchaseOrder,
   useData,
 } from '../store/data';
-import { confirm, toast } from '../store/ui';
-import { notify } from '../store/history';
+import { toast } from '../store/ui';
+import { confirmDelete, notify } from '../store/history';
 import { DEFAULT_LOCATION_ID, computeStock, inventoryValue, itemQty, lowStockItems, stockHealth, stockMarginPct } from '../accounting/stock';
 import type { PurchaseOrder, StockItem, StockMoveType } from '../accounting/types';
 import { formatDate, formatMoney } from '../lib/format';
@@ -46,6 +46,35 @@ const PO_STATUS: Record<PurchaseOrder['status'], { label: string; tone?: 'pos' |
   cancelled: { label: 'Dibatalkan' },
 };
 
+const HEALTH_BADGE = { out: ['neg', 'Habis'], low: ['warn', 'Rendah'], ok: ['pos', 'Aman'] } as const;
+const MOVE_LABEL = { in: 'Masuk', out: 'Keluar', transfer: 'Transfer' } as const;
+
+const menuTrigger: Parameters<typeof Menu>[0]['trigger'] = (p) => (
+  <button type="button" className="tb-btn" {...p} aria-label="Menu">
+    <Ellipsis />
+  </button>
+);
+
+function StockTable({ label, cols, children }: { label: string; cols: [string, string?][]; children: ReactNode }) {
+  return (
+    <TableWrap label={label}>
+      <table className="table table-responsive-cards">
+        <thead>
+          <tr>
+            {cols.map(([text, cls], i) => (
+              <th key={i} className={cls}>
+                {text}
+              </th>
+            ))}
+            <th className="col-menu" />
+          </tr>
+        </thead>
+        <tbody>{children}</tbody>
+      </table>
+    </TableWrap>
+  );
+}
+
 export default function Stock() {
   const data = useData((s) => s.data);
   const [tab, setTab] = useState<Tab>('items');
@@ -67,6 +96,7 @@ export default function Stock() {
   const catMap = useMemo(() => new Map(cats.map((c) => [c.id, c])), [cats]);
   const itemById = useMemo(() => new Map(data.stockItems.map((it) => [it.id, it])), [data.stockItems]);
   const activeItems = useMemo(() => data.stockItems.filter((it) => !it.archived), [data.stockItems]);
+  const activeLocations = useMemo(() => data.stockLocations.filter((l) => !l.archived), [data.stockLocations]);
   const sortedMoves = useMemo(
     () => [...data.stockMoves].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.createdAt - a.createdAt)),
     [data.stockMoves],
@@ -104,21 +134,23 @@ export default function Stock() {
   }, [activeItems, catFilter, filterLow, low, scan, snap]);
 
   const removeItem = async (it: StockItem) => {
-    const ok = await confirm({
+    const ok = await confirmDelete({
       title: `Hapus ${it.name}?`,
       message: 'Semua mutasi dan batch barang ini ikut dihapus.',
-      confirmLabel: 'Hapus',
-      tone: 'danger',
+      run: () => deleteStockItem(it.id),
+      notice: `${it.name} dihapus`,
     });
-    if (!ok) return;
-    const hid = deleteStockItem(it.id);
-    if (hid) notify(`${it.name} dihapus`, hid, { tone: 'danger' });
-    setDetail(null);
+    if (ok) setDetail(null);
   };
 
   const openMove = (type: StockMoveType, itemId?: string) => {
     setDetail(null);
     setMoveModal({ type, itemId });
+  };
+
+  const toggleLowFilter = () => {
+    setTab('items');
+    setFilterLow((v) => !v);
   };
 
   return (
@@ -149,15 +181,11 @@ export default function Stock() {
           tabIndex={0}
           className={filterLow ? 'stock-kpi-on' : undefined}
           aria-pressed={filterLow}
-          onClick={() => {
-            setTab('items');
-            setFilterLow((v) => !v);
-          }}
+          onClick={toggleLowFilter}
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === ' ') {
               e.preventDefault();
-              setTab('items');
-              setFilterLow((v) => !v);
+              toggleLowFilter();
             }
           }}
         >
@@ -212,12 +240,11 @@ export default function Stock() {
                 )}
               </div>
               <div className="lt-row stock-cat-chips" role="toolbar" aria-label="Filter kategori">
-                <button type="button" className={`chip${catFilter === 'all' ? ' on' : ''}`} onClick={() => setCatFilter('all')}>
-                  Semua
-                </button>
-                <button type="button" className={`chip${catFilter === 'none' ? ' on' : ''}`} onClick={() => setCatFilter('none')}>
-                  Tanpa kategori
-                </button>
+                {(['all', 'none'] as const).map((k) => (
+                  <button key={k} type="button" className={`chip${catFilter === k ? ' on' : ''}`} onClick={() => setCatFilter(k)}>
+                    {k === 'all' ? 'Semua' : 'Tanpa kategori'}
+                  </button>
+                ))}
                 {cats.map((c) => (
                   <button
                     key={c.id}
@@ -255,92 +282,49 @@ export default function Stock() {
           ) : filteredItems.length === 0 ? (
             <EmptyState icon={Search} title="Tidak ada hasil" text="Ubah filter atau kata pencarian." />
           ) : (
-            <TableWrap label="Daftar barang">
-              <table className="table table-responsive-cards">
-                <thead>
-                  <tr>
-                    <th>Barang</th>
-                    <th>SKU</th>
-                    <th className="r">Qty</th>
-                    <th className="r">Nilai</th>
-                    <th>Status</th>
-                    <th className="col-menu" />
+            <StockTable label="Daftar barang" cols={[['Barang'], ['SKU'], ['Qty', 'r'], ['Nilai', 'r'], ['Status']]}>
+              {filteredItems.map((it) => {
+                const st = snap.byItem.get(it.id);
+                const qty = st?.qty ?? 0;
+                const val = st?.value ?? 0;
+                const h = stockHealth(qty, it.minQty);
+                const cat = it.categoryId ? catMap.get(it.categoryId) : undefined;
+                const m = stockMarginPct(it.costPrice, it.sellPrice);
+                return (
+                  <tr key={it.id} className="clickable" {...rowAction(() => setDetail(it))}>
+                    <td data-label="Barang">
+                      <div className="row">
+                        <IconTile icon={cat?.icon ?? 'package'} color={cat?.color ?? '#8A6546'} size="sm" />
+                        <div className="col min-w-0">
+                          <strong className="truncate stock-name">{it.name}</strong>
+                          <span className="muted fs-xs">
+                            {[cat?.name, it.brand, it.unit, m !== null ? `margin ${m.toFixed(0)}%` : ''].filter(Boolean).join(' · ')}
+                          </span>
+                        </div>
+                      </div>
+                    </td>
+                    <td data-label="SKU"><span className="mono">{it.sku || it.barcode || '—'}</span></td>
+                    <td className="r num" data-label="Qty">{qty} {it.unit}</td>
+                    <td className="r num money-val" data-label="Nilai"><strong>{formatMoney(val, { symbol: false })}</strong></td>
+                    <td data-label="Status"><Badge tone={HEALTH_BADGE[h][0]} dot>{HEALTH_BADGE[h][1]}</Badge></td>
+                    <td onClick={(e) => e.stopPropagation()}>
+                      <Menu
+                        items={[
+                          { label: 'Masuk stok', icon: Download, onSelect: () => openMove('in', it.id) },
+                          { label: 'Keluar stok', icon: Upload, onSelect: () => openMove('out', it.id) },
+                          { label: 'Opname', icon: Scale, onSelect: () => openMove('adjust', it.id) },
+                          { label: 'Transfer', icon: ArrowLeftRight, onSelect: () => openMove('transfer', it.id) },
+                          { separator: true },
+                          { label: 'Ubah', icon: Pencil, onSelect: () => setItemModal({ editing: it }) },
+                          { label: 'Hapus', icon: Trash2, danger: true, onSelect: () => removeItem(it) },
+                        ]}
+                        trigger={menuTrigger}
+                      />
+                    </td>
                   </tr>
-                </thead>
-                <tbody>
-                  {filteredItems.map((it) => {
-                    const st = snap.byItem.get(it.id);
-                    const qty = st?.qty ?? 0;
-                    const val = st?.value ?? 0;
-                    const h = stockHealth(qty, it.minQty);
-                    const cat = it.categoryId ? catMap.get(it.categoryId) : undefined;
-                    const m = stockMarginPct(it.costPrice, it.sellPrice);
-                    return (
-                      <tr key={it.id} className="clickable" {...rowAction(() => setDetail(it))}>
-                        <td data-label="Barang">
-                          <div className="row">
-                            <IconTile icon={cat?.icon ?? 'package'} color={cat?.color ?? '#8A6546'} size="sm" />
-                            <div className="col min-w-0">
-                              <strong className="truncate stock-name">
-                                {it.name}
-                              </strong>
-                              <span className="muted fs-xs">
-                                {cat ? `${cat.name} · ` : ''}
-                                {it.brand ? `${it.brand} · ` : ''}
-                                {it.unit}
-                                {m !== null ? ` · margin ${m.toFixed(0)}%` : ''}
-                              </span>
-                            </div>
-                          </div>
-                        </td>
-                        <td data-label="SKU">
-                          <span className="mono">{it.sku || it.barcode || '—'}</span>
-                        </td>
-                        <td className="r num" data-label="Qty">
-                          {qty} {it.unit}
-                        </td>
-                        <td className="r num money-val" data-label="Nilai">
-                          <strong>{formatMoney(val, { symbol: false })}</strong>
-                        </td>
-                        <td data-label="Status">
-                          {h === 'out' ? (
-                            <Badge tone="neg" dot>
-                              Habis
-                            </Badge>
-                          ) : h === 'low' ? (
-                            <Badge tone="warn" dot>
-                              Rendah
-                            </Badge>
-                          ) : (
-                            <Badge tone="pos" dot>
-                              Aman
-                            </Badge>
-                          )}
-                        </td>
-                        <td onClick={(e) => e.stopPropagation()}>
-                          <Menu
-                            items={[
-                              { label: 'Masuk stok', icon: Download, onSelect: () => openMove('in', it.id) },
-                              { label: 'Keluar stok', icon: Upload, onSelect: () => openMove('out', it.id) },
-                              { label: 'Opname', icon: Scale, onSelect: () => openMove('adjust', it.id) },
-                              { label: 'Transfer', icon: ArrowLeftRight, onSelect: () => openMove('transfer', it.id) },
-                              { separator: true },
-                              { label: 'Ubah', icon: Pencil, onSelect: () => setItemModal({ editing: it }) },
-                              { label: 'Hapus', icon: Trash2, danger: true, onSelect: () => removeItem(it) },
-                            ]}
-                            trigger={(p) => (
-                              <button type="button" className="tb-btn" ref={p.ref} onClick={p.onClick} aria-expanded={p['aria-expanded']} aria-haspopup={p['aria-haspopup']} aria-label="Menu">
-                                <Ellipsis />
-                              </button>
-                            )}
-                          />
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </TableWrap>
+                );
+              })}
+            </StockTable>
           )}
         </div>
       )}
@@ -352,159 +336,98 @@ export default function Stock() {
               icon={NotebookPen}
               title="Belum ada mutasi"
               text="Catat masuk, keluar, opname, atau transfer antar lokasi."
-              action={
-                <Button variant="primary" icon={Download} onClick={() => openMove('in')}>
-                  Masuk stok
-                </Button>
-              }
+              action={<Button variant="primary" icon={Download} onClick={() => openMove('in')}>Masuk stok</Button>}
             />
           ) : (
-            <TableWrap label="Mutasi stok">
-              <table className="table table-responsive-cards">
-                <thead>
-                  <tr>
-                    <th>Tanggal</th>
-                    <th>Jenis</th>
-                    <th>Barang</th>
-                    <th className="r">Qty</th>
-                    <th className="r">Biaya</th>
-                    <th>Bukti</th>
-                    <th className="col-menu" />
+            <StockTable label="Mutasi stok" cols={[['Tanggal'], ['Jenis'], ['Barang'], ['Qty', 'r'], ['Biaya', 'r'], ['Bukti']]}>
+              {sortedMoves.map((m) => {
+                const it = itemById.get(m.itemId);
+                const label = m.type === 'adjust' ? (m.adjustSign === -1 ? 'Opname −' : 'Opname +') : MOVE_LABEL[m.type];
+                return (
+                  <tr key={m.id}>
+                    <td data-label="Tanggal">{formatDate(m.date)}</td>
+                    <td data-label="Jenis"><Badge>{label}</Badge></td>
+                    <td data-label="Barang">{it?.name ?? '—'}</td>
+                    <td className="r num" data-label="Qty">{m.qty} {it?.unit ?? ''}</td>
+                    <td className="r num money-val" data-label="Biaya">{m.unitCost !== undefined ? formatMoney(m.unitCost, { symbol: false }) : '—'}</td>
+                    <td data-label="Bukti"><span className="mono muted">{m.ref}</span></td>
+                    <td>
+                      <Menu
+                        items={[
+                          {
+                            label: 'Hapus',
+                            icon: Trash2,
+                            danger: true,
+                            onSelect: () =>
+                              confirmDelete({
+                                title: `Hapus ${m.ref}?`,
+                                message: 'Jurnal terkait ikut hilang.',
+                                run: () => deleteStockMove(m.id),
+                                notice: 'Mutasi dihapus',
+                              }),
+                          },
+                        ]}
+                        trigger={menuTrigger}
+                      />
+                    </td>
                   </tr>
-                </thead>
-                <tbody>
-                  {sortedMoves.map((m) => {
-                      const it = itemById.get(m.itemId);
-                      const label =
-                        m.type === 'in' ? 'Masuk' : m.type === 'out' ? 'Keluar' : m.type === 'adjust' ? (m.adjustSign === -1 ? 'Opname −' : 'Opname +') : 'Transfer';
-                      return (
-                        <tr key={m.id}>
-                          <td data-label="Tanggal">{formatDate(m.date)}</td>
-                          <td data-label="Jenis">
-                            <Badge>{label}</Badge>
-                          </td>
-                          <td data-label="Barang">{it?.name ?? '—'}</td>
-                          <td className="r num" data-label="Qty">
-                            {m.qty} {it?.unit ?? ''}
-                          </td>
-                          <td className="r num money-val" data-label="Biaya">
-                            {m.unitCost !== undefined ? formatMoney(m.unitCost, { symbol: false }) : '—'}
-                          </td>
-                          <td data-label="Bukti">
-                            <span className="mono muted">{m.ref}</span>
-                          </td>
-                          <td>
-                            <Menu
-                              items={[
-                                {
-                                  label: 'Hapus',
-                                  icon: Trash2,
-                                  danger: true,
-                                  onSelect: async () => {
-                                    const ok = await confirm({ title: `Hapus ${m.ref}?`, message: 'Jurnal terkait ikut hilang.', confirmLabel: 'Hapus', tone: 'danger' });
-                                    if (!ok) return;
-                                    const hid = deleteStockMove(m.id);
-                                    if (hid) notify('Mutasi dihapus', hid, { tone: 'danger' });
-                                  },
-                                },
-                              ]}
-                              trigger={(p) => (
-                                <button type="button" className="tb-btn" ref={p.ref} onClick={p.onClick} aria-expanded={p['aria-expanded']} aria-haspopup={p['aria-haspopup']} aria-label="Menu">
-                                  <Ellipsis />
-                                </button>
-                              )}
-                            />
-                          </td>
-                        </tr>
-                      );
-                    })}
-                </tbody>
-              </table>
-            </TableWrap>
+                );
+              })}
+            </StockTable>
           )}
         </div>
       )}
 
       {tab === 'locations' && (
         <div className="card">
-          {data.stockLocations.filter((l) => !l.archived).length === 0 ? (
+          {activeLocations.length === 0 ? (
             <EmptyState
               icon={Building2}
               title="Belum ada lokasi"
               text="Tambah gudang atau rak penyimpanan."
-              action={
-                <Button variant="primary" icon={Plus} onClick={() => setLocModal(true)}>
-                  Tambah lokasi
-                </Button>
-              }
+              action={<Button variant="primary" icon={Plus} onClick={() => setLocModal(true)}>Tambah lokasi</Button>}
             />
           ) : (
             <>
               <div className="card-head stock-card-head">
                 <span className="muted">Gudang &amp; lokasi penyimpanan</span>
-                <Button size="sm" variant="ghost" icon={Plus} onClick={() => setLocModal(true)}>
-                  Tambah lokasi
-                </Button>
+                <Button size="sm" variant="ghost" icon={Plus} onClick={() => setLocModal(true)}>Tambah lokasi</Button>
               </div>
-              <TableWrap label="Lokasi stok">
-                <table className="table table-responsive-cards">
-                  <thead>
-                    <tr>
-                      <th>Nama</th>
-                      <th className="r">SKU dengan stok</th>
-                      <th className="col-menu" />
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {data.stockLocations
-                      .filter((l) => !l.archived)
-                      .map((l) => {
-                        let n = 0;
-                        for (const it of activeItems) if (itemQty(snap, it.id, l.id) > 0.0005) n++;
-                        return (
-                          <tr key={l.id}>
-                            <td data-label="Nama">
-                              <div className="row">
-                                <IconTile icon={Building2} color="#3B6A96" size="sm" />
-                                <strong>{l.name}</strong>
-                                {l.id === DEFAULT_LOCATION_ID && <Badge>Utama</Badge>}
-                              </div>
-                            </td>
-                            <td className="r num" data-label="SKU dengan stok">
-                              {n}
-                            </td>
-                            <td>
-                              {l.id !== DEFAULT_LOCATION_ID && (
-                                <Menu
-                                  items={[
-                                    {
-                                      label: 'Hapus',
-                                      icon: Trash2,
-                                      danger: true,
-                                      onSelect: async () => {
-                                        const hid = deleteStockLocation(l.id);
-                                        if (!hid) {
-                                          toast('Lokasi masih dipakai mutasi/PO', { tone: 'danger' });
-                                          return;
-                                        }
-                                        notify('Lokasi dihapus', hid, { tone: 'danger' });
-                                      },
-                                    },
-                                  ]}
-                                  trigger={(p) => (
-                                    <button type="button" className="tb-btn" ref={p.ref} onClick={p.onClick} aria-expanded={p['aria-expanded']} aria-haspopup={p['aria-haspopup']} aria-label="Menu">
-                                      <Ellipsis />
-                                    </button>
-                                  )}
-                                />
-                              )}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                  </tbody>
-                </table>
-              </TableWrap>
+              <StockTable label="Lokasi stok" cols={[['Nama'], ['SKU dengan stok', 'r']]}>
+                {activeLocations.map((l) => (
+                  <tr key={l.id}>
+                    <td data-label="Nama">
+                      <div className="row">
+                        <IconTile icon={Building2} color="#3B6A96" size="sm" />
+                        <strong>{l.name}</strong>
+                        {l.id === DEFAULT_LOCATION_ID && <Badge>Utama</Badge>}
+                      </div>
+                    </td>
+                    <td className="r num" data-label="SKU dengan stok">
+                      {activeItems.filter((it) => itemQty(snap, it.id, l.id) > 0.0005).length}
+                    </td>
+                    <td>
+                      {l.id !== DEFAULT_LOCATION_ID && (
+                        <Menu
+                          items={[
+                            {
+                              label: 'Hapus',
+                              icon: Trash2,
+                              danger: true,
+                              onSelect: () => {
+                                const hid = deleteStockLocation(l.id);
+                                if (!hid) toast('Lokasi masih dipakai mutasi/PO', { tone: 'danger' });
+                                else notify('Lokasi dihapus', hid, { tone: 'danger' });
+                              },
+                            },
+                          ]}
+                          trigger={menuTrigger}
+                        />
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </StockTable>
             </>
           )}
         </div>
@@ -517,102 +440,60 @@ export default function Stock() {
               icon={NotebookPen}
               title="Belum ada PO"
               text="Buat pesanan multi-baris ke pemasok, lalu terima barang untuk menambah stok."
-              action={
-                <Button variant="primary" icon={Plus} onClick={() => setPoModal(true)} disabled={!activeItems.length}>
-                  Buat PO
-                </Button>
-              }
+              action={<Button variant="primary" icon={Plus} onClick={() => setPoModal(true)} disabled={!activeItems.length}>Buat PO</Button>}
             />
           ) : (
             <>
               <div className="card-head stock-card-head">
                 <span className="muted">Pesanan pembelian (PO)</span>
-                <Button size="sm" variant="primary" icon={Plus} onClick={() => setPoModal(true)} disabled={!activeItems.length}>
-                  Buat PO
-                </Button>
+                <Button size="sm" variant="primary" icon={Plus} onClick={() => setPoModal(true)} disabled={!activeItems.length}>Buat PO</Button>
               </div>
-              <TableWrap label="Pesanan pembelian">
-                <table className="table table-responsive-cards">
-                  <thead>
-                    <tr>
-                      <th>Bukti</th>
-                      <th>Tanggal</th>
-                      <th>Pemasok</th>
-                      <th>Status</th>
-                      <th className="r">Baris</th>
-                      <th className="col-menu" />
+              <StockTable label="Pesanan pembelian" cols={[['Bukti'], ['Tanggal'], ['Pemasok'], ['Status'], ['Baris', 'r']]}>
+                {data.purchaseOrders.map((p) => {
+                  const st = PO_STATUS[p.status];
+                  const setPoStatus = (status: PurchaseOrder['status'], notice: string, label?: string, danger?: boolean) => {
+                    const hid = updatePurchaseOrder(p.id, { status }, label);
+                    if (hid) notify(notice, hid, danger ? { tone: 'danger' } : undefined);
+                  };
+                  return (
+                    <tr key={p.id}>
+                      <td data-label="Bukti"><span className="mono">{p.ref}</span></td>
+                      <td data-label="Tanggal">{formatDate(p.date)}</td>
+                      <td data-label="Pemasok">{p.supplier || '—'}</td>
+                      <td data-label="Status"><Badge tone={st.tone}>{st.label}</Badge></td>
+                      <td className="r num" data-label="Baris">{p.lines.length}</td>
+                      <td>
+                        <Menu
+                          items={[
+                            ...(p.status !== 'received' && p.status !== 'cancelled'
+                              ? [
+                                  { label: 'Terima barang…', icon: Download, onSelect: () => setReceivePo(p) },
+                                  ...(p.status === 'draft'
+                                    ? [{ label: 'Tandai dipesan', icon: NotebookPen, onSelect: () => setPoStatus('ordered', 'PO dipesan') }]
+                                    : []),
+                                  { label: 'Batalkan', icon: Trash2, danger: true, onSelect: () => setPoStatus('cancelled', 'PO dibatalkan', 'Batalkan PO', true) },
+                                ]
+                              : []),
+                            {
+                              label: 'Hapus',
+                              icon: Trash2,
+                              danger: true,
+                              onSelect: () =>
+                                confirmDelete({
+                                  title: `Hapus ${p.ref}?`,
+                                  message: 'Pesanan pembelian ini akan dihapus.',
+                                  run: () => deletePurchaseOrder(p.id),
+                                  notice: 'PO dihapus',
+                                }),
+                            },
+                          ]}
+                          trigger={menuTrigger}
+                        />
+                      </td>
                     </tr>
-                  </thead>
-                  <tbody>
-                    {data.purchaseOrders.map((p) => {
-                      const st = PO_STATUS[p.status];
-                      return (
-                      <tr key={p.id}>
-                        <td data-label="Bukti">
-                          <span className="mono">{p.ref}</span>
-                        </td>
-                        <td data-label="Tanggal">{formatDate(p.date)}</td>
-                        <td data-label="Pemasok">{p.supplier || '—'}</td>
-                        <td data-label="Status">
-                          <Badge tone={st.tone}>{st.label}</Badge>
-                        </td>
-                        <td className="r num" data-label="Baris">
-                          {p.lines.length}
-                        </td>
-                        <td>
-                          <Menu
-                            items={[
-                              ...(p.status !== 'received' && p.status !== 'cancelled'
-                                ? [
-                                    { label: 'Terima barang…', icon: Download, onSelect: () => setReceivePo(p) },
-                                    ...(p.status === 'draft'
-                                      ? [
-                                          {
-                                            label: 'Tandai dipesan',
-                                            icon: NotebookPen,
-                                            onSelect: () => {
-                                              const hid = updatePurchaseOrder(p.id, { status: 'ordered' });
-                                              if (hid) notify('PO dipesan', hid);
-                                            },
-                                          },
-                                        ]
-                                      : []),
-                                    {
-                                      label: 'Batalkan',
-                                      icon: Trash2,
-                                      danger: true,
-                                      onSelect: () => {
-                                        const hid = updatePurchaseOrder(p.id, { status: 'cancelled' }, 'Batalkan PO');
-                                        if (hid) notify('PO dibatalkan', hid, { tone: 'danger' });
-                                      },
-                                    },
-                                  ]
-                                : []),
-                              {
-                                label: 'Hapus',
-                                icon: Trash2,
-                                danger: true,
-                                onSelect: async () => {
-                                  const ok = await confirm({ title: `Hapus ${p.ref}?`, confirmLabel: 'Hapus', tone: 'danger' });
-                                  if (!ok) return;
-                                  const hid = deletePurchaseOrder(p.id);
-                                  if (hid) notify('PO dihapus', hid, { tone: 'danger' });
-                                },
-                              },
-                            ]}
-                            trigger={(pr) => (
-                              <button type="button" className="tb-btn" ref={pr.ref} onClick={pr.onClick} aria-expanded={pr['aria-expanded']} aria-haspopup={pr['aria-haspopup']} aria-label="Menu">
-                                <Ellipsis />
-                              </button>
-                            )}
-                          />
-                        </td>
-                      </tr>
-                    );
-                    })}
-                  </tbody>
-                </table>
-              </TableWrap>
+                  );
+                })}
+              </StockTable>
             </>
           )}
         </div>
@@ -623,7 +504,7 @@ export default function Stock() {
           item={detail}
           snap={snap}
           catName={detail.categoryId ? catMap.get(detail.categoryId)?.name : undefined}
-          locations={data.stockLocations.filter((l) => !l.archived)}
+          locations={activeLocations}
           onClose={() => setDetail(null)}
           onEdit={() => {
             setItemModal({ editing: detail });

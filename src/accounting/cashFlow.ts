@@ -4,12 +4,11 @@
  */
 import { addDays, formatDate, formatMoney, isZero, round2 } from '../lib/format';
 import { SUBTYPE_META, isPL } from './coa';
-import { sumByAccount } from './engine';
-import { bal, cashTotal, type Books } from './books';
+import { cashTotal, type Books } from './books';
 import type { Period } from './periods';
 import type { Account, CFClass, Report, ReportColumn, ReportRow } from './types';
 
-function valueColumns(periods: { label: string; sub?: string }[], compare: boolean): ReportColumn[] {
+export function valueColumns(periods: { label: string; sub?: string }[], compare: boolean): ReportColumn[] {
   const cols: ReportColumn[] = periods.map((p) => ({ label: p.label, sub: p.sub && p.sub !== p.label ? p.sub : undefined, kind: 'value' as const }));
   if (compare && periods.length >= 2) {
     cols.push({ label: 'Perubahan', kind: 'change', of: [0, 1] });
@@ -18,7 +17,18 @@ function valueColumns(periods: { label: string; sub?: string }[], compare: boole
   return cols;
 }
 
-function row(
+export const periodSubtitle = (periods: Period[]) =>
+  periods.length > 1 ? periods.map((p) => p.label).join(' dibanding ') : `Untuk periode ${periods[0].label}`;
+
+export const periodColumns = (periods: Period[]) =>
+  valueColumns(
+    periods.map((p) =>
+      periods.length > 1 ? { label: p.label, sub: `${formatDate(p.from)} – ${formatDate(p.to)}` } : { label: `${formatDate(p.from)} – ${formatDate(p.to)}` },
+    ),
+    periods.length > 1,
+  );
+
+export function reportRow(
   key: string,
   label: string,
   kind: ReportRow['kind'],
@@ -29,7 +39,7 @@ function row(
   return { key, label, kind, values: values.map((v) => (v === null ? null : round2(v))), indent, ...extra };
 }
 
-const sumRows = (rows: ReportRow[], n: number) =>
+export const sumRows = (rows: ReportRow[], n: number) =>
   Array.from({ length: n }, (_, i) => rows.reduce((s, r) => s + (r.values[i] ?? 0), 0));
 
 interface CFCore {
@@ -82,10 +92,8 @@ function cashFlowCore(b: Books, from: string, to: string): CFCore {
   const adj: CFCore['adj'] = new Map();
   const wc: CFCore['wc'] = new Map();
   const nonCash: CFCore['nonCash'] = [];
-  const beforeMap = sumByAccount(b.entries, { to: addDays(from, -1) });
-  let begin = 0;
+  let begin = cashTotal(b, addDays(from, -1));
   let opened = 0;
-  for (const a of b.accounts) if (b.cashIds.has(a.id)) begin += bal(a, beforeMap);
   let ni = 0;
 
   const add = (m: Map<string, { label: string; value: number; order: number }>, key: string, label: string, v: number, order: number) => {
@@ -182,17 +190,17 @@ export function cashFlowStatement(b: Books, periods: Period[], _entityName?: str
     cores.forEach((c) => pick(c).forEach((x, k) => keys.set(k, { label: x.label, order: x.order })));
     return [...keys.entries()]
       .sort((a, b2) => a[1].order - b2[1].order)
-      .map(([k, meta]) => row(`${prefix}-${k}`, meta.label, 'account', cores.map((c) => pick(c).get(k)?.value ?? 0), indent));
+      .map(([k, meta]) => reportRow(`${prefix}-${k}`, meta.label, 'account', cores.map((c) => pick(c).get(k)?.value ?? 0), indent));
   };
 
   const section = (cls: CFClass, title: string, totalLabel: string, key: string) => {
-    rows.push(row('sec-' + key, title, 'section', empty));
+    rows.push(reportRow('sec-' + key, title, 'section', empty));
     const r = mapRows((c) => c.flows[cls], key);
-    if (!r.length) rows.push(row('none-' + key, 'Tidak ada arus kas', 'note', empty, 1, { italic: true }));
+    if (!r.length) rows.push(reportRow('none-' + key, 'Tidak ada arus kas', 'note', empty, 1, { italic: true }));
     rows.push(...r);
     const t = sumRows(r, n);
-    rows.push(row('st-' + key, totalLabel, 'subtotal', t, 0, { formula: { plus: r.map((x) => x.key) } }));
-    rows.push(row('b-' + key, '', 'blank', empty));
+    rows.push(reportRow('st-' + key, totalLabel, 'subtotal', t, 0, { formula: { plus: r.map((x) => x.key) } }));
+    rows.push(reportRow('b-' + key, '', 'blank', empty));
     return t;
   };
 
@@ -201,30 +209,32 @@ export function cashFlowStatement(b: Books, periods: Period[], _entityName?: str
   const tF = section('F', 'ARUS KAS DARI AKTIVITAS PENDANAAN', 'Kas Bersih dari Aktivitas Pendanaan', 'fin');
 
   const net = tO.map((v, i) => v + tI[i] + tF[i]);
-  rows.push(row('t-net', 'KENAIKAN (PENURUNAN) BERSIH KAS DAN SETARA KAS', 'total', net, 0, { formula: { plus: ['st-op', 'st-inv', 'st-fin'] } }));
-  rows.push(row('t-begin', 'Kas dan setara kas awal periode', 'account', cores.map((c) => c.begin), 0));
+  rows.push(reportRow('t-net', 'KENAIKAN (PENURUNAN) BERSIH KAS DAN SETARA KAS', 'total', net, 0, { formula: { plus: ['st-op', 'st-inv', 'st-fin'] } }));
+  rows.push(reportRow('t-begin', 'Kas dan setara kas awal periode', 'account', cores.map((c) => c.begin), 0));
   const hasOpened = cores.some((c) => !isZero(c.opened));
-  if (hasOpened) rows.push(row('t-open', 'Saldo awal kas/rekening yang dibukukan dalam periode', 'account', cores.map((c) => c.opened), 0));
+  if (hasOpened) rows.push(reportRow('t-open', 'Saldo awal kas/rekening yang dibukukan dalam periode', 'account', cores.map((c) => c.opened), 0));
   rows.push(
-    row('t-end', 'KAS DAN SETARA KAS AKHIR PERIODE', 'grandtotal', net.map((v, i) => v + cores[i].begin + cores[i].opened), 0, {
+    reportRow('t-end', 'KAS DAN SETARA KAS AKHIR PERIODE', 'grandtotal', net.map((v, i) => v + cores[i].begin + cores[i].opened), 0, {
       formula: { plus: ['t-net', 't-begin', ...(hasOpened ? ['t-open'] : [])] },
     }),
   );
-  rows.push(row('b-x', '', 'blank', empty));
+  rows.push(reportRow('b-x', '', 'blank', empty));
 
-  rows.push(row('sec-ind', 'REKONSILIASI LABA BERSIH KE KAS DARI AKTIVITAS OPERASI', 'section', empty));
-  rows.push(row('ind-ni', 'Laba (rugi) bersih', 'account', cores.map((c) => c.ni), 1));
-  rows.push(row('g-adj', 'Penyesuaian pos non-kas dan non-operasi:', 'group', empty, 1));
-  const adjRows = mapRows((c) => c.adj, 'adj', 2);
-  if (!adjRows.length) rows.push(row('none-adj', 'Tidak ada', 'note', empty, 2, { italic: true }));
-  rows.push(...adjRows);
-  rows.push(row('g-wc', 'Perubahan aset dan liabilitas operasi:', 'group', empty, 1));
-  const wcRows = mapRows((c) => c.wc, 'wc', 2);
-  if (!wcRows.length) rows.push(row('none-wc', 'Tidak ada', 'note', empty, 2, { italic: true }));
-  rows.push(...wcRows);
-  const ind = cores.map((c, i) => c.ni + adjRows.reduce((s, r) => s + (r.values[i] ?? 0), 0) + wcRows.reduce((s, r) => s + (r.values[i] ?? 0), 0));
+  rows.push(reportRow('sec-ind', 'REKONSILIASI LABA BERSIH KE KAS DARI AKTIVITAS OPERASI', 'section', empty));
+  rows.push(reportRow('ind-ni', 'Laba (rugi) bersih', 'account', cores.map((c) => c.ni), 1));
+  const pushIndGroup = (key: string, label: string, pick: (c: CFCore) => Map<string, { label: string; value: number; order: number }>) => {
+    rows.push(reportRow('g-' + key, label, 'group', empty, 1));
+    const items = mapRows(pick, key, 2);
+    rows.push(...(items.length ? items : [reportRow('none-' + key, 'Tidak ada', 'note', empty, 2, { italic: true })]));
+    return items;
+  };
+  const adjRows = pushIndGroup('adj', 'Penyesuaian pos non-kas dan non-operasi:', (c) => c.adj);
+  const wcRows = pushIndGroup('wc', 'Perubahan aset dan liabilitas operasi:', (c) => c.wc);
+  const adjSum = sumRows(adjRows, n);
+  const wcSum = sumRows(wcRows, n);
+  const ind = cores.map((c, i) => c.ni + adjSum[i] + wcSum[i]);
   rows.push(
-    row('ind-total', 'Kas Bersih dari Aktivitas Operasi (Metode Tidak Langsung)', 'subtotal', ind, 0, {
+    reportRow('ind-total', 'Kas Bersih dari Aktivitas Operasi (Metode Tidak Langsung)', 'subtotal', ind, 0, {
       formula: { plus: ['ind-ni', ...adjRows.map((r) => r.key), ...wcRows.map((r) => r.key)] },
     }),
   );
@@ -254,8 +264,8 @@ export function cashFlowStatement(b: Books, periods: Period[], _entityName?: str
   return {
     id: 'cash-flow',
     title: 'Laporan Arus Kas',
-    subtitle: n > 1 ? `${periods.map((p) => p.label).join(' dibanding ')}` : `Untuk periode ${periods[0].label}`,
-    columns: valueColumns(periods.map((p) => (n > 1 ? { label: p.label, sub: `${formatDate(p.from)} – ${formatDate(p.to)}` } : { label: `${formatDate(p.from)} – ${formatDate(p.to)}` })), n > 1),
+    subtitle: periodSubtitle(periods),
+    columns: periodColumns(periods),
     rows,
     checks,
     notes,

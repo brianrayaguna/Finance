@@ -95,13 +95,11 @@ export function nextCode(accounts: Account[], subtype: AccountSubtype): string {
   const base = SUBTYPE_META[subtype].codeBase;
   const used = new Set(accounts.map((a) => a.code));
   const top = Math.floor(base / 1000) * 1000 + 999;
-  for (let n = base; n <= top; n += 10) {
-    const c = formatCode(n);
-    if (!used.has(c)) return c;
-  }
-  for (let n = base; n <= top; n++) {
-    const c = formatCode(n);
-    if (!used.has(c)) return c;
+  for (const step of [10, 1]) {
+    for (let n = base; n <= top; n += step) {
+      const c = formatCode(n);
+      if (!used.has(c)) return c;
+    }
   }
   const prefix = formatCode(base);
   let suffix = accounts.length + 1;

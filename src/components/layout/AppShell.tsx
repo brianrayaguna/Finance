@@ -13,15 +13,13 @@ import { useLayer } from '../../lib/layers';
 
 export function AppShell({ children }: { children: ReactNode }) {
   const collapsedPref = usePrefs((s) => s.sidebarCollapsed);
-  const windowClass = useWindowClass();
+  const landing = usePrefs((s) => s.landing);
   const mobileNav = useUI((s) => s.mobileNav);
-  const setMobileNav = useUI((s) => s.setMobileNav);
-  // Di bawah expanded, sidebar penuh hanya tampil sebagai laci di atas konten (compact: dari logo,
-  // medium: dari tombol di rail).
+  const setMobileNav = useUI.getState().setMobileNav;
+  const windowClass = useWindowClass();
   const drawerOpen = windowClass !== 'expanded' && mobileNav;
   const rail = sidebarRail(windowClass, collapsedPref, mobileNav);
   const { pathname, hash } = useLocation();
-  const landing = usePrefs((s) => s.landing);
   const nav = useNavigate();
   useGlobalHotkeys();
 
@@ -34,26 +32,22 @@ export function AppShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     const wasOpen = prevDrawer.current;
     prevDrawer.current = drawerOpen;
-    if (drawerOpen && !wasOpen) {
-      // Tombol rail di medium sudah dilepas saat efek ini berjalan, sehingga yang aktif adalah body.
+    if (drawerOpen === wasOpen) return;
+    if (drawerOpen) {
       const active = document.activeElement;
       openerRef.current = active instanceof HTMLElement && active !== document.body ? active : null;
-      const raf = requestAnimationFrame(() => {
-        document.querySelector<HTMLElement>('#main-sidebar .sb-toggle')?.focus();
-      });
-      return () => cancelAnimationFrame(raf);
     }
-    if (!drawerOpen && wasOpen) {
-      const opener = openerRef.current;
-      openerRef.current = null;
-      // Tanpa pembuka yang masih terpasang, fokus kembali ke tombol rail yang dipasang ulang (medium).
-      const raf = requestAnimationFrame(() => {
-        const target =
-          opener && document.contains(opener) ? opener : document.querySelector<HTMLElement>('#main-sidebar .brand-toggle');
-        target?.focus();
-      });
-      return () => cancelAnimationFrame(raf);
-    }
+    const opener = drawerOpen ? null : openerRef.current;
+    if (!drawerOpen) openerRef.current = null;
+    const raf = requestAnimationFrame(() => {
+      const target = drawerOpen
+        ? document.querySelector<HTMLElement>('#main-sidebar .sb-toggle')
+        : opener && document.contains(opener)
+          ? opener
+          : document.querySelector<HTMLElement>('#main-sidebar .brand-toggle');
+      target?.focus();
+    });
+    return () => cancelAnimationFrame(raf);
   }, [drawerOpen]);
 
   // Halaman pembuka pilihan pengguna — hanya sekali per sesi, saat aplikasi dibuka di Ringkasan.
@@ -63,33 +57,33 @@ export function AppShell({ children }: { children: ReactNode }) {
       landed = sessionStorage.getItem('neraca.landed') === '1';
       sessionStorage.setItem('neraca.landed', '1');
     } catch {
-      /* penyimpanan sesi tidak tersedia */
+      /* sessionStorage tidak tersedia */
     }
     if (!landed && pathname === '/' && landing !== '/') nav(landing, { replace: true });
   }, []);
 
-  // Tautan #bagian (mis. /pengaturan#data, /anggaran#target) menggulir ke bagian tersebut.
   useEffect(() => {
     if (!hash) return;
     const id = decodeURIComponent(hash.slice(1));
     const t = window.setTimeout(() => {
-      const el = document.getElementById(id) ?? document.getElementById(`set-${id}`);
-      el?.scrollIntoView({ behavior: 'smooth', block: id === 'integritas' ? 'center' : 'start' });
+      (document.getElementById(id) ?? document.getElementById(`set-${id}`))?.scrollIntoView({
+        behavior: 'smooth',
+        block: id === 'integritas' ? 'center' : 'start',
+      });
     }, 360);
     return () => window.clearTimeout(t);
   }, [pathname, hash]);
 
   useLayer(mobileNav, () => setMobileNav(false));
-  // Judul tab mengikuti halaman aktif, mis. "Transaksi – Keuanganku"
+
   useEffect(() => {
     const label = navLabel(pathname);
     document.title = label === 'Keuanganku' ? 'Keuanganku' : `${label} – Keuanganku`;
   }, [pathname]);
+
   return (
     <div className={`app${rail ? ' collapsed' : ''}${drawerOpen ? ' nav-open' : ''}`}>
-      <a href="#main-content" className="skip-link">
-        Lewati ke konten utama
-      </a>
+      <a href="#main-content" className="skip-link">Lewati ke konten utama</a>
       <Sidebar />
       <AnimatePresence>
         {drawerOpen && (
@@ -104,51 +98,32 @@ export function AppShell({ children }: { children: ReactNode }) {
       </AnimatePresence>
       <div className="main" inert={drawerOpen ? true : undefined}>
         <Topbar />
-        <main id="main-content" tabIndex={-1} className="page">
-          {children}
-        </main>
+        <main id="main-content" tabIndex={-1} className="page">{children}</main>
       </div>
       <TabBar inert={drawerOpen} />
     </div>
   );
 }
 
-/** Navigasi bawah untuk layar ponsel: 4 slot dari prefs + tombol catat melayang */
 function TabBar({ inert }: { inert?: boolean }) {
-  const openTx = useUI((s) => s.openTx);
-  const navPrefs = usePrefs((s) => s.nav);
-  const tabs = resolveTabBar(navPrefs);
+  const tabs = resolveTabBar(usePrefs((s) => s.nav));
+  const renderTab = (t: (typeof tabs)[number], i: number) => (
+    <NavLink key={`t${i}-${t.to}`} to={t.to} end={t.to === '/'} className="tab">
+      {({ isActive }) => (
+        <>
+          <span className="tab-ico" aria-hidden><t.icon solid={isActive} /></span>
+          <span className="tab-label">{t.label}</span>
+        </>
+      )}
+    </NavLink>
+  );
   return (
     <nav className="tabbar no-print" aria-label="Menu bawah" inert={inert ? true : undefined}>
-      {tabs.slice(0, 2).map((t, i) => (
-        <NavLink key={`t${i}-${t.to}`} to={t.to} end={t.to === '/'} className="tab">
-          {({ isActive }) => (
-            <>
-              <span className="tab-ico" aria-hidden>
-                <t.icon solid={isActive} />
-              </span>
-              <span className="tab-label">{t.label}</span>
-            </>
-          )}
-        </NavLink>
-      ))}
-      <button type="button" className="tab tab-add" onClick={() => openTx()} aria-label="Catat transaksi">
-        <span className="tab-fab" aria-hidden>
-          <Plus />
-        </span>
+      {tabs.slice(0, 2).map(renderTab)}
+      <button type="button" className="tab tab-add" onClick={() => useUI.getState().openTx()} aria-label="Catat transaksi">
+        <span className="tab-fab" aria-hidden><Plus /></span>
       </button>
-      {tabs.slice(2, 4).map((t, i) => (
-        <NavLink key={`t${i + 2}-${t.to}`} to={t.to} end={t.to === '/'} className="tab">
-          {({ isActive }) => (
-            <>
-              <span className="tab-ico" aria-hidden>
-                <t.icon solid={isActive} />
-              </span>
-              <span className="tab-label">{t.label}</span>
-            </>
-          )}
-        </NavLink>
-      ))}
+      {tabs.slice(2, 4).map((t, i) => renderTab(t, i + 2))}
     </nav>
   );
 }

@@ -6,140 +6,45 @@
 import { addDays, fiscalYearStart, formatDate, isZero, periodLabel, round2 } from '../lib/format';
 import { isPL, normalSide } from './coa';
 import { sumByAccount, type DC } from './engine';
-import { cashFlowStatement } from './cashFlow';
-import {
-  activity,
-  bal,
-  balancesAt,
-  cashTotal,
-  debtInfos,
-  displayBalances,
-  getBooks,
-  netIncome,
-  positionAt,
-  retainedTarget,
-  type Books,
-  type DebtInfo,
-  type DebtStatus,
-  type Position,
-} from './books';
-import {
-  budgetBreakdown,
-  budgetStatus,
-  budgetSummary,
-  budgetThreeMonthAverage,
-  budgetVsActual,
-  matchesDebtPaymentBudget,
-  type BudgetBreakdownItem,
-  type BudgetLine,
-  type BudgetStatusCode,
-  type BudgetSummary,
-  type DebtBudgetLine,
-  type ExpenseBudgetLine,
-} from './budgets';
+import { cashFlowStatement, periodColumns, periodSubtitle, reportRow as row, sumRows, valueColumns } from './cashFlow';
+import { activity, bal, balancesAt, debtInfos, netIncome, positionAt, retainedTarget, type Books } from './books';
+import { budgetSummary, budgetVsActual, type DebtBudgetLine, type ExpenseBudgetLine } from './budgets';
 import { makeDates, makePeriods, type Period } from './periods';
-import {
-  accountBalanceSeries,
-  cashSeries,
-  categoryBreakdown,
-  dailyExpense,
-  monthlySeries,
-  periodFlow,
-  ratios,
-  walletBalances,
-  type CashDay,
-  type MonthPoint,
-  type Ratio,
-} from './series';
-import type { Account, AccountSubtype, AppData, JournalEntry, Report, ReportColumn, ReportRow } from './types';
+import type { Account, AccountSubtype, AppData, JournalEntry, Report, ReportRow } from './types';
 
-export {
-  accountBalanceSeries,
-  activity,
-  bal,
-  balancesAt,
-  budgetBreakdown,
-  budgetStatus,
-  budgetSummary,
-  budgetThreeMonthAverage,
-  budgetVsActual,
-  cashFlowStatement,
-  cashSeries,
-  cashTotal,
-  categoryBreakdown,
-  dailyExpense,
-  debtInfos,
-  displayBalances,
-  getBooks,
-  matchesDebtPaymentBudget,
-  monthlySeries,
-  netIncome,
-  periodFlow,
-  positionAt,
-  ratios,
-  retainedTarget,
-  walletBalances,
-  type Books,
-  type BudgetBreakdownItem,
-  type BudgetLine,
-  type BudgetStatusCode,
-  type BudgetSummary,
-  type CashDay,
-  type DebtBudgetLine,
-  type DebtInfo,
-  type DebtStatus,
-  type ExpenseBudgetLine,
-  type MonthPoint,
-  type Period,
-  type Position,
-  type Ratio,
-};
+export * from './books';
+export * from './budgets';
+export * from './series';
+export { cashFlowStatement } from './cashFlow';
+export type { Period } from './periods';
 
 /* ───────── Helpers for report building ───────── */
 
-function valueColumns(periods: { label: string; sub?: string }[], compare: boolean): ReportColumn[] {
-  const cols: ReportColumn[] = periods.map((p) => ({ label: p.label, sub: p.sub && p.sub !== p.label ? p.sub : undefined, kind: 'value' as const }));
-  if (compare && periods.length >= 2) {
-    cols.push({ label: 'Perubahan', kind: 'change', of: [0, 1] });
-    cols.push({ label: '%', kind: 'percent', of: [0, 1] });
-  }
-  return cols;
-}
-
-function row(
-  key: string,
-  label: string,
-  kind: ReportRow['kind'],
-  values: (number | null)[],
-  indent = 0,
-  extra: Partial<ReportRow> = {},
-): ReportRow {
-  return { key, label, kind, values: values.map((v) => (v === null ? null : round2(v))), indent, ...extra };
-}
-
-const sumRows = (rows: ReportRow[], n: number) =>
-  Array.from({ length: n }, (_, i) => rows.reduce((s, r) => s + (r.values[i] ?? 0), 0));
-
 const nonZero = (vals: (number | null)[]) => vals.some((v) => v !== null && !isZero(v));
+const addVec = (a: number[], b: number[]) => a.map((v, i) => v + b[i]);
+const subVec = (a: number[], b: number[]) => a.map((v, i) => v - b[i]);
+const splitDC = (v: number): [number, number] => (v > 0 ? [v, 0] : [0, -v]);
+const byCode = (x: { code?: string }, y: { code?: string }) => (x.code ?? '').localeCompare(y.code ?? '', 'en', { numeric: true });
+const accRowsFrom = (accounts: Account[], sub: AccountSubtype[], valOf: (a: Account) => number[], indent: number) =>
+  accounts
+    .filter((a) => sub.includes(a.subtype))
+    .map((a) => ({ a, v: valOf(a) }))
+    .filter((x) => nonZero(x.v))
+    .map((x) => row('a-' + x.a.id, x.a.name, 'account', x.v, indent, { code: x.a.code, accountId: x.a.id }));
 
 /* ───────── LAPORAN LABA RUGI ───────── */
 
 export function incomeStatement(b: Books, periods: Period[], _entityName: string): Report {
   const n = periods.length;
+  const empty = Array(n).fill(null);
   const acts = periods.map((p) => activity(b, p.from, p.to));
   const plAccounts = b.accounts.filter((a) => isPL(a));
   const val = (a: Account) =>
     acts.map((m) => {
       const x = m.get(a.id);
-      if (!x) return 0;
-      return a.type === 'revenue' ? x.c - x.d : x.d - x.c;
+      return x ? (a.type === 'revenue' ? x.c - x.d : x.d - x.c) : 0;
     });
-  const accRows = (sub: AccountSubtype[], indent = 1) =>
-    plAccounts
-      .filter((a) => sub.includes(a.subtype))
-      .map((a) => ({ a, v: val(a) }))
-      .filter((x) => nonZero(x.v))
-      .map((x) => row('a-' + x.a.id, x.a.name, 'account', x.v, indent, { code: x.a.code, accountId: x.a.id }));
+  const accRows = (sub: AccountSubtype[], indent = 1) => accRowsFrom(plAccounts, sub, val, indent);
 
   const rows: ReportRow[] = [];
   const rev = accRows(['operating_revenue']);
@@ -148,56 +53,47 @@ export function incomeStatement(b: Books, periods: Period[], _entityName: string
   const orev = accRows(['other_revenue'], 2);
   const oexp = accRows(['other_expense'], 2);
 
-  const tRev = sumRows(rev, n);
-  const tCogs = sumRows(cogs, n);
-  const tOpex = sumRows(opex, n);
-  const tORev = sumRows(orev, n);
-  const tOExp = sumRows(oexp, n);
+  const pushSection = (id: string, title: string, subLabel: string, items: ReportRow[], blankKey?: string) => {
+    const totals = sumRows(items, n);
+    rows.push(row('sec-' + id, title, 'section', empty));
+    rows.push(...items);
+    rows.push(row('st-' + id, subLabel, 'subtotal', totals, 0, { formula: { plus: items.map((r) => r.key) } }));
+    if (blankKey) rows.push(row(blankKey, '', 'blank', empty));
+    return totals;
+  };
 
-  rows.push(row('sec-rev', 'PENDAPATAN', 'section', Array(n).fill(null)));
-  rows.push(...rev);
-  rows.push(row('st-rev', 'Jumlah Pendapatan Utama', 'subtotal', tRev, 0, { formula: { plus: rev.map((r) => r.key) } }));
-  rows.push(row('b1', '', 'blank', Array(n).fill(null)));
-
+  const tRev = pushSection('rev', 'PENDAPATAN', 'Jumlah Pendapatan Utama', rev, 'b1');
+  let tCogs = Array(n).fill(0) as number[];
   let grossKey = 'st-rev';
   if (cogs.length) {
-    rows.push(row('sec-cogs', 'HARGA POKOK PENJUALAN', 'section', Array(n).fill(null)));
-    rows.push(...cogs);
-    rows.push(row('st-cogs', 'Jumlah Harga Pokok Penjualan', 'subtotal', tCogs, 0, { formula: { plus: cogs.map((r) => r.key) } }));
-    rows.push(
-      row('t-gross', 'LABA KOTOR', 'total', tRev.map((v, i) => v - tCogs[i]), 0, {
-        formula: { plus: ['st-rev'], minus: ['st-cogs'] },
-      }),
-    );
-    rows.push(row('b2', '', 'blank', Array(n).fill(null)));
+    tCogs = pushSection('cogs', 'HARGA POKOK PENJUALAN', 'Jumlah Harga Pokok Penjualan', cogs);
+    rows.push(row('t-gross', 'LABA KOTOR', 'total', subVec(tRev, tCogs), 0, { formula: { plus: ['st-rev'], minus: ['st-cogs'] } }));
+    rows.push(row('b2', '', 'blank', empty));
     grossKey = 't-gross';
   }
 
-  rows.push(row('sec-opex', 'BEBAN OPERASIONAL', 'section', Array(n).fill(null)));
-  rows.push(...opex);
-  rows.push(row('st-opex', 'Jumlah Beban Operasional', 'subtotal', tOpex, 0, { formula: { plus: opex.map((r) => r.key) } }));
-  rows.push(row('b3', '', 'blank', Array(n).fill(null)));
+  const tOpex = pushSection('opex', 'BEBAN OPERASIONAL', 'Jumlah Beban Operasional', opex, 'b3');
+  const opInc = subVec(subVec(tRev, tCogs), tOpex);
+  rows.push(row('t-op', 'LABA (RUGI) OPERASIONAL', 'total', opInc, 0, { formula: { plus: [grossKey], minus: ['st-opex'] } }));
+  rows.push(row('b4', '', 'blank', empty));
 
-  const opInc = tRev.map((v, i) => v - tCogs[i] - tOpex[i]);
-  rows.push(
-    row('t-op', 'LABA (RUGI) OPERASIONAL', 'total', opInc, 0, { formula: { plus: [grossKey], minus: ['st-opex'] } }),
-  );
-  rows.push(row('b4', '', 'blank', Array(n).fill(null)));
-
-  rows.push(row('sec-other', 'PENDAPATAN (BEBAN) LAIN-LAIN', 'section', Array(n).fill(null)));
-  rows.push(row('g-orev', 'Pendapatan lain-lain', 'group', Array(n).fill(null), 1));
-  rows.push(...(orev.length ? orev : [row('none-orev', 'Tidak ada', 'note', Array(n).fill(null), 2, { italic: true })]));
-  rows.push(row('g-oexp', 'Beban lain-lain', 'group', Array(n).fill(null), 1));
-  rows.push(...(oexp.length ? oexp : [row('none-oexp', 'Tidak ada', 'note', Array(n).fill(null), 2, { italic: true })]));
-  const other = tORev.map((v, i) => v - tOExp[i]);
+  rows.push(row('sec-other', 'PENDAPATAN (BEBAN) LAIN-LAIN', 'section', empty));
+  const pushOther = (id: string, label: string, items: ReportRow[]) => {
+    rows.push(row('g-' + id, label, 'group', empty, 1));
+    rows.push(...(items.length ? items : [row('none-' + id, 'Tidak ada', 'note', empty, 2, { italic: true })]));
+  };
+  pushOther('orev', 'Pendapatan lain-lain', orev);
+  pushOther('oexp', 'Beban lain-lain', oexp);
+  const tORev = sumRows(orev, n);
+  const other = subVec(tORev, sumRows(oexp, n));
   rows.push(
     row('st-other', 'Jumlah Pendapatan (Beban) Lain-lain, Bersih', 'subtotal', other, 0, {
       formula: { plus: orev.map((r) => r.key), minus: oexp.map((r) => r.key) },
     }),
   );
-  rows.push(row('b5', '', 'blank', Array(n).fill(null)));
+  rows.push(row('b5', '', 'blank', empty));
 
-  const net = opInc.map((v, i) => v + other[i]);
+  const net = addVec(opInc, other);
   rows.push(row('t-net', 'LABA (RUGI) BERSIH', 'grandtotal', net, 0, { formula: { plus: ['t-op', 'st-other'] } }));
 
   const checks = periods.map((p, i) => {
@@ -205,20 +101,19 @@ export function incomeStatement(b: Books, periods: Period[], _entityName: string
     return { label: `Laba bersih ${p.label} sesuai buku besar`, ok: isZero(d - net[i]), diff: round2(d - net[i]) };
   });
 
-  const revTotal = tRev.map((v, i) => v + tORev[i]);
+  const revTotal = addVec(tRev, tORev);
+  const fmtPct = (v: number) => `${(v * 100).toFixed(1).replace('.', ',')}%`;
   const margin = net.map((v, i) => (revTotal[i] ? v / revTotal[i] : 0));
 
   return {
     id: 'income-statement',
     title: 'Laporan Laba Rugi',
-    subtitle: n > 1 ? `${periods.map((p) => p.label).join(' dibanding ')}` : `Untuk periode ${periods[0].label}`,
-    columns: valueColumns(periods.map((p) => (n > 1 ? { label: p.label, sub: `${formatDate(p.from)} – ${formatDate(p.to)}` } : { label: `${formatDate(p.from)} – ${formatDate(p.to)}` })), n > 1),
+    subtitle: periodSubtitle(periods),
+    columns: periodColumns(periods),
     rows,
     checks,
     notes: [
-      n > 1
-        ? `Margin laba bersih: ${periods.map((p, i) => `${p.label} ${(margin[i] * 100).toFixed(1).replace('.', ',')}%`).join(', ')}`
-        : `Margin laba bersih: ${(margin[0] * 100).toFixed(1).replace('.', ',')}%`,
+      `Margin laba bersih: ${n > 1 ? periods.map((p, i) => `${p.label} ${fmtPct(margin[i])}`).join(', ') : fmtPct(margin[0])}`,
       'Dasar pencatatan: pemasukan dan pengeluaran harian diakui saat uang diterima/dibayar; penyusutan, piutang, dan hutang kredit diakui secara akrual; bunga pinjaman diakui saat dibayar.',
     ],
   };
@@ -228,6 +123,7 @@ export function incomeStatement(b: Books, periods: Period[], _entityName: string
 
 export function balanceSheet(b: Books, dates: { to: string; label: string }[], _entityName: string): Report {
   const n = dates.length;
+  const empty = Array(n).fill(null);
   const maps = dates.map((d) => balancesAt(b, d.to));
   const fyStarts = dates.map((d) => fiscalYearStart(d.to, b.fyStartMonth));
   const valOf = (a: Account) =>
@@ -235,64 +131,45 @@ export function balanceSheet(b: Books, dates: { to: string; label: string }[], _
       const v = bal(a, m);
       return a.subtype === 'accum_depreciation' || a.subtype === 'drawing' ? -v : v;
     });
-  const accRows = (sub: AccountSubtype[], indent = 2) =>
-    b.accounts
-      .filter((a) => sub.includes(a.subtype))
-      .map((a) => ({ a, v: valOf(a) }))
-      .filter((x) => nonZero(x.v))
-      .map((x) => row('a-' + x.a.id, x.a.name, 'account', x.v, indent, { code: x.a.code, accountId: x.a.id }));
+  const accRows = (sub: AccountSubtype[]) => accRowsFrom(b.accounts, sub, valOf, 2);
 
   const rows: ReportRow[] = [];
-  const empty = Array(n).fill(null);
+  const pushGroup = (id: string, label: string, subLabel: string, subtypes: AccountSubtype[]) => {
+    rows.push(row('g-' + id, label, 'group', empty, 1));
+    const items = accRows(subtypes);
+    rows.push(...items);
+    const totals = sumRows(items, n);
+    rows.push(row('st-' + id, subLabel, 'subtotal', totals, 1, { formula: { plus: items.map((r) => r.key) } }));
+    return totals;
+  };
 
   rows.push(row('sec-assets', 'ASET', 'section', empty));
-  rows.push(row('g-ca', 'Aset Lancar', 'group', empty, 1));
-  const ca = accRows(['cash', 'bank', 'ewallet', 'investment', 'receivable', 'prepaid', 'inventory', 'other_current_asset']);
-  rows.push(...ca);
-  const tCa = sumRows(ca, n);
-  rows.push(row('st-ca', 'Jumlah Aset Lancar', 'subtotal', tCa, 1, { formula: { plus: ca.map((r) => r.key) } }));
-  rows.push(row('g-nca', 'Aset Tidak Lancar', 'group', empty, 1));
-  const nca = accRows(['fixed_asset', 'accum_depreciation', 'other_asset']);
-  rows.push(...nca);
-  const tNca = sumRows(nca, n);
-  rows.push(row('st-nca', 'Jumlah Aset Tidak Lancar', 'subtotal', tNca, 1, { formula: { plus: nca.map((r) => r.key) } }));
-  const tAssets = tCa.map((v, i) => v + tNca[i]);
+  const tCa = pushGroup('ca', 'Aset Lancar', 'Jumlah Aset Lancar', ['cash', 'bank', 'ewallet', 'investment', 'receivable', 'prepaid', 'inventory', 'other_current_asset']);
+  const tNca = pushGroup('nca', 'Aset Tidak Lancar', 'Jumlah Aset Tidak Lancar', ['fixed_asset', 'accum_depreciation', 'other_asset']);
+  const tAssets = addVec(tCa, tNca);
   rows.push(row('t-assets', 'JUMLAH ASET', 'grandtotal', tAssets, 0, { formula: { plus: ['st-ca', 'st-nca'] } }));
   rows.push(row('b1', '', 'blank', empty));
 
   rows.push(row('sec-le', 'LIABILITAS DAN EKUITAS', 'section', empty));
-  rows.push(row('g-cl', 'Liabilitas Jangka Pendek', 'group', empty, 1));
-  const cl = accRows(['credit_card', 'payable', 'accrued', 'loan', 'other_current_liability']);
-  rows.push(...cl);
-  const tCl = sumRows(cl, n);
-  rows.push(row('st-cl', 'Jumlah Liabilitas Jangka Pendek', 'subtotal', tCl, 1, { formula: { plus: cl.map((r) => r.key) } }));
-  rows.push(row('g-ncl', 'Liabilitas Jangka Panjang', 'group', empty, 1));
-  const ncl = accRows(['long_term_liability']);
-  rows.push(...ncl);
-  const tNcl = sumRows(ncl, n);
-  rows.push(row('st-ncl', 'Jumlah Liabilitas Jangka Panjang', 'subtotal', tNcl, 1, { formula: { plus: ncl.map((r) => r.key) } }));
-  const tLiab = tCl.map((v, i) => v + tNcl[i]);
+  const tCl = pushGroup('cl', 'Liabilitas Jangka Pendek', 'Jumlah Liabilitas Jangka Pendek', ['credit_card', 'payable', 'accrued', 'loan', 'other_current_liability']);
+  const tNcl = pushGroup('ncl', 'Liabilitas Jangka Panjang', 'Jumlah Liabilitas Jangka Panjang', ['long_term_liability']);
+  const tLiab = addVec(tCl, tNcl);
   rows.push(row('t-liab', 'JUMLAH LIABILITAS', 'total', tLiab, 0, { formula: { plus: ['st-cl', 'st-ncl'] } }));
   rows.push(row('b2', '', 'blank', empty));
 
   rows.push(row('g-eq', 'Ekuitas', 'group', empty, 1));
   const eqA = accRows(['capital', 'opening_equity', 'drawing']);
-  rows.push(...eqA);
   const retainedAcc = b.accounts.filter((a) => a.subtype === 'retained_earnings' || a.subtype === 'income_summary');
-  const retained = dates.map((_, i) => {
-    const prior = netIncome(b, undefined, addDays(fyStarts[i], -1));
-    const direct = retainedAcc.reduce((s, a) => s + bal(a, maps[i]), 0);
-    return prior + direct;
-  });
+  const retained = dates.map((_, i) => netIncome(b, undefined, addDays(fyStarts[i], -1)) + retainedAcc.reduce((s, a) => s + bal(a, maps[i]), 0));
   const current = dates.map((d, i) => netIncome(b, fyStarts[i], d.to));
   const reRow = row('eq-re', 'Saldo Laba', 'account', retained, 2);
   const cyRow = row('eq-cy', 'Laba (Rugi) Tahun Berjalan', 'account', current, 2);
-  rows.push(reRow, cyRow);
   const eqRows = [...eqA, reRow, cyRow];
+  rows.push(...eqRows);
   const tEq = sumRows(eqRows, n);
   rows.push(row('t-eq', 'JUMLAH EKUITAS', 'total', tEq, 0, { formula: { plus: eqRows.map((r) => r.key) } }));
   rows.push(row('b3', '', 'blank', empty));
-  const tLe = tLiab.map((v, i) => v + tEq[i]);
+  const tLe = addVec(tLiab, tEq);
   rows.push(row('t-le', 'JUMLAH LIABILITAS DAN EKUITAS', 'grandtotal', tLe, 0, { formula: { plus: ['t-liab', 't-eq'] } }));
 
   const checks = dates.map((d, i) => ({
@@ -408,36 +285,31 @@ function virtualClosingNet(
 
 export function trialBalance(b: Books, to: string, _entityName?: string): Report {
   const fy = fiscalYearStart(to, b.fyStartMonth);
-  const m = balancesAt(b, to);
-  const mPrior = balancesAt(b, addDays(fy, -1));
-  const priorNI = netIncome(b, undefined, addDays(fy, -1));
+  const priorEnd = addDays(fy, -1);
+  const priorNI = netIncome(b, undefined, priorEnd);
   // Laba tahun-tahun lalu digabung ke SATU akun saldo laba (kode terkecil) — tidak ke setiap akun
   // bersubjenis saldo laba, dan tidak disuntikkan dua kali bila saldo akun itu kebetulan nol.
   const reTarget = retainedTarget(b);
-  const closedNet = virtualClosingNet(b, m, mPrior, priorNI, reTarget);
-  const rows: ReportRow[] = [];
+  const closedNet = virtualClosingNet(b, balancesAt(b, to), balancesAt(b, priorEnd), priorNI, reTarget);
   let td = 0;
   let tc = 0;
   const accRows: ReportRow[] = [];
   for (const a of b.accounts) {
     const net = closedNet.get(a.id) ?? 0;
     if (isZero(net)) continue;
-    const d = net > 0 ? net : 0;
-    const c = net < 0 ? -net : 0;
+    const [d, c] = splitDC(net);
     td += d;
     tc += c;
     accRows.push(row('a-' + a.id, a.name, 'account', [d, c], 0, { code: a.code, accountId: a.id }));
   }
   if (!reTarget && !isZero(priorNI)) {
-    const d = priorNI < 0 ? -priorNI : 0;
-    const c = priorNI > 0 ? priorNI : 0;
+    const [d, c] = splitDC(-priorNI);
     td += d;
     tc += c;
     accRows.push(row('a-re', 'Saldo Laba', 'account', [d, c], 0, { code: '3-2000' }));
-    accRows.sort((x, y) => (x.code ?? '').localeCompare(y.code ?? '', 'en', { numeric: true }));
+    accRows.sort(byCode);
   }
-  rows.push(...accRows);
-  rows.push(row('t-tb', 'JUMLAH', 'grandtotal', [td, tc], 0, { formula: { plus: accRows.map((r) => r.key) } }));
+  const rows: ReportRow[] = [...accRows, row('t-tb', 'JUMLAH', 'grandtotal', [td, tc], 0, { formula: { plus: accRows.map((r) => r.key) } })];
   return {
     id: 'trial-balance',
     title: 'Neraca Saldo',
@@ -455,16 +327,16 @@ export function trialBalance(b: Books, to: string, _entityName?: string): Report
 
 export function worksheet(b: Books, p: Period, _entityName: string): Report {
   const isAdj = (e: JournalEntry) => !!e.adjusting && e.date >= p.from && e.date <= p.to;
+  const priorEnd = addDays(p.from, -1);
   const mUnadj = sumByAccount(b.entries, { to: p.to, exclude: isAdj });
-  const mPrior = sumByAccount(b.entries, { to: addDays(p.from, -1) });
+  const mPrior = sumByAccount(b.entries, { to: priorEnd });
   const mAdj = sumByAccount(b.entries.filter(isAdj));
-  const priorNI = netIncome(b, undefined, addDays(p.from, -1));
+  const priorNI = netIncome(b, undefined, priorEnd);
   const reTarget = retainedTarget(b);
   const closedUnadj = virtualClosingNet(b, mUnadj, mPrior, priorNI, reTarget);
 
   const rows: ReportRow[] = [];
   const tot = Array(10).fill(0) as number[];
-  const split = (v: number): [number, number] => (v > 0 ? [v, 0] : [0, -v]);
 
   for (const a of b.accounts) {
     const uNet = closedUnadj.get(a.id) ?? 0;
@@ -473,47 +345,37 @@ export function worksheet(b: Books, p: Period, _entityName: string): Report {
     const adjC = round2(ad.c);
     const aNet = round2(uNet + adjD - adjC);
     if (isZero(uNet) && isZero(adjD) && isZero(adjC)) continue;
-    const [nsD, nsK] = split(uNet);
-    const [nsdD, nsdK] = split(aNet);
+    const [nsD, nsK] = splitDC(uNet);
+    const [nsdD, nsdK] = splitDC(aNet);
     const pl = isPL(a);
     const vals = [nsD, nsK, adjD, adjC, nsdD, nsdK, pl ? nsdD : 0, pl ? nsdK : 0, pl ? 0 : nsdD, pl ? 0 : nsdK];
     vals.forEach((v, i) => (tot[i] += v));
     rows.push(row('a-' + a.id, a.name, 'account', vals, 0, { code: a.code, accountId: a.id }));
   }
   if (!reTarget && !isZero(priorNI)) {
-    const [d, c] = split(-priorNI);
+    const [d, c] = splitDC(-priorNI);
     const vals = [d, c, 0, 0, d, c, 0, 0, d, c];
     vals.forEach((v, i) => (tot[i] += v));
     rows.push(row('a-re', 'Saldo Laba', 'account', vals, 0, { code: '3-2000' }));
-    rows.sort((x, y) => (x.code ?? '').localeCompare(y.code ?? '', 'en', { numeric: true }));
+    rows.sort(byCode);
   }
   const accKeys = rows.map((r) => r.key);
   rows.push(row('t-sum', 'JUMLAH', 'total', tot, 0, { formula: { plus: accKeys } }));
   const ni = round2(tot[7] - tot[6]);
-  const niRow = [0, 0, 0, 0, 0, 0, ni > 0 ? ni : 0, ni < 0 ? -ni : 0, ni < 0 ? -ni : 0, ni > 0 ? ni : 0];
+  const [niD, niC] = splitDC(ni);
+  const niRow = [0, 0, 0, 0, 0, 0, niD, niC, niC, niD];
   rows.push(row('t-ni', ni >= 0 ? 'Laba Bersih' : 'Rugi Bersih', 'account', niRow.map((v) => v || null), 0, { italic: true }));
-  const f = tot.map((v, i) => v + niRow[i]);
-  rows.push(
-    row('t-final', 'JUMLAH SETELAH LABA (RUGI)', 'grandtotal', f, 0, {
-      formula: { plus: ['t-sum', 't-ni'] },
-    }),
-  );
+  const f = addVec(tot, niRow);
+  rows.push(row('t-final', 'JUMLAH SETELAH LABA (RUGI)', 'grandtotal', f, 0, { formula: { plus: ['t-sum', 't-ni'] } }));
+
   return {
     id: 'worksheet',
     title: 'Neraca Lajur',
     subtitle: `Untuk periode ${p.label}`,
-    columns: [
-      { label: 'Neraca Saldo', sub: 'Debit' },
-      { label: 'Neraca Saldo', sub: 'Kredit' },
-      { label: 'Penyesuaian', sub: 'Debit' },
-      { label: 'Penyesuaian', sub: 'Kredit' },
-      { label: 'NS Disesuaikan', sub: 'Debit' },
-      { label: 'NS Disesuaikan', sub: 'Kredit' },
-      { label: 'Laba Rugi', sub: 'Debit' },
-      { label: 'Laba Rugi', sub: 'Kredit' },
-      { label: 'Neraca', sub: 'Debit' },
-      { label: 'Neraca', sub: 'Kredit' },
-    ].map((c) => ({ ...c, kind: 'value' as const })),
+    columns: ['Neraca Saldo', 'Penyesuaian', 'NS Disesuaikan', 'Laba Rugi', 'Neraca'].flatMap((label) => [
+      { label, sub: 'Debit', kind: 'value' as const },
+      { label, sub: 'Kredit', kind: 'value' as const },
+    ]),
     rows,
     checks: [
       { label: 'Neraca saldo seimbang', ok: isZero(tot[0] - tot[1]), diff: round2(tot[0] - tot[1]) },
@@ -542,70 +404,44 @@ export function closingEntries(b: Books, p: Period): ClosingEntry[] {
   const act = activity(b, p.from, p.to);
   const summary = b.accounts.find((a) => a.subtype === 'income_summary');
   const re = retainedTarget(b);
-  const drawing = b.accounts.filter((a) => a.subtype === 'drawing');
   const capital = b.accounts.find((a) => a.subtype === 'capital');
-  const sName = summary?.name ?? 'Ikhtisar Laba Rugi';
-  const out: ClosingEntry[] = [];
+  const sumRef = { id: summary?.id, name: summary?.name ?? 'Ikhtisar Laba Rugi', code: summary?.code };
+  const reRef = { id: re?.id, name: re?.name ?? 'Saldo Laba', code: re?.code };
+  const cLine = (a: { id?: string; name: string; code?: string }, signedDebit: number): ClosingLine => {
+    const [debit, credit] = splitDC(signedDebit);
+    return { accountId: a.id, name: a.name, code: a.code, debit, credit };
+  };
+  const activeNet = (pred: (a: Account) => boolean, creditNormal: boolean) =>
+    b.accounts
+      .filter(pred)
+      .map((a) => {
+        const x = act.get(a.id);
+        return { a, v: round2(x ? (creditNormal ? x.c - x.d : x.d - x.c) : 0) };
+      })
+      .filter((x) => !isZero(x.v));
 
-  const revs = b.accounts
-    .filter((a) => a.type === 'revenue')
-    .map((a) => ({ a, v: round2((act.get(a.id)?.c ?? 0) - (act.get(a.id)?.d ?? 0)) }))
-    .filter((x) => !isZero(x.v));
-  const exps = b.accounts
-    .filter((a) => a.type === 'expense')
-    .map((a) => ({ a, v: round2((act.get(a.id)?.d ?? 0) - (act.get(a.id)?.c ?? 0)) }))
-    .filter((x) => !isZero(x.v));
+  const out: ClosingEntry[] = [];
+  const revs = activeNet((a) => a.type === 'revenue', true);
+  const exps = activeNet((a) => a.type === 'expense', false);
   const tRev = round2(revs.reduce((s, x) => s + x.v, 0));
   const tExp = round2(exps.reduce((s, x) => s + x.v, 0));
 
   if (revs.length)
-    out.push({
-      no: 1,
-      title: 'Menutup akun pendapatan',
-      lines: [
-        ...revs.map((x) => ({ accountId: x.a.id, name: x.a.name, code: x.a.code, debit: x.v > 0 ? x.v : 0, credit: x.v < 0 ? -x.v : 0 })),
-        { accountId: summary?.id, name: sName, code: summary?.code, debit: tRev < 0 ? -tRev : 0, credit: tRev > 0 ? tRev : 0 },
-      ],
-    });
+    out.push({ no: 1, title: 'Menutup akun pendapatan', lines: [...revs.map((x) => cLine(x.a, x.v)), cLine(sumRef, -tRev)] });
   if (exps.length)
-    out.push({
-      no: 2,
-      title: 'Menutup akun beban',
-      lines: [
-        { accountId: summary?.id, name: sName, code: summary?.code, debit: tExp > 0 ? tExp : 0, credit: tExp < 0 ? -tExp : 0 },
-        ...exps.map((x) => ({ accountId: x.a.id, name: x.a.name, code: x.a.code, debit: x.v < 0 ? -x.v : 0, credit: x.v > 0 ? x.v : 0 })),
-      ],
-    });
+    out.push({ no: 2, title: 'Menutup akun beban', lines: [cLine(sumRef, tExp), ...exps.map((x) => cLine(x.a, -x.v))] });
   const ni = round2(tRev - tExp);
   if (!isZero(ni))
     out.push({
       no: 3,
       title: ni > 0 ? 'Memindahkan laba bersih ke saldo laba' : 'Memindahkan rugi bersih ke saldo laba',
-      lines:
-        ni > 0
-          ? [
-              { accountId: summary?.id, name: sName, code: summary?.code, debit: ni, credit: 0 },
-              { accountId: re?.id, name: re?.name ?? 'Saldo Laba', code: re?.code, debit: 0, credit: ni },
-            ]
-          : [
-              { accountId: re?.id, name: re?.name ?? 'Saldo Laba', code: re?.code, debit: -ni, credit: 0 },
-              { accountId: summary?.id, name: sName, code: summary?.code, debit: 0, credit: -ni },
-            ],
+      lines: ni > 0 ? [cLine(sumRef, ni), cLine(reRef, -ni)] : [cLine(reRef, -ni), cLine(sumRef, ni)],
     });
   // Setiap akun prive ditutup sebesar saldonya sendiri (bukan total seluruh prive per akun).
-  const draws = drawing
-    .map((a) => ({ a, v: round2((act.get(a.id)?.d ?? 0) - (act.get(a.id)?.c ?? 0)) }))
-    .filter((x) => !isZero(x.v));
+  const draws = activeNet((a) => a.subtype === 'drawing', false);
   const drawTotal = round2(draws.reduce((s, x) => s + x.v, 0));
   if (draws.length && !isZero(drawTotal) && capital)
-    out.push({
-      no: 4,
-      title: 'Menutup akun prive ke modal',
-      lines: [
-        { accountId: capital.id, name: capital.name, code: capital.code, debit: drawTotal > 0 ? drawTotal : 0, credit: drawTotal < 0 ? -drawTotal : 0 },
-        ...draws.map(({ a, v }) => ({ accountId: a.id, name: a.name, code: a.code, debit: v < 0 ? -v : 0, credit: v > 0 ? v : 0 })),
-      ],
-    });
+    out.push({ no: 4, title: 'Menutup akun prive ke modal', lines: [cLine(capital, drawTotal), ...draws.map(({ a, v }) => cLine(a, -v))] });
   return out.map((e, i) => ({ ...e, no: i + 1 }));
 }
 
@@ -721,7 +557,7 @@ export function budgetReport(b: Books, p: Period, _entityName?: string): Report 
   const allLines = budgetVsActual(b, p.from, p.to);
   const expLines = allLines
     .filter((l): l is ExpenseBudgetLine => l.kind === 'expense')
-    .sort((x, y) => x.account.code.localeCompare(y.account.code, 'en', { numeric: true }));
+    .sort((x, y) => byCode(x.account, y.account));
   const debtLines = allLines
     .filter((l): l is DebtBudgetLine => l.kind === 'debt' && l.activeInPeriod)
     .sort((x, y) => x.sortCode.localeCompare(y.sortCode, 'en', { numeric: true }));
@@ -733,8 +569,9 @@ export function budgetReport(b: Books, p: Period, _entityName?: string): Report 
     .map((a) => ({ a, v: round2((act.get(a.id)?.d ?? 0) - (act.get(a.id)?.c ?? 0)) }))
     .filter((x) => !isZero(x.v));
 
-  const rows: ReportRow[] = [];
-  rows.push(row('sec-b', 'ANGGARAN PENGELUARAN', 'section', [null, null, null, null]));
+  const empty4: null[] = [null, null, null, null];
+  const pct = (actual: number, budget: number) => (budget ? round2((actual / budget) * 100) : 0);
+  const rows: ReportRow[] = [row('sec-b', 'ANGGARAN PENGELUARAN', 'section', empty4)];
   const bRows = expLines.map((l) =>
     row('a-' + l.account.id, l.account.name, 'account', [l.budget, l.actual, l.variance, round2(l.used * 100)], 1, {
       code: l.account.code,
@@ -742,31 +579,22 @@ export function budgetReport(b: Books, p: Period, _entityName?: string): Report 
     }),
   );
   rows.push(...bRows);
-  const tb = round2(bRows.reduce((s, r) => s + (r.values[0] ?? 0), 0));
-  const ta = round2(bRows.reduce((s, r) => s + (r.values[1] ?? 0), 0));
-  rows.push(
-    row('st-b', 'Jumlah Pengeluaran Beranggaran', 'subtotal', [tb, ta, round2(tb - ta), tb ? round2((ta / tb) * 100) : 0], 0, {
-      formula: { plus: bRows.map((r) => r.key) },
-    }),
-  );
+  const [tb, ta] = sumRows(bRows, 2).map(round2);
+  rows.push(row('st-b', 'Jumlah Pengeluaran Beranggaran', 'subtotal', [tb, ta, round2(tb - ta), pct(ta, tb)], 0, { formula: { plus: bRows.map((r) => r.key) } }));
 
   let tu = 0;
   if (extra.length) {
-    rows.push(row('b1', '', 'blank', [null, null, null, null]));
-    rows.push(row('sec-u', 'TANPA ANGGARAN', 'section', [null, null, null, null]));
-    const uRows = extra.map((x) =>
-      row('u-' + x.a.id, x.a.name, 'account', [0, x.v, -x.v, null], 1, { code: x.a.code, accountId: x.a.id }),
-    );
-    rows.push(...uRows);
-    tu = round2(uRows.reduce((s, r) => s + (r.values[1] ?? 0), 0));
+    const uRows = extra.map((x) => row('u-' + x.a.id, x.a.name, 'account', [0, x.v, -x.v, null], 1, { code: x.a.code, accountId: x.a.id }));
+    tu = round2(sumRows(uRows, 2)[1]);
     rows.push(
-      row('st-u', 'Jumlah Tanpa Anggaran', 'subtotal', [0, tu, -tu, null], 0, {
-        formula: { plus: uRows.map((r) => r.key) },
-      }),
+      row('b1', '', 'blank', empty4),
+      row('sec-u', 'TANPA ANGGARAN', 'section', empty4),
+      ...uRows,
+      row('st-u', 'Jumlah Tanpa Anggaran', 'subtotal', [0, tu, -tu, null], 0, { formula: { plus: uRows.map((r) => r.key) } }),
     );
   }
   rows.push(
-    row('t-all', 'JUMLAH BEBAN', 'grandtotal', [tb, round2(ta + tu), round2(tb - ta - tu), tb ? round2(((ta + tu) / tb) * 100) : null], 0, {
+    row('t-all', 'JUMLAH BEBAN', 'grandtotal', [tb, round2(ta + tu), round2(tb - ta - tu), tb ? pct(ta + tu, tb) : null], 0, {
       formula: { plus: extra.length ? ['st-b', 'st-u'] : ['st-b'] },
     }),
   );
@@ -775,25 +603,18 @@ export function budgetReport(b: Books, p: Period, _entityName?: string): Report 
   if (debtLines.length) {
     const sum = budgetSummary(debtLines);
     const hasAgg = debtLines.some((l) => !l.debtId);
-    rows.push(row('b2', '', 'blank', [null, null, null, null]));
-    rows.push(row('sec-d', 'ANGGARAN PEMBAYARAN HUTANG', 'section', [null, null, null, null]));
     const dRows = debtLines.map((l) =>
       row(l.debtId ? 'd-' + l.debtId : 'd-all', l.label, 'account', [l.budget, l.actual, l.variance, round2(l.used * 100)], 1, {
         code: l.debt?.tx.ref,
       }),
     );
-    rows.push(...dRows);
     rows.push(
-      row(
-        'st-d',
-        'Jumlah Pembayaran Hutang Beranggaran',
-        'subtotal',
-        [sum.debtBudget, sum.debtActual, round2(sum.debtBudget - sum.debtActual), sum.debtBudget ? round2((sum.debtActual / sum.debtBudget) * 100) : 0],
-        0,
-        {
-          formula: { plus: hasAgg ? ['d-all'] : dRows.map((r) => r.key) },
-        },
-      ),
+      row('b2', '', 'blank', empty4),
+      row('sec-d', 'ANGGARAN PEMBAYARAN HUTANG', 'section', empty4),
+      ...dRows,
+      row('st-d', 'Jumlah Pembayaran Hutang Beranggaran', 'subtotal', [sum.debtBudget, sum.debtActual, round2(sum.debtBudget - sum.debtActual), pct(sum.debtActual, sum.debtBudget)], 0, {
+        formula: { plus: hasAgg ? ['d-all'] : dRows.map((r) => r.key) },
+      }),
     );
     notes.push('Pembayaran pokok hutang mengurangi liabilitas di Neraca (bukan beban Laba Rugi) sehingga ditampilkan terpisah dari Jumlah Beban.');
   }

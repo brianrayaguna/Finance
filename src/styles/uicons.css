@@ -1,6 +1,6 @@
 /* Dihasilkan oleh scripts/uicons.mjs dari src/lib/glyphs.tsx. Flaticon UIcons — https://www.flaticon.com/uicons */
-@font-face{font-family:uicons-regular-rounded;src:url(../assets/fonts/uicons-rr-86a0e7a1.woff) format("woff");font-display:block}
-@font-face{font-family:uicons-solid-rounded;src:url(../assets/fonts/uicons-sr-2e009846.woff) format("woff");font-display:block}
+@font-face{font-family:uicons-regular-rounded;src:url(../assets/fonts/uicons-rr-31b6cade.woff) format("woff");font-display:block}
+@font-face{font-family:uicons-solid-rounded;src:url(../assets/fonts/uicons-sr-d344b61b.woff) format("woff");font-display:block}
 @layer base {
 i[class^=fi-rr-]:before,i[class*=" fi-rr-"]:before{font-family:uicons-regular-rounded!important}
 i[class^=fi-sr-]:before,i[class*=" fi-sr-"]:before{font-family:uicons-solid-rounded!important}
@@ -13,13 +13,11 @@ i[class^=fi-rr-]:before,i[class*=" fi-rr-"]:before,i[class^=fi-sr-]:before,i[cla
 .fi-rr-apple-whole:before{content:"\f168"}
 .fi-rr-apps:before{content:"\f16c"}
 .fi-rr-archive:before{content:"\f16d"}
-.fi-rr-arrow-down:before{content:"\f18f"}
 .fi-rr-arrow-down-left:before{content:"\f18a"}
 .fi-rr-arrow-right:before{content:"\f19b"}
 .fi-rr-arrow-trend-down:before{content:"\f1a8"}
 .fi-rr-arrow-trend-up:before{content:"\f1a9"}
 .fi-rr-arrow-turn-down-left:before{content:"\f1aa"}
-.fi-rr-arrow-up:before{content:"\f1b9"}
 .fi-rr-arrow-up-right:before{content:"\f1b4"}
 .fi-rr-baby:before{content:"\f1e4"}
 .fi-rr-badge-dollar:before{content:"\f1ec"}
@@ -130,7 +128,6 @@ i[class^=fi-rr-]:before,i[class*=" fi-rr-"]:before,i[class^=fi-sr-]:before,i[cla
 .fi-rr-magic-wand:before{content:"\f8e1"}
 .fi-rr-map-pin:before{content:"\f8f9"}
 .fi-rr-medal:before{content:"\f910"}
-.fi-rr-menu-burger:before{content:"\f925"}
 .fi-rr-menu-dots:before{content:"\f927"}
 .fi-rr-microchip:before{content:"\f941"}
 .fi-rr-minus:before{content:"\f94e"}
@@ -194,7 +191,6 @@ i[class^=fi-rr-]:before,i[class*=" fi-rr-"]:before,i[class^=fi-sr-]:before,i[cla
 .fi-rr-stethoscope:before{content:"\fcf4"}
 .fi-rr-sun:before{content:"\fd17"}
 .fi-rr-syringe:before{content:"\fd36"}
-.fi-rr-table-layout:before{content:"\fd3b"}
 .fi-rr-table-list:before{content:"\fd3c"}
 .fi-rr-table-tree:before{content:"\fd40"}
 .fi-rr-tachometer-fast:before{content:"\fd4b"}
@@ -234,13 +230,11 @@ i[class^=fi-rr-]:before,i[class*=" fi-rr-"]:before,i[class^=fi-sr-]:before,i[cla
 .fi-sr-apple-whole:before{content:"\f169"}
 .fi-sr-apps:before{content:"\f16d"}
 .fi-sr-archive:before{content:"\f16e"}
-.fi-sr-arrow-down:before{content:"\f190"}
 .fi-sr-arrow-down-left:before{content:"\f18b"}
 .fi-sr-arrow-right:before{content:"\f19c"}
 .fi-sr-arrow-trend-down:before{content:"\f1a9"}
 .fi-sr-arrow-trend-up:before{content:"\f1aa"}
 .fi-sr-arrow-turn-down-left:before{content:"\f1ab"}
-.fi-sr-arrow-up:before{content:"\f1ba"}
 .fi-sr-arrow-up-right:before{content:"\f1b5"}
 .fi-sr-baby:before{content:"\f1e4"}
 .fi-sr-badge-dollar:before{content:"\f1ec"}
@@ -350,7 +344,6 @@ i[class^=fi-rr-]:before,i[class*=" fi-rr-"]:before,i[class^=fi-sr-]:before,i[cla
 .fi-sr-luggage-rolling:before{content:"\f8cf"}
 .fi-sr-map-pin:before{content:"\f8eb"}
 .fi-sr-medal:before{content:"\f901"}
-.fi-sr-menu-burger:before{content:"\f916"}
 .fi-sr-menu-dots:before{content:"\f918"}
 .fi-sr-microchip:before{content:"\f931"}
 .fi-sr-minus:before{content:"\f93e"}
@@ -413,7 +406,6 @@ i[class^=fi-rr-]:before,i[class*=" fi-rr-"]:before,i[class^=fi-sr-]:before,i[cla
 .fi-sr-stethoscope:before{content:"\fccc"}
 .fi-sr-sun:before{content:"\fcef"}
 .fi-sr-syringe:before{content:"\fd0c"}
-.fi-sr-table-layout:before{content:"\fd11"}
 .fi-sr-table-list:before{content:"\fd12"}
 .fi-sr-table-tree:before{content:"\fd16"}
 .fi-sr-tachometer-fast:before{content:"\fd21"}

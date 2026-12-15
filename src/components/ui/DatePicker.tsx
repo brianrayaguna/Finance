@@ -15,7 +15,7 @@ import { focusField, focusNext, focusNoScroll } from '../../lib/focus';
 import { dayIndex, monthMatrix, weekDays } from '../../lib/week';
 import { useToday } from '../../hooks/useApp';
 import { usePrefs } from '../../store/ui';
-import { useFieldCtx } from './primitives';
+import { cx, isCoarsePointer, useFieldCtx } from './primitives';
 
 export function MiniCalendar({
   value,
@@ -55,10 +55,7 @@ export function MiniCalendar({
   };
 
   useEffect(() => {
-    if (!autoFocus) return;
-    // Di sentuh/kasar, fokus ke grid sering menggeser scroll modal dan terasa seperti kalender “macet”.
-    if (typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches) return;
-    focusNoScroll(grid.current);
+    if (autoFocus && !isCoarsePointer()) focusNoScroll(grid.current);
   }, [autoFocus]);
 
   const moveTo = (d: string) => {
@@ -124,16 +121,7 @@ export function MiniCalendar({
                   type="button"
                   role="gridcell"
                   tabIndex={-1}
-                  className={[
-                    'mc-day',
-                    out && 'out',
-                    blocked && 'blocked',
-                    d === today && 'today',
-                    d === value && 'sel',
-                    d === focused && 'focus',
-                  ]
-                    .filter(Boolean)
-                    .join(' ')}
+                  className={cx('mc-day', out && 'out', blocked && 'blocked', d === today && 'today', d === value && 'sel', d === focused && 'focus')}
                   onClick={() => !blocked && onSelect(d)}
                   onMouseEnter={() => setFocused(d)}
                   aria-label={formatDate(d, 'full')}
@@ -215,7 +203,7 @@ export function DatePicker({
         aria-invalid={invalid || undefined}
         type="button"
         data-field
-        className={['select-trigger', invalid && 'invalid', compact && 'compact'].filter(Boolean).join(' ')}
+        className={cx('select-trigger', invalid && 'invalid', compact && 'compact')}
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}

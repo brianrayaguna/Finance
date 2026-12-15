@@ -1,24 +1,54 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, LayoutGroup } from 'framer-motion';
-import { LayoutDashboard, Plus, RotateCcw } from '../lib/glyphs';
+import { ChevronRight, LayoutDashboard, Plus, RotateCcw } from '../lib/glyphs';
 import { useBooks, useToday } from '../hooks/useApp';
+import { useReminders } from '../hooks/useReminders';
 import { useData } from '../store/data';
-import { confirm, toast, usePrefs, useUI } from '../store/ui';
+import { confirm, markReminderRead, toast, usePrefs, useUI } from '../store/ui';
 import { monthlySeries, periodFlow, positionAt } from '../accounting/reports';
 import { addMonths, endOfMonth, formatDate, startOfMonth } from '../lib/format';
 import { useLayer } from '../lib/layers';
 import { defaultLayout, moveWidget, packSpans, presetLayout, sizeOf, PRESETS, type DashLayout, type PresetId, type WidgetId } from '../app/dashboardLayout';
 import { disabledWidgetIds } from '../app/nav';
 import { PageHeader } from '../components/layout/Page';
-import { Button, EmptyState } from '../components/ui/primitives';
+import { Button, EmptyState, IconTile } from '../components/ui/primitives';
 import { MonthSwitcher } from '../components/ui/MonthSwitcher';
 import { DashCtx, type DashData } from '../components/dashboard/common';
 import { WIDGETS, widgetSettings } from '../components/dashboard/registry';
 import { EditBar, GallerySheet, WidgetFrame, useWidgetDrag } from '../components/dashboard/Customize';
-import { AttentionStrip } from '../components/dashboard/Focus';
 
 const sameLayout = (a: DashLayout, b: DashLayout) => JSON.stringify(a) === JSON.stringify(b);
+
+/** Hal yang butuh tindakan sekarang: jatuh tempo, anggaran terlampaui, masalah integritas. */
+function AttentionStrip() {
+  const { unreadItems } = useReminders();
+  if (unreadItems.length === 0) return null;
+  const shown = [...unreadItems].sort((a, b) => Number(b.tone === 'neg') - Number(a.tone === 'neg')).slice(0, 3);
+  const rest = unreadItems.length - shown.length;
+  return (
+    <section className="attention" aria-label="Perlu perhatian">
+      <ul className="attention-list">
+        {shown.map((r) => (
+          <li key={r.id}>
+            <Link to={r.to} className={`attention-item tone-${r.tone}`} onClick={() => markReminderRead(r.id)}>
+              <IconTile icon={r.icon} color={r.tone === 'neg' ? 'var(--neg)' : 'var(--warn)'} size="sm" />
+              <span className="attention-text">
+                <span className="attention-title">{r.title}</span>
+                <span className="attention-detail">
+                  {r.when ? `${r.when.charAt(0).toUpperCase()}${r.when.slice(1)}, ` : ''}
+                  {r.detail}
+                </span>
+              </span>
+              <ChevronRight aria-hidden />
+            </Link>
+          </li>
+        ))}
+      </ul>
+      {rest > 0 && <p className="attention-more">+{rest} pengingat lain di lonceng bilah atas</p>}
+    </section>
+  );
+}
 
 /** Lebar isi elemen, diperbarui saat ukurannya berubah (sidebar diciutkan, jendela diubah). */
 function useWidth<T extends HTMLElement>() {
@@ -85,6 +115,12 @@ export default function Dashboard() {
   const update = useCallback((fn: (l: DashLayout) => DashLayout) => setDraft((d) => (d ? fn(d) : d)), []);
   const say = (id: WidgetId, order: WidgetId[]) => setAnnounce(`${WIDGETS[id].title} di posisi ${order.indexOf(id) + 1} dari ${order.length}`);
 
+  const applyOrder = (id: WidgetId, next: WidgetId[]) => {
+    layoutRef.current = { ...layoutRef.current, order: next };
+    setDraft(layoutRef.current);
+    say(id, next);
+  };
+
   // tata letak terbaru untuk seret-lepas (beberapa gerakan bisa terjadi sebelum render ulang)
   const layoutRef = useRef(layout);
   layoutRef.current = layout;
@@ -92,9 +128,7 @@ export default function Dashboard() {
     const l = layoutRef.current;
     const next = moveWidget(l.order, id, target, after);
     if (next === l.order) return false;
-    layoutRef.current = { ...l, order: next };
-    setDraft(layoutRef.current);
-    say(id, next);
+    applyOrder(id, next);
     return true;
   });
 
@@ -112,9 +146,7 @@ export default function Dashboard() {
     const rest = l.order.filter((x) => x !== id);
     const next = [...rest.slice(0, index), id, ...rest.slice(index)];
     if (next.every((x, k) => x === l.order[k])) return;
-    layoutRef.current = { ...l, order: next };
-    setDraft(layoutRef.current);
-    say(id, next);
+    applyOrder(id, next);
     focusGrip(id);
   };
 
@@ -150,18 +182,20 @@ export default function Dashboard() {
     setParams({}, { replace: true });
     setDraft((d) => d ?? structuredClone(usePrefs.getState().dashboard));
   }, [params, setParams]);
-  const done = () => {
-    if (draft && !sameLayout(draft, saved)) setLayout(() => draft);
+  const closeEdit = () => {
     setDraft(null);
     setGallery(false);
+  };
+  const done = () => {
+    if (draft && !sameLayout(draft, saved)) setLayout(() => draft);
+    closeEdit();
   };
   const cancel = async () => {
     if (draft && !sameLayout(draft, saved)) {
       const ok = await confirm({ title: 'Batalkan perubahan tata letak?', message: 'Susunan, ukuran, dan pengaturan panel kembali seperti sebelum disesuaikan.', confirmLabel: 'Batalkan perubahan', tone: 'danger' });
       if (!ok) return;
     }
-    setDraft(null);
-    setGallery(false);
+    closeEdit();
   };
   useLayer(editing && !gallery, () => {
     void cancel();

@@ -2,14 +2,13 @@ import { useMemo, useState } from 'react';
 import { Plus, Boxes, Ellipsis, Pencil, Trash2, CalendarRange, BadgeDollarSign, Undo2 } from '../lib/glyphs';
 import { useBooks, useToday } from '../hooks/useApp';
 import { deleteAsset, updateAsset } from '../store/data';
-import { confirm } from '../store/ui';
-import { notify } from '../store/history';
+import { confirmDelete, notify } from '../store/history';
 import { accumulatedAt, depreciationSchedule, disposalStop } from '../accounting/engine';
 import type { FixedAsset } from '../accounting/types';
 import { formatDate, formatMoney, round2 } from '../lib/format';
 import { rowAction } from '../lib/focus';
 import { PageHeader } from '../components/layout/Page';
-import { Badge, Button, EmptyState, IconTile, Money, Progress, TableWrap } from '../components/ui/primitives';
+import { Badge, Button, EmptyState, IconTile, Progress, SummaryStrip, TableWrap } from '../components/ui/primitives';
 import { Menu } from '../components/ui/Popover';
 import { AssetModal, DisposeModal, lifeLabel, ScheduleModal } from '../components/forms/AssetModals';
 import '../styles/pages/assets.css';
@@ -39,21 +38,18 @@ export default function Assets() {
         .sort((x, y) => (x.a.acquisitionDate < y.a.acquisitionDate ? 1 : -1)),
     [b, today],
   );
-  const active = rows.filter((r) => !r.disposed && !r.future);
-  const tot = {
-    cost: active.reduce((s, r) => s + r.a.cost, 0),
-    acc: active.reduce((s, r) => s + r.acc, 0),
-    book: active.reduce((s, r) => s + r.book, 0),
-    month: active.reduce((s, r) => s + r.monthDep, 0),
-  };
+  const tot = rows.reduce(
+    (s, r) => (r.disposed || r.future ? s : { cost: s.cost + r.a.cost, acc: s.acc + r.acc, book: s.book + r.book, month: s.month + r.monthDep }),
+    { cost: 0, acc: 0, book: 0, month: 0 },
+  );
 
-  const remove = async (a: FixedAsset) => {
-    const ok = await confirm({ title: `Hapus ${a.name}?`, message: 'Jurnal perolehan, penyusutan, dan pelepasan aset ini ikut dihapus.', confirmLabel: 'Hapus', tone: 'danger' });
-    if (!ok) return;
-    const hid = deleteAsset(a.id);
-    if (!hid) return;
-    notify(`${a.name} dihapus`, hid, { tone: 'danger' });
-  };
+  const remove = (a: FixedAsset) =>
+    confirmDelete({
+      title: `Hapus ${a.name}?`,
+      message: 'Jurnal perolehan, penyusutan, dan pelepasan aset ini ikut dihapus.',
+      run: () => deleteAsset(a.id),
+      notice: `${a.name} dihapus`,
+    });
 
   return (
     <div>
@@ -63,24 +59,15 @@ export default function Assets() {
         meta={`${rows.length.toLocaleString('id-ID')} aset`}
         primaryAction={{ label: 'Tambah aset', icon: Plus, onSelect: () => setModal({}) }}
       />
-      <div className="sum-strip big">
-        <div>
-          <span>Harga perolehan</span>
-          <Money value={tot.cost} />
-        </div>
-        <div>
-          <span>Akumulasi penyusutan</span>
-          <Money value={-tot.acc} />
-        </div>
-        <div>
-          <span>Nilai buku</span>
-          <Money value={tot.book} />
-        </div>
-        <div>
-          <span>Penyusutan bulan ini</span>
-          <Money value={tot.month} />
-        </div>
-      </div>
+      <SummaryStrip
+        big
+        items={[
+          { label: 'Harga perolehan', money: tot.cost },
+          { label: 'Akumulasi penyusutan', money: -tot.acc },
+          { label: 'Nilai buku', money: tot.book },
+          { label: 'Penyusutan bulan ini', money: tot.month },
+        ]}
+      />
 
       <div className="card">
         {rows.length === 0 ? (
@@ -186,15 +173,7 @@ export default function Assets() {
                             { label: 'Hapus', icon: Trash2, danger: true, onSelect: () => remove(a) },
                           ]}
                           trigger={(p) => (
-                            <button
-                              type="button"
-                              className="tb-btn"
-                              ref={p.ref}
-                              onClick={p.onClick}
-                              aria-expanded={p['aria-expanded']}
-                              aria-haspopup={p['aria-haspopup']}
-                              aria-label="Menu"
-                            >
+                            <button type="button" className="tb-btn" {...p} aria-label="Menu">
                               <Ellipsis />
                             </button>
                           )}

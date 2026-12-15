@@ -34,42 +34,39 @@ function useDeferredChart() {
   return ready;
 }
 
+function Deferred({ fallback, children }: { fallback: React.ReactNode; children: React.ReactNode }) {
+  return useDeferredChart() ? <Suspense fallback={fallback}>{children}</Suspense> : fallback;
+}
+
 export function CashflowChart(props: ComponentProps<HeavyModule['CashflowChart']>) {
-  const ready = useDeferredChart();
-  const fallback = <Placeholder height={props.height ?? 260} />;
-  if (!ready) return fallback;
   return (
-    <Suspense fallback={fallback}>
+    <Deferred fallback={<Placeholder height={props.height ?? 260} />}>
       <Heavy.CashflowChart {...props} />
-    </Suspense>
+    </Deferred>
   );
 }
 
 export function TrendArea(props: ComponentProps<HeavyModule['TrendArea']>) {
-  const ready = useDeferredChart();
-  const fallback = <Placeholder height={props.height ?? 120} />;
-  if (!ready) return fallback;
   return (
-    <Suspense fallback={fallback}>
+    <Deferred fallback={<Placeholder height={props.height ?? 120} />}>
       <Heavy.TrendArea {...props} />
-    </Suspense>
+    </Deferred>
   );
 }
 
 export function Donut(props: ComponentProps<HeavyModule['Donut']>) {
-  const ready = useDeferredChart();
   const size = props.size ?? 188;
-  const fallback = (
-    <div className="donut" style={{ '--size': `${size}px` } as React.CSSProperties}>
-      <Placeholder width={size} height={size} />
-      {props.center && <div className="donut-center">{props.center}</div>}
-    </div>
-  );
-  if (!ready) return fallback;
   return (
-    <Suspense fallback={fallback}>
+    <Deferred
+      fallback={
+        <div className="donut" style={{ '--size': `${size}px` } as React.CSSProperties}>
+          <Placeholder width={size} height={size} />
+          {props.center && <div className="donut-center">{props.center}</div>}
+        </div>
+      }
+    >
       <Heavy.Donut {...props} />
-    </Suspense>
+    </Deferred>
   );
 }
 

@@ -40,7 +40,6 @@ export default function Ledger() {
   }, [b, q]);
 
   const view = useMemo(() => (sel ? ledger(b, sel, period.from, period.to) : null), [b, sel, period]);
-  const txById = useMemo(() => new Map(b.data.transactions.map((t) => [t.id, t])), [b]);
   const a = view?.account;
   const side = a ? normalSide(a) : 'debit';
 
@@ -51,6 +50,7 @@ export default function Ledger() {
 
   const doExport = () => runExport(({ exportLedger }) => exportLedger(b, period, sel ? [sel] : undefined));
   const exportAll = () => runExport(({ exportLedger }) => exportLedger(b, period));
+  const fmtAmt = (v: number) => (v ? formatMoney(v, { symbol: false }) : '');
 
   return (
     <div>
@@ -63,7 +63,7 @@ export default function Ledger() {
           icon: Download,
           busy: exporting,
           menu: [
-            { label: `${b.accounts.find((a) => a.id === sel)?.name ?? 'Akun terpilih'} (.xlsx)`, icon: FileSpreadsheet, onSelect: doExport, disabled: !sel },
+            { label: `${b.acc.get(sel)?.name ?? 'Akun terpilih'} (.xlsx)`, icon: FileSpreadsheet, onSelect: doExport, disabled: !sel },
             { label: 'Semua akun (.xlsx)', icon: Layers, onSelect: exportAll },
           ],
         }}
@@ -113,22 +113,17 @@ export default function Ledger() {
                 </div>
               </div>
               <div className="lm-stats">
-                <div>
-                  <span>Saldo awal</span>
-                  <Money value={view.opening} />
-                </div>
-                <div>
-                  <span>Mutasi debit</span>
-                  <Money value={view.totalDebit} />
-                </div>
-                <div>
-                  <span>Mutasi kredit</span>
-                  <Money value={view.totalCredit} />
-                </div>
-                <div>
-                  <span>Saldo akhir</span>
-                  <Money value={view.closing} className="strong" />
-                </div>
+                {[
+                  { label: 'Saldo awal', value: view.opening },
+                  { label: 'Mutasi debit', value: view.totalDebit },
+                  { label: 'Mutasi kredit', value: view.totalCredit },
+                  { label: 'Saldo akhir', value: view.closing, strong: true },
+                ].map((s) => (
+                  <div key={s.label}>
+                    <span>{s.label}</span>
+                    <Money value={s.value} className={s.strong ? 'strong' : undefined} />
+                  </div>
+                ))}
               </div>
               <TableWrap label="Buku besar">
                 <table className="table ledger-table">
@@ -150,7 +145,7 @@ export default function Ledger() {
                       <td className="r num money-val">{formatMoney(view.opening, { symbol: false })}</td>
                     </tr>
                     {view.rows.map((r, i) => {
-                      const t = r.txId ? txById.get(r.txId) : undefined;
+                      const t = r.txId ? b.txById.get(r.txId) : undefined;
                       return (
                         <tr
                           key={i}
@@ -168,8 +163,8 @@ export default function Ledger() {
                               {r.counter && <>, {r.counter}</>}
                             </span>
                           </td>
-                          <td className="r num money-val">{r.debit ? formatMoney(r.debit, { symbol: false }) : ''}</td>
-                          <td className="r num money-val">{r.credit ? formatMoney(r.credit, { symbol: false }) : ''}</td>
+                          <td className="r num money-val">{fmtAmt(r.debit)}</td>
+                          <td className="r num money-val">{fmtAmt(r.credit)}</td>
                           <td className={`r num money-val strong-num ${r.balance < 0 ? 'neg' : ''}`}>{formatMoney(r.balance, { symbol: false })}</td>
                         </tr>
                       );

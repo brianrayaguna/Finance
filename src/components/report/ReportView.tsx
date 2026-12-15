@@ -5,13 +5,13 @@ import { formatAccounting, formatDate, todayISO } from '../../lib/format';
 import { rowAction } from '../../lib/focus';
 import { usePrefs } from '../../store/ui';
 
-export function fmtCell(v: number | null | undefined, col: ReportColumn | undefined, row: ReportRow): string {
+function fmtCell(v: number | null | undefined, col: ReportColumn | undefined, row: ReportRow): string {
   if (v === null || v === undefined) return '';
   if (row.unit === 'pct' || col?.unit === 'pct') return `${v.toFixed(1).replace('.', ',')}%`;
   return formatAccounting(v);
 }
 
-export function derived(row: ReportRow, col: ReportColumn): string {
+function derived(row: ReportRow, col: ReportColumn): string {
   if (!col.of || row.kind === 'section' || row.kind === 'group' || row.kind === 'blank' || row.kind === 'note') return '';
   const a = row.values[col.of[0]];
   const b = row.values[col.of[1]];
@@ -22,29 +22,18 @@ export function derived(row: ReportRow, col: ReportColumn): string {
   return `${p < 0 ? '(' : ''}${Math.abs(p).toFixed(1).replace('.', ',')}%${p < 0 ? ')' : ''}`;
 }
 
-export function ReportView({
-  report,
-  entity,
-  onAccount,
-  compact,
-}: {
-  report: Report;
-  entity: string;
-  onAccount?: (id: string) => void;
-  compact?: boolean;
-}) {
+export function ReportView({ report, entity, onAccount }: { report: Report; entity: string; onAccount?: (id: string) => void }) {
   const valueCols = report.columns;
   // Mode Sederhana: kode akun tidak bermakna bagi pengguna, baris laporan cukup nama akun.
   const showCodes = usePrefs((s) => s.mode) !== 'simple';
   const multiHeader = report.columns.some((c) => c.sub) && report.id === 'worksheet';
-  const period = report.subtitle;
 
   return (
-    <div className={`paper${compact ? ' compact' : ''}${report.columns.length > 3 ? ' wide' : ''}`}>
+    <div className={`paper${report.columns.length > 3 ? ' wide' : ''}`}>
       <div className="paper-head">
         <div className="ph-entity">{entity}</div>
         <div className="ph-title">{report.title}</div>
-        <div className="ph-period">{period}</div>
+        <div className="ph-period">{report.subtitle}</div>
         <div className="ph-unit">(Dinyatakan dalam Rupiah, kecuali dinyatakan lain)</div>
       </div>
       <TableWrap label="Tabel laporan">

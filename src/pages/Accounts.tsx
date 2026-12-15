@@ -13,6 +13,8 @@ import { Badge, Button, IconTile, TextInput, TableWrap } from '../components/ui/
 import { useAccountModal } from '../components/forms/AccountModal';
 import '../styles/pages/accounts.css';
 
+const TYPE_PREFIX: Record<Account['type'], string> = { asset: '1', liability: '2', equity: '3', revenue: '4', expense: '5–7' };
+
 export default function Accounts() {
   const b = useBooks();
   const today = useToday();
@@ -34,31 +36,26 @@ export default function Accounts() {
   const match = (a: Account) => (!q || normalize(`${a.name} ${a.code} ${SUBTYPE_META[a.subtype].label}`).includes(normalize(q))) && (showArchived || !a.archived);
 
   const catSection = (type: 'revenue' | 'expense') => {
+    const isRev = type === 'revenue';
     const list = b.accounts.filter((a) => a.type === type && match(a));
     return (
       <section className="cat-section">
         <div className="wg-head">
           <h2 className="row">
-            {type === 'revenue' ? <TrendingUp size={17} className="pos" aria-hidden /> : <TrendingDown size={17} className="neg" aria-hidden />}
-            {type === 'revenue' ? 'Kategori pendapatan' : 'Kategori beban'}
+            {isRev ? <TrendingUp size={17} className="pos" aria-hidden /> : <TrendingDown size={17} className="neg" aria-hidden />}
+            {isRev ? 'Kategori pendapatan' : 'Kategori beban'}
             <span className="muted wg-count">{list.length}</span>
           </h2>
-          <Button size="sm" variant="ghost" icon={Plus} onClick={() => modal.openNew('category', type === 'revenue' ? 'operating_revenue' : 'operating_expense')}>
+          <Button size="sm" variant="ghost" icon={Plus} onClick={() => modal.openNew('category', isRev ? 'operating_revenue' : 'operating_expense')}>
             Tambah
           </Button>
         </div>
         <div className="cat-grid">
           {list.map((a, i) => {
             const x = monthAct.get(a.id);
-            const v = x ? (type === 'revenue' ? x.c - x.d : x.d - x.c) : 0;
+            const v = x ? (isRev ? x.c - x.d : x.d - x.c) : 0;
             return (
-              <button
-                key={a.id}
-                type="button"
-                className={`card cat-tile${a.archived ? ' archived' : ''}`}
-                onClick={() => modal.openEdit('category', a)}
-                {...enter(i)}
-              >
+              <button key={a.id} type="button" className={`card cat-tile${a.archived ? ' archived' : ''}`} onClick={() => modal.openEdit('category', a)} {...enter(i)}>
                 <IconTile icon={a.icon} color={a.color} />
                 <span className="col grow ct-text">
                   <span className="ct-name clamp-2">{a.name}</span>
@@ -134,13 +131,15 @@ export default function Accounts() {
                   <tbody key={t}>
                     <tr className="tb-group">
                       <td colSpan={6}>
-                        {t === 'asset' ? '1' : t === 'liability' ? '2' : t === 'equity' ? '3' : t === 'revenue' ? '4' : '5–7'}. {TYPE_LABEL[t].toUpperCase()}
+                        {TYPE_PREFIX[t]}. {TYPE_LABEL[t].toUpperCase()}
                       </td>
                     </tr>
                     {list.map((a) => {
                       const v = balOf(a);
+                      const isDebit = normalSide(a) === 'debit';
+                      const editKind = a.type === 'revenue' || a.type === 'expense' ? 'category' : isWallet(a) ? 'wallet' : 'account';
                       return (
-                        <tr key={a.id} className={`clickable${a.archived ? ' archived' : ''}`} {...rowAction(() => modal.openEdit(a.type === 'revenue' || a.type === 'expense' ? 'category' : isWallet(a) ? 'wallet' : 'account', a))}>
+                        <tr key={a.id} className={`clickable${a.archived ? ' archived' : ''}`} {...rowAction(() => modal.openEdit(editKind, a))}>
                           <td className="code">{a.code}</td>
                           <td>
                             <span className="row">
@@ -150,7 +149,7 @@ export default function Accounts() {
                           </td>
                           <td className="muted cc-group">{SUBTYPE_META[a.subtype].label}</td>
                           <td className="cc-side">
-                            <Badge tone={normalSide(a) === 'debit' ? 'info' : 'accent'}>{normalSide(a) === 'debit' ? 'Debit' : 'Kredit'}</Badge>
+                            <Badge tone={isDebit ? 'info' : 'accent'}>{isDebit ? 'Debit' : 'Kredit'}</Badge>
                           </td>
                           <td
                             className="r num money-val link-cell"

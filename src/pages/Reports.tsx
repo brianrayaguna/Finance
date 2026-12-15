@@ -52,31 +52,30 @@ export default function Reports() {
 
   const meta = REPORTS.find((r) => r.key === key)!;
   const { from, to } = resolveBounds(period, b.entries, today);
-  const asOf = to;
-  const report = useMemo(() => buildReport(b, key, from, asOf, compare && meta.compare), [b, key, from, asOf, compare, meta.compare]);
-  const ratioList = useMemo(() => (key === 'rasio' ? ratios(b, { from, to: asOf, label: '' }) : []), [b, key, from, asOf]);
+  const report = useMemo(() => buildReport(b, key, from, to, compare && meta.compare), [b, key, from, to, compare, meta.compare]);
+  const ratioList = useMemo(() => (key === 'rasio' ? ratios(b, { from, to, label: '' }) : []), [b, key, from, to]);
   const checks = report?.checks ?? [];
 
   const select = (k: ReportKey) => setParams({ r: k }, { replace: true });
 
   const exportOne = () =>
     runExport(async ({ exportReports, exportRatios }) => {
-      if (key === 'rasio') await exportRatios(b, ratioList, { from, to: asOf });
+      if (key === 'rasio') await exportRatios(b, ratioList, { from, to });
       else if (report) await exportReports(b, [report], `${meta.label} ${describePeriod(period)}`);
     });
 
   /** Daftar transaksi periode terpilih (sebelumnya diunduh dari halaman Transaksi). */
   const exportTx = () =>
     runExport(async ({ exportTransactions }) => {
-      const rows = b.data.transactions.filter((t) => t.date >= from && t.date <= asOf).sort((x, y) => y.date.localeCompare(x.date));
-      await exportTransactions(b, rows, { from, to: asOf });
+      const rows = b.data.transactions.filter((t) => t.date >= from && t.date <= to).sort((x, y) => y.date.localeCompare(x.date));
+      await exportTransactions(b, rows, { from, to });
     });
 
   return (
     <div className="reports-page">
       <PageHeader
         title="Laporan Keuangan"
-        subtitle={`${b.data.profile.entityName || 'Buku keuangan'}, ${periodLabel(from, asOf)}`}
+        subtitle={`${b.data.profile.entityName || 'Buku keuangan'}, ${periodLabel(from, to)}`}
         toolbar={<PeriodPicker value={period} onChange={setPeriod} fyStartMonth={b.fyStartMonth} />}
         primaryAction={{
           label: 'Unduh',
@@ -132,9 +131,9 @@ export default function Reports() {
           )}
 
           <AnimatePresence mode="wait">
-            <motion.div key={key + from + asOf + compare} initial={{ opacity: 0, transform: tf('translateY(8px)', 'translateY(0px)') }} animate={{ opacity: 1, transform: 'translateY(0px)' }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }}>
+            <motion.div key={key + from + to + compare} initial={{ opacity: 0, transform: tf('translateY(8px)', 'translateY(0px)') }} animate={{ opacity: 1, transform: 'translateY(0px)' }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }}>
               {key === 'rasio' ? (
-                <RatiosView list={ratioList} from={from} to={asOf} entity={b.data.profile.entityName} />
+                <RatiosView list={ratioList} from={from} to={to} entity={b.data.profile.entityName} />
               ) : report ? (
                 <ReportView report={report} entity={b.data.profile.entityName || 'Buku Keuangan'} onAccount={(id) => nav(`/buku-besar?akun=${id}`)} />
               ) : null}
@@ -147,9 +146,15 @@ export default function Reports() {
   );
 }
 
+const RATIO_STATUS = {
+  good: ['pos', 'Sehat'],
+  warn: ['warn', 'Perlu perhatian'],
+  bad: ['neg', 'Lemah'],
+  na: ['default', 'Tidak tersedia'],
+} as const;
+
 function RatiosView({ list, from, to, entity }: { list: Ratio[]; from: string; to: string; entity: string }) {
   const groups = [...new Set(list.map((r) => r.group))];
-  const statusLabel = { good: 'Sehat', warn: 'Perlu perhatian', bad: 'Lemah', na: 'Tidak tersedia' };
   return (
     <div className="paper ratios-paper">
       <div className="paper-head">
@@ -165,19 +170,22 @@ function RatiosView({ list, from, to, entity }: { list: Ratio[]; from: string; t
           <div className="ratio-grid">
             {list
               .filter((r) => r.group === g)
-              .map((r) => (
-                <div key={r.name} className={`ratio-card st-${r.status}`}>
-                  <div className="row rc-head">
-                    <span className="rc-name">{r.name}</span>
-                    <Badge tone={r.status === 'good' ? 'pos' : r.status === 'warn' ? 'warn' : r.status === 'bad' ? 'neg' : 'default'} dot>
-                      {statusLabel[r.status]}
-                    </Badge>
+              .map((r) => {
+                const [tone, label] = RATIO_STATUS[r.status];
+                return (
+                  <div key={r.name} className={`ratio-card st-${r.status}`}>
+                    <div className="row rc-head">
+                      <span className="rc-name">{r.name}</span>
+                      <Badge tone={tone} dot>
+                        {label}
+                      </Badge>
+                    </div>
+                    <div className="rc-value num">{formatRatio(r.value, r.unit)}</div>
+                    <div className="rc-formula">{r.formula}</div>
+                    <div className="rc-bench">Acuan {r.benchmark}</div>
                   </div>
-                  <div className="rc-value num">{formatRatio(r.value, r.unit)}</div>
-                  <div className="rc-formula">{r.formula}</div>
-                  <div className="rc-bench">Acuan {r.benchmark}</div>
-                </div>
-              ))}
+                );
+              })}
           </div>
         </div>
       ))}
@@ -185,49 +193,37 @@ function RatiosView({ list, from, to, entity }: { list: Ratio[]; from: string; t
   );
 }
 
-const PACK_ITEMS: { key: string; label: string; group: string }[] = [
-  { key: 'laba-rugi', label: 'Laporan Laba Rugi', group: 'Laporan utama' },
-  { key: 'neraca', label: 'Laporan Posisi Keuangan', group: 'Laporan utama' },
-  { key: 'arus-kas', label: 'Laporan Arus Kas', group: 'Laporan utama' },
-  { key: 'ekuitas', label: 'Laporan Perubahan Ekuitas', group: 'Laporan utama' },
-  { key: 'rasio', label: 'Analisis Rasio Keuangan', group: 'Analisis' },
-  { key: 'anggaran', label: 'Anggaran vs Realisasi', group: 'Analisis' },
-  { key: 'umur-piutang', label: 'Umur Piutang', group: 'Analisis' },
-  { key: 'umur-hutang', label: 'Umur Hutang', group: 'Analisis' },
-  { key: 'neraca-saldo', label: 'Neraca Saldo', group: 'Pembukuan' },
-  { key: 'lajur', label: 'Neraca Lajur', group: 'Pembukuan' },
-  { key: 'jurnal', label: 'Jurnal Umum', group: 'Pembukuan' },
-  { key: 'penutup', label: 'Jurnal Penutup', group: 'Pembukuan' },
-  { key: 'buku-besar', label: 'Buku Besar', group: 'Pembukuan' },
-  { key: 'transaksi', label: 'Daftar Transaksi', group: 'Data' },
-  { key: 'aset', label: 'Daftar Aset Tetap', group: 'Data' },
-  { key: 'bagan-akun', label: 'Bagan Akun', group: 'Data' },
+const PACK_GROUPS: [string, [string, string][]][] = [
+  ['Laporan utama', [['laba-rugi', 'Laporan Laba Rugi'], ['neraca', 'Laporan Posisi Keuangan'], ['arus-kas', 'Laporan Arus Kas'], ['ekuitas', 'Laporan Perubahan Ekuitas']]],
+  ['Analisis', [['rasio', 'Analisis Rasio Keuangan'], ['anggaran', 'Anggaran vs Realisasi'], ['umur-piutang', 'Umur Piutang'], ['umur-hutang', 'Umur Hutang']]],
+  ['Pembukuan', [['neraca-saldo', 'Neraca Saldo'], ['lajur', 'Neraca Lajur'], ['jurnal', 'Jurnal Umum'], ['penutup', 'Jurnal Penutup'], ['buku-besar', 'Buku Besar']]],
+  ['Data', [['transaksi', 'Daftar Transaksi'], ['aset', 'Daftar Aset Tetap'], ['bagan-akun', 'Bagan Akun']]],
 ];
+const ALL_PACK_KEYS = PACK_GROUPS.flatMap(([, items]) => items.map(([k]) => k));
+const MAIN_PACK_KEYS = PACK_GROUPS[0][1].map(([k]) => k);
 
 function PackModal({ onClose, initialPeriod }: { onClose: () => void; initialPeriod: PeriodValue }) {
   const b = useBooks();
   const today = useToday();
   const [period, setPeriod] = useState(initialPeriod);
   const [compare, setCompare] = useState(true);
-  const [sel, setSel] = useState<Set<string>>(new Set(PACK_ITEMS.map((i) => i.key)));
+  const [sel, setSel] = useState<Set<string>>(() => new Set(ALL_PACK_KEYS));
   const { exporting: busy, run: runExport } = useExcelExport();
   const [mode, setMode] = useState<'all' | 'main'>('all');
 
   const setPreset = (m: 'all' | 'main') => {
     setMode(m);
-    setSel(new Set(m === 'all' ? PACK_ITEMS.map((i) => i.key) : PACK_ITEMS.filter((i) => i.group === 'Laporan utama').map((i) => i.key)));
+    setSel(new Set(m === 'all' ? ALL_PACK_KEYS : MAIN_PACK_KEYS));
   };
 
   const run = async () => {
-    const ok = await runExport(async ({ exportPackage }) => {
-      const from = period.preset === 'all' ? (b.entries[0]?.date ?? today) : period.from;
-      const to = period.preset === 'all' ? today : period.to;
-      await exportPackage(b, { from, to, compare, include: sel });
+    const ok = await runExport(({ exportPackage }) => {
+      const { from, to } = resolveBounds(period, b.entries, today);
+      return exportPackage(b, { from, to, compare, include: sel });
     });
     if (ok) onClose();
   };
 
-  const groups = [...new Set(PACK_ITEMS.map((i) => i.group))];
   return (
     <Modal
       open
@@ -268,24 +264,24 @@ function PackModal({ onClose, initialPeriod }: { onClose: () => void; initialPer
           />
         </div>
         <div className="pack-grid">
-          {groups.map((g) => (
-            <div key={g} className="pack-group">
-              <div className="label-caps">{g}</div>
-              {PACK_ITEMS.filter((i) => i.group === g).map((i) => (
-                <label key={i.key} className="pack-item">
+          {PACK_GROUPS.map(([group, items]) => (
+            <div key={group} className="pack-group">
+              <div className="label-caps">{group}</div>
+              {items.map(([k, label]) => (
+                <label key={k} className="pack-item">
                   <Checkbox
-                    checked={sel.has(i.key)}
+                    checked={sel.has(k)}
                     onChange={(v) =>
                       setSel((s) => {
                         const n = new Set(s);
-                        if (v) n.add(i.key);
-                        else n.delete(i.key);
+                        if (v) n.add(k);
+                        else n.delete(k);
                         return n;
                       })
                     }
-                    label={i.label}
+                    label={label}
                   />
-                  <span>{i.label}</span>
+                  <span>{label}</span>
                 </label>
               ))}
             </div>

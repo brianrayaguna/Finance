@@ -3,7 +3,7 @@ import { CalendarRange, ChevronDown, Check } from '../../lib/glyphs';
 import { focusNoScroll } from '../../lib/focus';
 import { Popover } from './Popover';
 import { DatePicker } from './DatePicker';
-import { Button, Field } from './primitives';
+import { Button, Field, stepIndex } from './primitives';
 import { formatDate, startOfMonth, todayISO } from '../../lib/format';
 import {
   PERIOD_PRESETS,
@@ -46,24 +46,11 @@ export function PeriodPicker({
     });
   }, [open, custom]);
   const onMenuKey = (e: React.KeyboardEvent) => {
-    const m = menuRef.current;
-    if (!m) return;
-    const btns = Array.from(m.querySelectorAll<HTMLButtonElement>('button.menu-item'));
-    if (!btns.length) return;
-    const i = btns.indexOf(document.activeElement as HTMLButtonElement);
-    if (e.key === 'ArrowDown') {
-      e.preventDefault();
-      focusNoScroll(btns[(i + 1) % btns.length]);
-    } else if (e.key === 'ArrowUp') {
-      e.preventDefault();
-      focusNoScroll(btns[(i <= 0 ? btns.length : i) - 1]);
-    } else if (e.key === 'Home') {
-      e.preventDefault();
-      focusNoScroll(btns[0]);
-    } else if (e.key === 'End') {
-      e.preventDefault();
-      focusNoScroll(btns[btns.length - 1]);
-    }
+    const btns = Array.from(menuRef.current?.querySelectorAll<HTMLButtonElement>('button.menu-item') ?? []);
+    const next = stepIndex(e.key, btns.indexOf(document.activeElement as HTMLButtonElement), btns.length);
+    if (next === null) return;
+    e.preventDefault();
+    focusNoScroll(btns[next]);
   };
   const visiblePresets = PERIOD_PRESETS.filter(
     (p) => !exclude.includes(p.key) && !(p.key === 'fiscal_year' && fyStartMonth === 1 && value.preset !== 'fiscal_year'),

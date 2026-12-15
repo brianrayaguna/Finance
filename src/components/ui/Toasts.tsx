@@ -3,6 +3,9 @@ import { createPortal } from 'react-dom';
 import { AnimatePresence, m as motion } from 'framer-motion';
 import { CircleCheck, CircleAlert, Info, X } from '../../lib/glyphs';
 import { useToasts, type Toast } from '../../store/ui';
+import { hideTopLayer, showTopLayer } from './Popover';
+
+const TONE_ICON = { danger: CircleAlert, info: Info, success: CircleCheck } as const;
 
 function ToastItem({ t }: { t: Toast }) {
   const dismiss = useToasts((s) => s.dismiss);
@@ -23,7 +26,7 @@ function ToastItem({ t }: { t: Toast }) {
     };
   }, [persistent, paused, t.id, t.duration, dismiss]);
 
-  const Icon = t.tone === 'danger' ? CircleAlert : t.tone === 'info' ? Info : t.tone === 'success' ? CircleCheck : null;
+  const Icon = t.tone ? TONE_ICON[t.tone as keyof typeof TONE_ICON] : undefined;
 
   return (
     <motion.div
@@ -76,23 +79,9 @@ export function Toasts() {
     let hideTimer = 0;
     const promote = () => {
       window.clearTimeout(hideTimer);
-      try {
-        if (toasts.length > 0) {
-          if (el.matches(':popover-open')) el.hidePopover();
-          el.showPopover();
-        } else if (el.matches(':popover-open')) {
-          // Tunggu animasi keluar toast (160ms) selesai sebelum menutup top-layer.
-          hideTimer = window.setTimeout(() => {
-            try {
-              if (el.matches(':popover-open')) el.hidePopover();
-            } catch {
-              /* abaikan */
-            }
-          }, 200);
-        }
-      } catch {
-        /* abaikan bila browser belum mendukung */
-      }
+      if (toasts.length > 0) showTopLayer(el, true);
+      // Tunggu animasi keluar toast (160ms) selesai sebelum menutup top-layer.
+      else hideTimer = window.setTimeout(() => hideTopLayer(el), 200);
     };
     promote();
     window.addEventListener('top-layer-open', promote);

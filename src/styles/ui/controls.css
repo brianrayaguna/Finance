@@ -45,36 +45,34 @@
   box-shadow: var(--focus-ring);
 }
 
+.btn-primary,
+.btn-ghost,
+.btn-tinted,
+.btn-danger,
+.btn-danger-ghost {
+  box-shadow: none;
+}
+
 .btn-primary {
   --btn-bg: var(--accent);
   --btn-fg: var(--on-accent);
-  --btn-border: transparent;
-  box-shadow: none;
 }
 .btn-primary:hover:not(:disabled) {
   background: var(--accent-strong);
 }
-.btn-primary:focus-visible {
-  box-shadow: var(--focus-ring);
-}
 
 .btn-ghost {
   --btn-bg: transparent;
-  box-shadow: none;
-  color: var(--text-2);
+  --btn-fg: var(--text-2);
 }
 .btn-ghost:hover:not(:disabled) {
   background: var(--fill-2);
   color: var(--text);
 }
-.btn-ghost:focus-visible {
-  box-shadow: var(--focus-ring);
-}
 
 .btn-tinted {
   --btn-bg: var(--accent-soft);
   --btn-fg: var(--accent-ink);
-  box-shadow: none;
 }
 .btn-tinted:hover:not(:disabled) {
   background: color-mix(in srgb, var(--accent) 18%, transparent);
@@ -86,8 +84,6 @@
 .btn-danger {
   --btn-bg: var(--neg);
   --btn-fg: #fff;
-  --btn-border: transparent;
-  box-shadow: none;
 }
 :root[data-theme='dark'] .btn-danger {
   --btn-fg: #1a1110;
@@ -99,7 +95,6 @@
 .btn-danger-ghost {
   --btn-bg: transparent;
   --btn-fg: var(--neg);
-  box-shadow: none;
 }
 .btn-danger-ghost:hover:not(:disabled) {
   background: var(--neg-soft);
@@ -109,7 +104,6 @@
   min-height: calc(var(--ctl-h) - 6px);
   padding: 0 var(--space-4);
   font-size: var(--fs-sm);
-  border-radius: var(--radius-pill);
   gap: 5px;
 }
 .btn-sm .fi {
@@ -118,8 +112,6 @@
 .btn-lg {
   min-height: calc(var(--ctl-h) + 6px);
   padding: 0 18px;
-  font-size: var(--fs-md);
-  border-radius: var(--radius-pill);
 }
 .btn-icon {
   width: var(--ctl-h);
@@ -132,8 +124,7 @@
   width: 100%;
 }
 .btn .kbd {
-  margin-left: var(--space-1);
-  margin-right: -4px;
+  margin-inline: var(--space-1) -4px;
 }
 .btn-primary .kbd {
   background: color-mix(in srgb, var(--on-accent) 12%, transparent);
@@ -167,9 +158,6 @@
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-sm);
   transition: box-shadow var(--dur-2) var(--ease), background-color var(--dur-3) var(--ease);
-}
-.card-pad {
-  padding: var(--pad-card);
 }
 .card-head {
   display: flex;
@@ -214,12 +202,6 @@
 .card-link:hover .fi {
   transform: translateX(2px);
 }
-.card-interactive {
-  cursor: pointer;
-}
-.card-interactive:hover {
-  box-shadow: var(--shadow-md);
-}
 
 /* ───────── Isian ───────── */
 .field {
@@ -246,12 +228,6 @@
   letter-spacing: 0;
   font-weight: 500;
 }
-.tip-kbd {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  margin-left: var(--space-2);
-}
 .field-hint {
   font-size: var(--fs-xs);
   color: var(--text-3);
@@ -277,13 +253,19 @@
   transition: box-shadow var(--dur-2) var(--ease), background-color var(--dur-2);
   min-width: 0;
 }
-.input:hover {
+.input:hover,
+.select-trigger:hover {
   box-shadow: 0 0 0 1px var(--line-strong);
 }
-.input:focus-within {
+.input:focus-within,
+.amount-input:focus-within,
+.select-trigger[aria-expanded='true'],
+.select-trigger:focus-visible {
   box-shadow: 0 0 0 2px var(--focus-border);
 }
-.input.invalid {
+.input.invalid,
+.amount-input.invalid,
+.select-trigger.invalid {
   box-shadow: 0 0 0 2px var(--neg);
 }
 .input > input,
@@ -306,7 +288,8 @@
   }
 }
 .input > input::placeholder,
-.input > textarea::placeholder {
+.input > textarea::placeholder,
+.amount-input input::placeholder {
   color: var(--text-4);
 }
 .input > .fi {
@@ -371,12 +354,6 @@
   box-shadow: 0 0 0 1px var(--line-2);
   transition: box-shadow var(--dur-2) var(--ease);
 }
-.amount-input:focus-within {
-  box-shadow: 0 0 0 2px var(--focus-border);
-}
-.amount-input.invalid {
-  box-shadow: 0 0 0 2px var(--neg);
-}
 .amount-input .cur {
   font-size: 1.1875rem;
   font-weight: 600;
@@ -398,9 +375,6 @@
   font-variant-numeric: tabular-nums;
   padding: 0;
   caret-color: var(--focus-border);
-}
-.amount-input input::placeholder {
-  color: var(--text-4);
 }
 .amount-input .calc {
   position: absolute;
@@ -436,16 +410,6 @@
   font-size: var(--fs-md);
   transition: box-shadow var(--dur-2) var(--ease), background var(--dur-1);
   min-width: 0;
-}
-.select-trigger:hover {
-  box-shadow: 0 0 0 1px var(--line-strong);
-}
-.select-trigger[aria-expanded='true'],
-.select-trigger:focus-visible {
-  box-shadow: 0 0 0 2px var(--focus-border);
-}
-.select-trigger.invalid {
-  box-shadow: 0 0 0 2px var(--neg);
 }
 .select-trigger .placeholder {
   color: var(--text-3);

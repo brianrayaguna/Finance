@@ -1,35 +1,11 @@
-/*
- * Sidebar aplikasi:
- *  kepala (merek dan tombol ciutkan), Cari dan Catat transaksi, menu berkelompok yang dapat
- *  dilipat, daftar saldo rekening, serta profil dengan menu pengaturan.
- */
-import { useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, m as motion } from 'framer-motion';
 import { useTransformFrom } from '../../lib/motion';
 import {
-  PanelLeftClose,
-  PanelLeftOpen,
-  ChevronDown,
-  Search,
-  Plus,
-  X,
-  Eye,
-  EyeOff,
-  Settings as SettingsIcon,
-  Palette,
-  Download,
-  Info,
-  Sun,
-  Moon,
-  Monitor,
-  Star,
-  ArrowUpRight,
-  ArrowDownLeft,
-  ArrowLeftRight,
-  Handshake,
-  HandCoins,
-  NotebookPen,
+  PanelLeftClose, PanelLeftOpen, ChevronDown, Search, Plus, X, Eye, EyeOff,
+  Settings as SettingsIcon, Palette, Download, Info, Sun, Moon, Monitor, Star,
+  ArrowUpRight, ArrowDownLeft, ArrowLeftRight, Handshake, HandCoins, NotebookPen,
   type Glyph,
 } from '../../lib/glyphs';
 import { buildNav, type NavItem, type UiMode } from '../../app/nav';
@@ -37,10 +13,10 @@ import { downloadBackup } from '../../app/backup';
 import { usePrefs, useUI, type ThemeMode, type TxModalState } from '../../store/ui';
 import { useData } from '../../store/data';
 import { useReminders } from '../../hooks/useReminders';
-import { useBooks, useToday, useWindowClass } from '../../hooks/useApp';
+import { useBooks, useScrollEdges, useToday, useWindowClass } from '../../hooks/useApp';
 import { sidebarRail } from '../../app/breakpoints';
 import { walletBalances } from '../../accounting/reports';
-import type { TxTemplate } from '../../accounting/types';
+import type { TxTemplate, TxType } from '../../accounting/types';
 import { formatMoney, initials } from '../../lib/format';
 import { Tooltip } from '../ui/Tooltip';
 import { SlidePill } from '../ui/SlidePill';
@@ -48,15 +24,19 @@ import { Menu, type MenuItem } from '../ui/Popover';
 import { LogoMark } from '../brand/Logo';
 import { runTemplate } from '../tx/templates';
 
+const RECORD_TYPES: [TxType, string, Glyph, string?][] = [
+  ['expense', 'Pengeluaran', ArrowUpRight, 'N'],
+  ['income', 'Pemasukan', ArrowDownLeft],
+  ['transfer', 'Transfer antar akun', ArrowLeftRight],
+  ['payable_new', 'Hutang baru', Handshake],
+  ['receivable_new', 'Piutang baru', HandCoins],
+];
+
 function recordMenuItems(openTx: (d?: TxModalState['defaults']) => void, mode: UiMode, templates: TxTemplate[]): MenuItem[] {
+  const types = mode === 'accountant' ? [...RECORD_TYPES, ['journal', 'Jurnal umum', NotebookPen] as const] : RECORD_TYPES;
   return [
     { heading: 'Catat' },
-    { label: 'Pengeluaran', icon: ArrowUpRight, kbd: 'N', onSelect: () => openTx({ type: 'expense' }) },
-    { label: 'Pemasukan', icon: ArrowDownLeft, onSelect: () => openTx({ type: 'income' }) },
-    { label: 'Transfer antar akun', icon: ArrowLeftRight, onSelect: () => openTx({ type: 'transfer' }) },
-    { label: 'Hutang baru', icon: Handshake, onSelect: () => openTx({ type: 'payable_new' }) },
-    { label: 'Piutang baru', icon: HandCoins, onSelect: () => openTx({ type: 'receivable_new' }) },
-    ...(mode === 'accountant' ? [{ label: 'Jurnal umum', icon: NotebookPen, onSelect: () => openTx({ type: 'journal' }) }] : []),
+    ...types.map(([type, label, icon, kbd]) => ({ label, icon, kbd, onSelect: () => openTx({ type }) })),
     ...(templates.length
       ? [
           { separator: true },
@@ -72,36 +52,14 @@ function recordMenuItems(openTx: (d?: TxModalState['defaults']) => void, mode: U
   ];
 }
 
-
-function NavRow({
-  it,
-  active,
-  badge,
-  collapsed,
-  group,
-  onNavigate,
-}: {
-  it: NavItem;
-  active: boolean;
-  badge?: number;
-  collapsed: boolean;
-  group?: string;
-  onNavigate: () => void;
+function NavRow({ it, active, badge, collapsed, group, onNavigate }: {
+  it: NavItem; active: boolean; badge?: number; collapsed: boolean; group?: string; onNavigate: () => void;
 }) {
-  const Icon: Glyph = it.icon;
+  const Icon = it.icon;
   const collapsedAriaLabel = collapsed ? (badge ? `${it.label}, ${badge} perlu perhatian` : it.label) : undefined;
   return (
     <li>
-      <Tooltip
-        label={
-          <span className="tip-stack">
-            {it.label}
-            {group && <small>{group}</small>}
-          </span>
-        }
-        side="right"
-        disabled={!collapsed}
-      >
+      <Tooltip label={<span className="tip-stack">{it.label}{group && <small>{group}</small>}</span>} side="right" disabled={!collapsed}>
         <NavLink
           to={it.to}
           end={it.to === '/'}
@@ -111,15 +69,11 @@ function NavRow({
           aria-label={collapsedAriaLabel}
         >
           {active && <SlidePill group="sb-pill" className="sb-pill" duration={300} />}
-          <span className="sb-ico" aria-hidden>
-            <Icon solid={active} />
-          </span>
+          <span className="sb-ico" aria-hidden><Icon solid={active} /></span>
           <span className="sb-text">{it.label}</span>
           {!!badge && (
             <>
-              <span className="sb-badge" aria-label={`${badge} perlu perhatian`}>
-                {badge}
-              </span>
+              <span className="sb-badge" aria-label={`${badge} perlu perhatian`}>{badge}</span>
               <span className="sb-dot" aria-hidden />
             </>
           )}
@@ -129,55 +83,10 @@ function NavRow({
   );
 }
 
-/** Bayangan pudar di tepi atas/bawah area gulir — tanda masih ada menu di luar layar. */
-function useScrollEdges() {
-  const ref = useRef<HTMLElement>(null);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const update = () => {
-      el.dataset.top = el.scrollTop > 2 ? 'fade' : '';
-      el.dataset.bottom = el.scrollTop + el.clientHeight < el.scrollHeight - 2 ? 'fade' : '';
-    };
-    update();
-    el.addEventListener('scroll', update, { passive: true });
-    const ro = new ResizeObserver(update);
-    ro.observe(el);
-    for (const c of Array.from(el.children)) ro.observe(c);
-    const mo = new MutationObserver(update);
-    mo.observe(el, { childList: true, subtree: true });
-    return () => {
-      el.removeEventListener('scroll', update);
-      ro.disconnect();
-      mo.disconnect();
-    };
-  }, []);
-  return ref;
-}
-
-/** Judul kelompok yang dapat dilipat. */
-function SectionLabel({
-  id,
-  label,
-  folded,
-  onToggle,
-  collapsed,
-  badge,
-  aside,
-  icon,
-}: {
-  id: string;
-  label: string;
-  folded: boolean;
-  onToggle: () => void;
-  collapsed: boolean;
-  badge?: number;
-  aside?: ReactNode;
-  icon?: ReactNode;
+function SectionLabel({ id, label, folded, onToggle, collapsed, badge, aside, icon }: {
+  id: string; label: string; folded: boolean; onToggle: () => void; collapsed: boolean; badge?: number; aside?: ReactNode; icon?: ReactNode;
 }) {
-  if (collapsed) {
-    return <div className="sb-label sb-sep" role="separator" aria-hidden="true" />;
-  }
+  if (collapsed) return <div className="sb-label sb-sep" role="separator" aria-hidden="true" />;
   return (
     <button
       type="button"
@@ -191,18 +100,13 @@ function SectionLabel({
       <span className="sb-label-text">{label}</span>
       <ChevronDown className="sb-chev" aria-hidden />
       <span className="grow" />
-      {badge ? (
-        <span className="sb-label-badge" aria-label={`${badge} perlu perhatian`}>
-          {badge}
-        </span>
-      ) : null}
+      {badge ? <span className="sb-label-badge" aria-label={`${badge} perlu perhatian`}>{badge}</span> : null}
       {aside}
     </button>
   );
 }
 
-/** Isi grup menu. Membuka/menutup tidak menganimasikan tinggi (reflow seluruh sidebar tiap frame);
- *  saat dibuka, isinya memudar & turun sedikit lewat transform. */
+/** Membuka/menutup memakai fade + transform (bukan animasi tinggi) agar tidak memicu reflow tiap frame. */
 function Fold({ open, id, children }: { open: boolean; id: string; children: ReactNode }) {
   const tf = useTransformFrom();
   return (
@@ -223,7 +127,6 @@ function Fold({ open, id, children }: { open: boolean; id: string; children: Rea
   );
 }
 
-/** Saldo tiap dompet. */
 function WalletList({ folded, onToggle, collapsed, onNavigate }: { folded: boolean; onToggle: () => void; collapsed: boolean; onNavigate: () => void }) {
   const b = useBooks();
   const today = useToday();
@@ -236,7 +139,6 @@ function WalletList({ folded, onToggle, collapsed, onNavigate }: { folded: boole
   const total = list.reduce((s, w) => s + signed(w), 0);
   const shown = list.slice(0, 5);
   const activeId = pathname === '/transaksi' ? new URLSearchParams(search).get('akun') : null;
-  const money = (v: number) => formatMoney(v, { compact, symbol: false });
   return (
     <div className="sb-section sb-wallets">
       <SectionLabel
@@ -250,18 +152,19 @@ function WalletList({ folded, onToggle, collapsed, onNavigate }: { folded: boole
       <Fold open={!folded} id="rekening">
         {shown.map((w) => {
           const v = signed(w);
+          const isCurrent = activeId === w.account.id;
           return (
             <li key={w.account.id}>
               <Link
                 to={`/transaksi?akun=${w.account.id}`}
-                className={`sb-acct${activeId === w.account.id ? ' active' : ''}`}
+                className={`sb-acct${isCurrent ? ' active' : ''}`}
                 onClick={onNavigate}
-                aria-current={activeId === w.account.id ? 'page' : undefined}
+                aria-current={isCurrent ? 'page' : undefined}
                 title={hideAmounts ? w.account.name : `${w.account.name}: ${formatMoney(v)}`}
               >
                 <span className="sb-acct-dot" style={{ '--c': w.account.color } as React.CSSProperties} aria-hidden />
                 <span className="sb-acct-name">{w.account.name}</span>
-                <span className={`sb-acct-val money-val num${v < -0.004 ? ' neg' : ''}`}>{money(v)}</span>
+                <span className={`sb-acct-val money-val num${v < -0.004 ? ' neg' : ''}`}>{formatMoney(v, { compact, symbol: false })}</span>
               </Link>
             </li>
           );
@@ -278,19 +181,18 @@ function WalletList({ folded, onToggle, collapsed, onNavigate }: { folded: boole
   );
 }
 
-const THEMES: { key: ThemeMode; label: string; icon: Glyph }[] = [
-  { key: 'light', label: 'Terang', icon: Sun },
-  { key: 'dark', label: 'Gelap', icon: Moon },
-  { key: 'system', label: 'Ikuti sistem', icon: Monitor },
+const THEMES: [ThemeMode, string, Glyph][] = [
+  ['light', 'Terang', Sun],
+  ['dark', 'Gelap', Moon],
+  ['system', 'Ikuti sistem', Monitor],
 ];
 
-/** Menu profil: identitas di atas, pengaturan & tampilan, alat data, lalu info aplikasi. */
 function ProfileMenu({ collapsed, onNavigate }: { collapsed: boolean; onNavigate: () => void }) {
   const profile = useData((s) => s.data.profile);
   const theme = usePrefs((s) => s.theme);
   const mode = usePrefs((s) => s.mode);
   const hideAmounts = usePrefs((s) => s.hideAmounts);
-  const setPrefs = usePrefs((s) => s.set);
+  const setPrefs = usePrefs.getState().set;
   const nav = useNavigate();
   const name = profile.name?.trim() || 'Pengguna';
   const book = profile.entityName?.trim() || 'Keuangan pribadi';
@@ -306,7 +208,7 @@ function ProfileMenu({ collapsed, onNavigate }: { collapsed: boolean; onNavigate
       label: 'Tampilan',
       icon: Palette,
       submenu: [
-        ...THEMES.map((t) => ({ label: t.label, icon: t.icon, checked: theme === t.key, onSelect: () => setPrefs({ theme: t.key }) })),
+        ...THEMES.map(([key, label, icon]) => ({ label, icon, checked: theme === key, onSelect: () => setPrefs({ theme: key }) })),
         { separator: true },
         { label: 'Mode Sederhana', checked: mode === 'simple', onSelect: () => setPrefs({ mode: 'simple' }) },
         { label: 'Mode Akuntan', checked: mode === 'accountant', onSelect: () => setPrefs({ mode: 'accountant' }) },
@@ -329,19 +231,8 @@ function ProfileMenu({ collapsed, onNavigate }: { collapsed: boolean; onNavigate
       items={items}
       trigger={(p) => (
         <Tooltip label={`${name}, ${book}`} side="right" disabled={!collapsed}>
-          <button
-            type="button"
-            className="profile-chip"
-            ref={p.ref}
-            onClick={p.onClick}
-            aria-expanded={p['aria-expanded']}
-            aria-haspopup="menu"
-            aria-label={`Profil ${name} — pengaturan & tampilan`}
-          >
-            <span className="avatar" aria-hidden>
-              {initials(name)}
-            </span>
-            {/* Satu baris "Nama, mode Sederhana" */}
+          <button type="button" className="profile-chip" {...p} aria-label={`Profil ${name} — pengaturan & tampilan`}>
+            <span className="avatar" aria-hidden>{initials(name)}</span>
             <span className="p-meta">
               <span className="p-name">{name}</span>
               <span className="p-tag">, mode {mode === 'simple' ? 'Sederhana' : 'Akuntan'}</span>
@@ -356,42 +247,33 @@ function ProfileMenu({ collapsed, onNavigate }: { collapsed: boolean; onNavigate
 
 export function Sidebar() {
   const collapsedPref = usePrefs((s) => s.sidebarCollapsed);
-  const windowClass = useWindowClass();
-  const setPrefs = usePrefs((s) => s.set);
-  const setNav = usePrefs((s) => s.setNav);
   const navPrefs = usePrefs((s) => s.nav);
   const mode = usePrefs((s) => s.mode);
+  const { set: setPrefs, setNav } = usePrefs.getState();
   const mobileNav = useUI((s) => s.mobileNav);
-  const setMobileNav = useUI((s) => s.setMobileNav);
-  // Laci: di bawah expanded sidebar penuh hanya tampil menumpang di atas konten.
+  const { setMobileNav, setPalette, openTx } = useUI.getState();
+  const windowClass = useWindowClass();
   const drawer = windowClass !== 'expanded';
-  // Rail ikon: medium (selama laci tertutup) dan expanded yang diciutkan; laci compact selalu penuh.
   const collapsed = sidebarRail(windowClass, collapsedPref, mobileNav);
-  const setPalette = useUI((s) => s.setPalette);
-  const openTx = useUI((s) => s.openTx);
   const templates = useData((s) => s.data.templates);
-  const loc = useLocation();
+  const { pathname } = useLocation();
   const { dueCount, budgetOver } = useReminders();
-  const navRef = useScrollEdges();
+  const navRef = useScrollEdges('y');
 
   const model = useMemo(() => buildNav(navPrefs, mode), [navPrefs, mode]);
   const folded = new Set(navPrefs.folded);
 
   const toggleHeader = (fromKeyboard: boolean) => {
-    if (drawer) {
-      setMobileNav(!mobileNav);
-      return;
-    }
+    if (drawer) return setMobileNav(!mobileNav);
     const next = !collapsedPref;
     setPrefs({ sidebarCollapsed: next });
     if (fromKeyboard) {
       requestAnimationFrame(() => {
-        const sel = next ? '#main-sidebar .brand-toggle' : '#main-sidebar .sb-toggle';
-        document.querySelector<HTMLElement>(sel)?.focus();
+        document.querySelector<HTMLElement>(next ? '#main-sidebar .brand-toggle' : '#main-sidebar .sb-toggle')?.focus();
       });
     }
   };
-  const isActive = (to: string) => (to === '/' ? loc.pathname === '/' : loc.pathname.startsWith(to));
+  const isActive = (to: string) => (to === '/' ? pathname === '/' : pathname.startsWith(to));
   const closeMobile = () => setMobileNav(false);
   const badgeFor = (to: string) => (to === '/hutang-piutang' ? dueCount : to === '/anggaran' ? budgetOver : 0);
   const toggleFold = (id: string) =>
@@ -404,6 +286,7 @@ export function Sidebar() {
     ...(model.favorites.length ? [{ id: 'favorit', section: 'Favorit', items: model.favorites, fav: true }] : []),
     ...(primary?.id === 'ikhtisar' ? rest : model.sections).map((s) => ({ ...s, fav: false })),
   ];
+  const toggleLabel = drawer ? 'Tutup menu' : 'Ciutkan bilah sisi';
 
   return (
     <aside
@@ -415,16 +298,9 @@ export function Sidebar() {
       inert={windowClass === 'compact' && !mobileNav ? true : undefined}
     >
       <div className="sb-head">
-        {/* Merek di kiri & tombol ciut/tutup di kanan; saat desktop diciutkan, tombol buka digabung di logo */}
         {collapsed ? (
           <Tooltip label="Buka bilah sisi" side="right">
-            <button
-              type="button"
-              className="brand-toggle"
-              onClick={(e) => toggleHeader(e.detail === 0)}
-              aria-expanded={false}
-              aria-label="Buka bilah sisi"
-            >
+            <button type="button" className="brand-toggle" onClick={(e) => toggleHeader(e.detail === 0)} aria-expanded={false} aria-label="Buka bilah sisi">
               <LogoMark size={26} className="brand-mark" />
               <PanelLeftOpen className="brand-open-ico" aria-hidden />
             </button>
@@ -435,14 +311,8 @@ export function Sidebar() {
               <LogoMark size={26} className="brand-mark" />
               <span className="brand-name">Keuanganku</span>
             </Link>
-            <Tooltip label={drawer ? 'Tutup menu' : 'Ciutkan bilah sisi'} side="bottom">
-              <button
-                type="button"
-                className="sb-icon sb-toggle"
-                onClick={(e) => toggleHeader(e.detail === 0)}
-                aria-expanded={drawer ? mobileNav : true}
-                aria-label={drawer ? 'Tutup menu' : 'Ciutkan bilah sisi'}
-              >
+            <Tooltip label={toggleLabel} side="bottom">
+              <button type="button" className="sb-icon sb-toggle" onClick={(e) => toggleHeader(e.detail === 0)} aria-expanded={drawer ? mobileNav : true} aria-label={toggleLabel}>
                 {drawer ? <X aria-hidden /> : <PanelLeftClose aria-hidden />}
               </button>
             </Tooltip>
@@ -460,9 +330,7 @@ export function Sidebar() {
         <div className="sb-new">
           <Tooltip label="Catat transaksi" side="right" disabled={!collapsed}>
             <button type="button" className="sb-item sb-primary" onClick={() => openTx()} aria-label={collapsed ? 'Catat transaksi' : undefined}>
-              <span className="sb-plus" aria-hidden>
-                <Plus />
-              </span>
+              <span className="sb-plus" aria-hidden><Plus /></span>
               <span className="sb-text">Catat transaksi</span>
             </button>
           </Tooltip>
@@ -472,15 +340,7 @@ export function Sidebar() {
               minWidth={236}
               items={recordMenuItems(openTx, mode, templates)}
               trigger={(p) => (
-                <button
-                  type="button"
-                  className="sb-new-more"
-                  ref={p.ref}
-                  onClick={p.onClick}
-                  aria-expanded={p['aria-expanded']}
-                  aria-haspopup="menu"
-                  aria-label="Pilih jenis transaksi atau favorit"
-                >
+                <button type="button" className="sb-new-more" {...p} aria-label="Pilih jenis transaksi atau favorit">
                   <ChevronDown aria-hidden />
                 </button>
               )}
@@ -489,7 +349,7 @@ export function Sidebar() {
         </div>
       </div>
 
-      <nav className="sb-nav" data-pill-root ref={navRef as React.RefObject<HTMLElement>} aria-label="Utama">
+      <nav className="sb-nav" data-pill-root ref={navRef} aria-label="Utama">
         {primaryItems.length > 0 && (
           <div className="sb-section sb-primary-group">
             <ul className="sb-list">
@@ -503,7 +363,6 @@ export function Sidebar() {
         {sections.map((sec) => {
           const isFolded = !collapsed && folded.has(sec.id);
           const activeInside = sec.items.find((i) => isActive(i.to));
-          // lencana menu yang tersembunyi di kelompok terlipat tetap diberitahukan
           const hiddenBadge = isFolded ? sec.items.filter((i) => i !== activeInside).reduce((n, i) => n + badgeFor(i.to), 0) : 0;
           return (
             <div className={`sb-section${sec.fav ? ' fav' : ''}`} key={sec.id}>
@@ -521,7 +380,6 @@ export function Sidebar() {
                   <NavRow key={it.to} it={it} active={isActive(it.to)} badge={badgeFor(it.to)} collapsed={collapsed} group={sec.section} onNavigate={closeMobile} />
                 ))}
               </Fold>
-              {/* Halaman aktif tetap terlihat walau kelompoknya dilipat */}
               {isFolded && activeInside && (
                 <ul className="sb-list">
                   <NavRow it={activeInside} active badge={badgeFor(activeInside.to)} collapsed={collapsed} group={sec.section} onNavigate={closeMobile} />

@@ -6,7 +6,6 @@
   padding: 3px;
   border-radius: var(--radius-pill);
   background: var(--fill-2);
-  gap: 0;
   isolation: isolate;
   max-width: 100%;
   overflow-x: auto;
@@ -35,15 +34,9 @@
 .seg-item .fi {
   font-size: var(--icon-xs);
 }
-.seg-item:hover {
-  color: var(--text);
-}
+.seg-item:hover,
 .seg-item[aria-selected='true'] {
   color: var(--text);
-  font-weight: 600;
-}
-.seg-item:focus-visible {
-  box-shadow: var(--focus-ring);
 }
 .seg-thumb {
   position: absolute;
@@ -58,7 +51,6 @@
 }
 .seg-sm .seg-item {
   min-height: calc(var(--ctl-h) - 10px);
-  font-size: var(--fs-sm);
   padding: 0 11px;
 }
 .seg-block {
@@ -234,7 +226,6 @@
   box-shadow: none;
 }
 :root[data-theme='dark'] .icon-tile.solid {
-  color: #fff;
   background: color-mix(in srgb, var(--c) 82%, black);
 }
 .icon-tile.sm {
@@ -315,7 +306,6 @@
   top: auto;
   right: auto;
   bottom: calc(24px + var(--safe-bottom));
-  left: 50%;
   margin: 0;
   border: 0;
   padding: 0;
@@ -400,16 +390,6 @@
 .toast .t-close .fi {
   font-size: var(--icon-xs);
 }
-.toast .t-bar {
-  position: absolute;
-  left: 14px;
-  right: 14px;
-  bottom: 3px;
-  height: 2px;
-  border-radius: 2px;
-  background: rgba(255, 255, 255, 0.12);
-  overflow: hidden;
-}
 
 /* ───────── Progres ───────── */
 .progress {
@@ -431,9 +411,7 @@
 }
 .progress .marker {
   position: absolute;
-  left: calc(var(--at, 0%) - 1px);
-  top: -2px;
-  bottom: -2px;
+  inset: -2px auto -2px calc(var(--at, 0%) - 1px);
   width: 2px;
   border-radius: 2px;
   background: var(--text-2);
@@ -449,26 +427,26 @@
   font-size: var(--fs-md);
   font-variant-numeric: tabular-nums;
 }
+.table th,
+.table td {
+  padding: 0 var(--space-6);
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
 .table th {
   position: sticky;
   top: 0;
   z-index: 1;
   height: 40px;
-  padding: 0 var(--space-6);
   font-size: var(--fs-xs);
   font-weight: 700;
   letter-spacing: -0.003em;
   color: var(--text-3);
   text-align: left;
   background: var(--surface-2);
-  border-bottom: 1px solid var(--line);
-  white-space: nowrap;
 }
 .table td {
   height: 46px;
-  padding: 0 var(--space-6);
-  border-bottom: 1px solid var(--line);
-  white-space: nowrap;
 }
 .table tr:last-child td {
   border-bottom: 0;

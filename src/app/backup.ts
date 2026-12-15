@@ -100,14 +100,13 @@ export function buildEmergencyBackupPayload(
   };
 }
 
-/** Unduh seluruh buku + preferensi tampilan sebagai berkas JSON. */
+const jsonBlob = (v: unknown) => new Blob([JSON.stringify(v, null, 2)], { type: 'application/json' });
+
 export function downloadBackup(adapter?: FileDeliveryAdapter) {
   const payload = buildBackupPayload(getData(), usePrefs.getState());
-  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-  return saveFile({ kind: 'backup', name: `keuanganku-cadangan-${todayISO()}.json`, mime: 'application/json', blob }, adapter);
+  return saveFile({ kind: 'backup', name: `keuanganku-cadangan-${todayISO()}.json`, mime: 'application/json', blob: jsonBlob(payload) }, adapter);
 }
 
-/** Unduh cadangan darurat langsung dari localStorage; pemberitahuan lewat dialog sistem karena UI mungkin bermasalah. */
 export async function exportEmergencyBackup(opts: {
   storage?: Pick<Storage, 'getItem'>;
   adapter?: FileDeliveryAdapter;
@@ -120,15 +119,13 @@ export async function exportEmergencyBackup(opts: {
     } catch {
       /* tetap lanjut dengan isi localStorage yang ada */
     }
-    const storage = opts.storage ?? localStorage;
-    const payload = buildEmergencyBackupPayload(storage);
+    const payload = buildEmergencyBackupPayload(opts.storage ?? localStorage);
     if (!payload) {
       notify('Tidak ada data tersimpan yang dapat dicadangkan.');
       return null;
     }
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const path = await saveFile(
-      { kind: 'backup', name: `keuanganku-cadangan-darurat-${todayISO()}.json`, mime: 'application/json', blob, quiet: true },
+      { kind: 'backup', name: `keuanganku-cadangan-darurat-${todayISO()}.json`, mime: 'application/json', blob: jsonBlob(payload), quiet: true },
       opts.adapter,
     );
     if (!path) notify('Cadangan darurat gagal disimpan.');

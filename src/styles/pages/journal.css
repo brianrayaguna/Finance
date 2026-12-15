@@ -12,7 +12,8 @@
 .journal-table .jc-date {
   width: 110px;
 }
-.journal-table .jc-ref {
+.journal-table .jc-ref,
+.journal-table .jc-amt {
   width: 150px;
 }
 .journal-table .jc-no {
@@ -20,9 +21,6 @@
 }
 .journal-table .jc-code {
   width: 90px;
-}
-.journal-table .jc-amt {
-  width: 150px;
 }
 .je-ref {
   gap: var(--space-2);
@@ -122,7 +120,6 @@
     .journal-table .je-desc td {
       padding-top: var(--space-1);
       font-size: var(--fs-xs);
-      border: 0;
     }
     .journal-table tfoot tr {
       grid-template-columns: minmax(0, 1fr) auto auto;
@@ -131,7 +128,6 @@
     }
     .journal-table tfoot td {
       font-size: var(--fs-sm);
-      border: 0;
     }
 }
 }

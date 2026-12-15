@@ -67,6 +67,28 @@ export function ratios(b: Books, p: Period): Ratio[] {
       if (a.id === TAX_ACCOUNT_ID) tax += x.d - x.c;
     }
   }
+  const div = (a: number, c: number) => (Math.abs(c) < 0.005 ? null : a / c);
+  const ratio = (
+    id: RatioId,
+    group: string,
+    name: string,
+    value: number | null,
+    unit: Ratio['unit'],
+    formula: string,
+    benchmark: string,
+    good: (x: number) => boolean,
+    warn: (x: number) => boolean,
+  ): Ratio => ({
+    id,
+    group,
+    name,
+    value,
+    unit,
+    formula,
+    benchmark,
+    status: value === null ? 'na' : good(value) ? 'good' : warn(value) ? 'warn' : 'bad',
+  });
+
   const ni = revenue - expense;
   const days = Math.max(1, daysBetween(p.from, p.to) + 1);
   const annual = 365 / days;
@@ -86,40 +108,21 @@ export function ratios(b: Books, p: Period): Ratio[] {
     if (cashOut > 0 && debtPaid > 0) debtService += Math.min(cashOut, debtPaid);
   }
 
-  const div = (a: number, c: number) => (Math.abs(c) < 0.005 ? null : a / c);
-  const st = (v: number | null, good: (x: number) => boolean, warn: (x: number) => boolean): Ratio['status'] =>
-    v === null ? 'na' : good(v) ? 'good' : warn(v) ? 'warn' : 'bad';
-
-  const cr = div(pos.currentAssets, pos.currentLiabilities);
-  const qr = div(pos.quickAssets, pos.currentLiabilities);
-  const cashR = div(pos.cash, pos.currentLiabilities);
-  const dar = div(pos.liabilities, pos.assets);
-  const der = div(pos.liabilities, pos.equity);
-  const npm = div(ni, revenue);
-  const opm = div(opRevenue - opExpense, opRevenue);
-  const roa = div(ni * annual, pos.assets);
-  const roe = pos.equity > 0 ? div(ni * annual, pos.equity) : null;
-  const tie = interest > 0.005 ? div(ni + interest + tax, interest) : null;
-  const saving = div(ni, revenue);
-  const emergency = div(pos.cash, avgMonthlyExp);
-  const dsr = div(debtService, revenue);
-  const liquidity = div(pos.cash, pos.netWorth);
-
   return [
-    { id: 'current_ratio', group: 'Likuiditas', name: 'Rasio Lancar', value: cr, unit: 'x', formula: 'Aset Lancar ÷ Liabilitas Jangka Pendek', benchmark: '≥ 1,5x', status: st(cr, (x) => x >= 1.5, (x) => x >= 1) },
-    { id: 'quick_ratio', group: 'Likuiditas', name: 'Rasio Cepat', value: qr, unit: 'x', formula: '(Kas + Piutang + Investasi) ÷ Liabilitas Jangka Pendek', benchmark: '≥ 1x', status: st(qr, (x) => x >= 1, (x) => x >= 0.7) },
-    { id: 'cash_ratio', group: 'Likuiditas', name: 'Rasio Kas', value: cashR, unit: 'x', formula: 'Kas & Setara Kas ÷ Liabilitas Jangka Pendek', benchmark: '≥ 0,5x', status: st(cashR, (x) => x >= 0.5, (x) => x >= 0.2) },
-    { id: 'debt_to_asset', group: 'Solvabilitas', name: 'Rasio Hutang terhadap Aset', value: dar, unit: '%', formula: 'Total Liabilitas ÷ Total Aset', benchmark: '≤ 40%', status: st(dar, (x) => x <= 0.4, (x) => x <= 0.6) },
-    { id: 'debt_to_equity', group: 'Solvabilitas', name: 'Rasio Hutang terhadap Ekuitas', value: der, unit: 'x', formula: 'Total Liabilitas ÷ Total Ekuitas', benchmark: '≤ 1x', status: st(der, (x) => x >= 0 && x <= 1, (x) => x >= 0 && x <= 2) },
-    { id: 'tie', group: 'Solvabilitas', name: 'Cakupan Bunga (TIE)', value: tie, unit: 'x', formula: 'EBIT (Laba Bersih + Bunga + Pajak) ÷ Beban Bunga', benchmark: '≥ 3x', status: st(tie, (x) => x >= 3, (x) => x >= 1.5) },
-    { id: 'dsr', group: 'Solvabilitas', name: 'Rasio Pembayaran Hutang (DSR)', value: dsr, unit: '%', formula: '(Pokok + Bunga Dibayar) ÷ Total Pendapatan', benchmark: '≤ 30%', status: st(dsr, (x) => x <= 0.3, (x) => x <= 0.4) },
-    { id: 'net_profit_margin', group: 'Profitabilitas', name: 'Margin Laba Bersih', value: npm, unit: '%', formula: 'Laba Bersih ÷ Total Pendapatan', benchmark: '≥ 20%', status: st(npm, (x) => x >= 0.2, (x) => x >= 0.05) },
-    { id: 'operating_margin', group: 'Profitabilitas', name: 'Margin Operasional', value: opm, unit: '%', formula: '(Pendapatan Utama − Beban Operasional) ÷ Pendapatan Utama', benchmark: '≥ 20%', status: st(opm, (x) => x >= 0.2, (x) => x >= 0.05) },
-    { id: 'roa', group: 'Profitabilitas', name: 'Imbal Hasil Aset (ROA)', value: roa, unit: '%', formula: 'Laba Bersih disetahunkan ÷ Total Aset', benchmark: '≥ 5% per tahun', status: st(roa, (x) => x >= 0.05, (x) => x >= 0) },
-    { id: 'roe', group: 'Profitabilitas', name: 'Imbal Hasil Ekuitas (ROE)', value: roe, unit: '%', formula: 'Laba Bersih disetahunkan ÷ Total Ekuitas', benchmark: '≥ 10% per tahun', status: st(roe, (x) => x >= 0.1, (x) => x >= 0) },
-    { id: 'savings_rate', group: 'Kesehatan Keuangan', name: 'Tingkat Tabungan', value: saving, unit: '%', formula: '(Pendapatan − Beban) ÷ Pendapatan', benchmark: '≥ 20%', status: st(saving, (x) => x >= 0.2, (x) => x >= 0.1) },
-    { id: 'emergency_fund', group: 'Kesehatan Keuangan', name: 'Cakupan Dana Darurat', value: emergency, unit: 'bulan', formula: 'Kas & Setara Kas ÷ Rata-rata Beban Operasional Tunai per Bulan', benchmark: '≥ 6 bulan', status: st(emergency, (x) => x >= 6, (x) => x >= 3) },
-    { id: 'wealth_liquidity', group: 'Kesehatan Keuangan', name: 'Rasio Likuiditas Kekayaan', value: liquidity, unit: '%', formula: 'Kas & Setara Kas ÷ Kekayaan Bersih', benchmark: '≥ 15%', status: st(liquidity, (x) => x >= 0.15, (x) => x >= 0.05) },
+    ratio('current_ratio', 'Likuiditas', 'Rasio Lancar', div(pos.currentAssets, pos.currentLiabilities), 'x', 'Aset Lancar ÷ Liabilitas Jangka Pendek', '≥ 1,5x', (x) => x >= 1.5, (x) => x >= 1),
+    ratio('quick_ratio', 'Likuiditas', 'Rasio Cepat', div(pos.quickAssets, pos.currentLiabilities), 'x', '(Kas + Piutang + Investasi) ÷ Liabilitas Jangka Pendek', '≥ 1x', (x) => x >= 1, (x) => x >= 0.7),
+    ratio('cash_ratio', 'Likuiditas', 'Rasio Kas', div(pos.cash, pos.currentLiabilities), 'x', 'Kas & Setara Kas ÷ Liabilitas Jangka Pendek', '≥ 0,5x', (x) => x >= 0.5, (x) => x >= 0.2),
+    ratio('debt_to_asset', 'Solvabilitas', 'Rasio Hutang terhadap Aset', div(pos.liabilities, pos.assets), '%', 'Total Liabilitas ÷ Total Aset', '≤ 40%', (x) => x <= 0.4, (x) => x <= 0.6),
+    ratio('debt_to_equity', 'Solvabilitas', 'Rasio Hutang terhadap Ekuitas', div(pos.liabilities, pos.equity), 'x', 'Total Liabilitas ÷ Total Ekuitas', '≤ 1x', (x) => x >= 0 && x <= 1, (x) => x >= 0 && x <= 2),
+    ratio('tie', 'Solvabilitas', 'Cakupan Bunga (TIE)', interest > 0.005 ? div(ni + interest + tax, interest) : null, 'x', 'EBIT (Laba Bersih + Bunga + Pajak) ÷ Beban Bunga', '≥ 3x', (x) => x >= 3, (x) => x >= 1.5),
+    ratio('dsr', 'Solvabilitas', 'Rasio Pembayaran Hutang (DSR)', div(debtService, revenue), '%', '(Pokok + Bunga Dibayar) ÷ Total Pendapatan', '≤ 30%', (x) => x <= 0.3, (x) => x <= 0.4),
+    ratio('net_profit_margin', 'Profitabilitas', 'Margin Laba Bersih', div(ni, revenue), '%', 'Laba Bersih ÷ Total Pendapatan', '≥ 20%', (x) => x >= 0.2, (x) => x >= 0.05),
+    ratio('operating_margin', 'Profitabilitas', 'Margin Operasional', div(opRevenue - opExpense, opRevenue), '%', '(Pendapatan Utama − Beban Operasional) ÷ Pendapatan Utama', '≥ 20%', (x) => x >= 0.2, (x) => x >= 0.05),
+    ratio('roa', 'Profitabilitas', 'Imbal Hasil Aset (ROA)', div(ni * annual, pos.assets), '%', 'Laba Bersih disetahunkan ÷ Total Aset', '≥ 5% per tahun', (x) => x >= 0.05, (x) => x >= 0),
+    ratio('roe', 'Profitabilitas', 'Imbal Hasil Ekuitas (ROE)', pos.equity > 0 ? div(ni * annual, pos.equity) : null, '%', 'Laba Bersih disetahunkan ÷ Total Ekuitas', '≥ 10% per tahun', (x) => x >= 0.1, (x) => x >= 0),
+    ratio('savings_rate', 'Kesehatan Keuangan', 'Tingkat Tabungan', div(ni, revenue), '%', '(Pendapatan − Beban) ÷ Pendapatan', '≥ 20%', (x) => x >= 0.2, (x) => x >= 0.1),
+    ratio('emergency_fund', 'Kesehatan Keuangan', 'Cakupan Dana Darurat', div(pos.cash, avgMonthlyExp), 'bulan', 'Kas & Setara Kas ÷ Rata-rata Beban Operasional Tunai per Bulan', '≥ 6 bulan', (x) => x >= 6, (x) => x >= 3),
+    ratio('wealth_liquidity', 'Kesehatan Keuangan', 'Rasio Likuiditas Kekayaan', div(pos.cash, pos.netWorth), '%', 'Kas & Setara Kas ÷ Kekayaan Bersih', '≥ 15%', (x) => x >= 0.15, (x) => x >= 0.05),
   ];
 }
 
@@ -211,19 +214,26 @@ export interface CashDay {
   outflow: number;
 }
 
-/** Saldo kas harian beserta arus masuk/keluar per hari (transfer antar dompet saling hapus). */
-export function cashSeries(b: Books, days: number, to = todayISO()): CashDay[] {
-  const from = addDays(to, -days + 1);
-  let run = 0;
+function dailyFlows(b: Books, from: string, to: string, entryDelta: (lines: Books['entries'][number]['lines']) => number) {
+  let before = 0;
   const flows = new Map<string, number>();
   for (const e of b.entries) {
     if (e.date > to) break;
-    let d = 0;
-    for (const l of e.lines) if (b.cashIds.has(l.accountId)) d += l.debit - l.credit;
+    const d = entryDelta(e.lines);
     if (isZero(d)) continue;
-    if (e.date < from) run += d;
+    if (e.date < from) before += d;
     else flows.set(e.date, (flows.get(e.date) ?? 0) + d);
   }
+  return { before, flows };
+}
+
+/** Saldo kas harian beserta arus masuk/keluar per hari (transfer antar dompet saling hapus). */
+export function cashSeries(b: Books, days: number, to = todayISO()): CashDay[] {
+  const from = addDays(to, -days + 1);
+  const { before, flows } = dailyFlows(b, from, to, (lines) =>
+    lines.reduce((s, l) => s + (b.cashIds.has(l.accountId) ? l.debit - l.credit : 0), 0),
+  );
+  let run = before;
   const out: CashDay[] = [];
   for (let i = 0; i < days; i++) {
     const date = addDays(from, i);
@@ -252,22 +262,12 @@ export function accountBalanceSeries(b: Books, accountId: string, days: number, 
   if (!a) return [];
   const from = addDays(to, -days + 1);
   const debitNormal = normalSide(a) === 'debit';
-  let run = 0;
-  const daily = new Map<string, number>();
-  for (const e of b.entries) {
-    if (e.date > to) break;
-    for (const l of e.lines) {
-      if (l.accountId !== accountId) continue;
-      const d = debitNormal ? l.debit - l.credit : l.credit - l.debit;
-      if (e.date < from) run += d;
-      else daily.set(e.date, (daily.get(e.date) ?? 0) + d);
-    }
-  }
-  const out: number[] = [];
-  for (let i = 0; i < days; i++) {
-    const d = addDays(from, i);
-    run += daily.get(d) ?? 0;
-    out.push(round2(run));
-  }
-  return out;
+  const { before, flows } = dailyFlows(b, from, to, (lines) =>
+    lines.reduce((s, l) => s + (l.accountId === accountId ? (debitNormal ? l.debit - l.credit : l.credit - l.debit) : 0), 0),
+  );
+  let run = before;
+  return Array.from({ length: days }, (_, i) => {
+    run += flows.get(addDays(from, i)) ?? 0;
+    return round2(run);
+  });
 }

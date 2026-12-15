@@ -25,9 +25,8 @@ export default function TrialBalance() {
   const ok = rep.checks?.[0]?.ok;
   const rejected = useMemo(() => checkIntegrity(b.data).filter((i) => i.code === 'not-journalized').length, [b]);
 
-  let lastType = '';
-
   const doExport = () => runExport(({ exportReports }) => exportReports(b, [rep], `Neraca Saldo ${to}`));
+  const fmtAmt = (v: number) => (v ? formatMoney(v, { symbol: false }) : '');
 
   return (
     <div>
@@ -69,15 +68,15 @@ export default function TrialBalance() {
               </tr>
             </thead>
             <tbody>
-              {rows.map((r) => {
+              {rows.map((r, i) => {
                 const acc = r.accountId ? b.acc.get(r.accountId) : undefined;
                 const t = acc ? TYPE_LABEL[acc.type] : 'Ekuitas';
-                const head = t !== lastType ? t : null;
-                lastType = t;
+                const prevAcc = i > 0 && rows[i - 1].accountId ? b.acc.get(rows[i - 1].accountId!) : undefined;
+                const prevT = i > 0 ? (prevAcc ? TYPE_LABEL[prevAcc.type] : 'Ekuitas') : '';
                 return [
-                  head && (
+                  t !== prevT && (
                     <tr key={'h-' + t} className="tb-group">
-                      <td colSpan={4}>{head}</td>
+                      <td colSpan={4}>{t}</td>
                     </tr>
                   ),
                   <tr key={r.key} className={acc ? 'clickable' : undefined} {...rowAction(acc ? () => nav(`/buku-besar?akun=${acc.id}`) : undefined)}>
@@ -89,8 +88,8 @@ export default function TrialBalance() {
                         {acc?.archived && <Badge>Arsip</Badge>}
                       </span>
                     </td>
-                    <td className="r num money-val">{r.values[0] ? formatMoney(r.values[0], { symbol: false }) : ''}</td>
-                    <td className="r num money-val">{r.values[1] ? formatMoney(r.values[1], { symbol: false }) : ''}</td>
+                    <td className="r num money-val">{fmtAmt(r.values[0] ?? 0)}</td>
+                    <td className="r num money-val">{fmtAmt(r.values[1] ?? 0)}</td>
                   </tr>,
                 ];
               })}

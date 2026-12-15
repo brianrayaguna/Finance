@@ -34,13 +34,11 @@ import { DatePicker } from '../components/ui/DatePicker';
 import { notify } from '../store/history';
 import { MONTHS, addMonths, endOfMonth, formatDate, isoFromTs, startOfMonth, todayISO } from '../lib/format';
 import { PageHeader } from '../components/layout/Page';
-import { Button, Field, Switch, TextInput } from '../components/ui/primitives';
+import { Button, Field, TextInput } from '../components/ui/primitives';
 import { Select } from '../components/ui/Select';
-import { Segmented } from '../components/ui/Segmented';
 import { LogoMark } from '../components/brand/Logo';
-import { DiagnosticsPanel } from '../components/settings/DiagnosticsPanel';
 import { NavSettings } from '../components/settings/NavSettings';
-import { IntegrityPanel, Row, SaveLocationRows, SectionHead, ThemeTile } from '../components/settings/SettingsParts';
+import { DiagnosticsPanel, IntegrityPanel, Row, SaveLocationRows, SectionCard, SegmentedRow, SwitchRow, ThemeTile } from '../components/settings/SettingsParts';
 import { useIsDark, useWindowClass } from '../hooks/useApp';
 import { isImeComposing, modKey } from '../lib/layers';
 import '../styles/pages/settings.css';
@@ -74,28 +72,35 @@ export default function Settings() {
   const saveProfile = () => {
     notify('Profil disimpan', updateProfile({ name: name.trim(), entityName: entity.trim() }));
   };
+  const onProfileKey = (e: React.KeyboardEvent) => {
+    if (!isImeComposing(e) && e.key === 'Enter' && dirty) saveProfile();
+  };
 
   /** Kunci periode: mengunci butuh konfirmasi yang menyebut dampaknya; membuka kunci juga dikonfirmasi. */
   const setLock = async (date: string) => {
     const cur = profile.lockDate ?? '';
     if (date === cur) return;
-    if (!date) {
-      const ok = await confirm({
-        title: 'Buka kunci periode?',
-        message: `Transaksi sampai ${formatDate(cur, 'long')} akan bisa diubah dan dihapus lagi. Laporan periode itu dapat berubah.`,
-        confirmLabel: 'Buka kunci',
-        tone: 'danger',
-      });
-      if (ok) notify('Kunci periode dibuka', updateProfile({ lockDate: undefined }, 'Buka kunci periode'));
-      return;
-    }
-    const n = getData().transactions.filter((t) => t.date <= date).length;
-    const ok = await confirm({
-      title: `Kunci buku sampai ${formatDate(date, 'long')}?`,
-      message: `${n.toLocaleString('id-ID')} transaksi pada atau sebelum tanggal ini tidak dapat ditambah, diubah, atau dihapus sampai kunci dibuka. Laporan periode itu tidak akan berubah lagi.`,
-      confirmLabel: 'Kunci periode',
-    });
-    if (ok) notify(`Buku dikunci sampai ${formatDate(date, 'long')}`, updateProfile({ lockDate: date }, 'Kunci periode'));
+    const unlocking = !date;
+    const n = unlocking ? 0 : getData().transactions.filter((t) => t.date <= date).length;
+    const ok = await confirm(
+      unlocking
+        ? {
+            title: 'Buka kunci periode?',
+            message: `Transaksi sampai ${formatDate(cur, 'long')} akan bisa diubah dan dihapus lagi. Laporan periode itu dapat berubah.`,
+            confirmLabel: 'Buka kunci',
+            tone: 'danger',
+          }
+        : {
+            title: `Kunci buku sampai ${formatDate(date, 'long')}?`,
+            message: `${n.toLocaleString('id-ID')} transaksi pada atau sebelum tanggal ini tidak dapat ditambah, diubah, atau dihapus sampai kunci dibuka. Laporan periode itu tidak akan berubah lagi.`,
+            confirmLabel: 'Kunci periode',
+          },
+    );
+    if (!ok) return;
+    notify(
+      unlocking ? 'Kunci periode dibuka' : `Buku dikunci sampai ${formatDate(date, 'long')}`,
+      updateProfile({ lockDate: date || undefined }, unlocking ? 'Buka kunci periode' : 'Kunci periode'),
+    );
   };
 
   const restore = async (file: File) => {
@@ -190,13 +195,18 @@ export default function Settings() {
         <div className="settings-main">
           {active === 'profil' && (
           <section id="set-profil" className="card set-card">
-            <SectionHead title="Profil & buku" desc="Nama tampil di bilah sisi; nama buku tampil di kop setiap laporan." />
+            <div className="set-head">
+              <div>
+                <h2>Profil &amp; buku</h2>
+                <p>Nama tampil di bilah sisi; nama buku tampil di kop setiap laporan.</p>
+              </div>
+            </div>
             <div className="set-body grid-3" data-form>
               <Field label="Nama Anda">
-                <TextInput value={name} onChange={setName} placeholder="Nama lengkap" data-field onKeyDown={(e) => !isImeComposing(e) && e.key === 'Enter' && dirty && saveProfile()} />
+                <TextInput value={name} onChange={setName} placeholder="Nama lengkap" data-field onKeyDown={onProfileKey} />
               </Field>
               <Field label="Nama buku / entitas" hint="Tampil di kop setiap laporan">
-                <TextInput value={entity} onChange={setEntity} placeholder="Keuangan pribadi" data-field onKeyDown={(e) => !isImeComposing(e) && e.key === 'Enter' && dirty && saveProfile()} />
+                <TextInput value={entity} onChange={setEntity} placeholder="Keuangan pribadi" data-field onKeyDown={onProfileKey} />
               </Field>
               <Field label="Awal tahun buku">
                 <Select
@@ -255,202 +265,172 @@ export default function Settings() {
           )}
 
           {active === 'tampilan' && (
-          <section id="set-tampilan" className="card set-card">
-            <SectionHead title="Tampilan & mode" desc="Tema, warna utama, tingkat detail pembukuan, dan kenyamanan membaca." />
-            <div className="set-body">
-              <div className="theme-tiles">
-                {(['light', 'dark', 'system'] as ThemeMode[]).map((m) => (
-                  <ThemeTile key={m} mode={m} active={prefs.theme === m} onClick={() => prefs.set({ theme: m })} />
+          <SectionCard id="set-tampilan" title="Tampilan & mode" desc="Tema, warna utama, tingkat detail pembukuan, dan kenyamanan membaca.">
+            <div className="theme-tiles">
+              {(['light', 'dark', 'system'] as ThemeMode[]).map((m) => (
+                <ThemeTile key={m} mode={m} active={prefs.theme === m} onClick={() => prefs.set({ theme: m })} />
+              ))}
+            </div>
+            <SegmentedRow
+              title="Mode aplikasi"
+              desc={
+                prefs.mode === 'simple'
+                  ? 'Sederhana: Jurnal Umum, Buku Besar, Neraca Saldo, dan pratinjau jurnal disembunyikan. Pembukuan tetap berpasangan dan semua laporan tersedia.'
+                  : 'Akuntan: seluruh halaman pembukuan (jurnal, buku besar, neraca saldo) dan pratinjau jurnal ditampilkan.'
+              }
+              value={prefs.mode}
+              onChange={(mode) => prefs.set({ mode })}
+              options={[
+                { value: 'simple', label: 'Sederhana' },
+                { value: 'accountant', label: 'Akuntan' },
+              ]}
+              ariaLabel="Mode aplikasi"
+            />
+            <Row title="Warna utama" desc="Dipakai pada tombol utama, menu yang sedang aktif, dan sakelar">
+              <div className="swatches" role="radiogroup" aria-label="Warna utama">
+                {ACCENTS.map((a) => (
+                  <button
+                    key={a.key}
+                    type="button"
+                    className="swatch"
+                    role="radio"
+                    aria-checked={prefs.accent === a.key}
+                    title={a.name}
+                    aria-label={a.name}
+                    style={{ '--c': isDark ? a.dark : a.color } as React.CSSProperties}
+                    onClick={() => prefs.set({ accent: a.key })}
+                  />
                 ))}
               </div>
-              <Row
-                title="Mode aplikasi"
-                desc={
-                  prefs.mode === 'simple'
-                    ? 'Sederhana: Jurnal Umum, Buku Besar, Neraca Saldo, dan pratinjau jurnal disembunyikan. Pembukuan tetap berpasangan dan semua laporan tersedia.'
-                    : 'Akuntan: seluruh halaman pembukuan (jurnal, buku besar, neraca saldo) dan pratinjau jurnal ditampilkan.'
-                }
-              >
-                <Segmented
-                  size="sm"
-                  value={prefs.mode}
-                  onChange={(v) => prefs.set({ mode: v })}
-                  options={[
-                    { value: 'simple', label: 'Sederhana' },
-                    { value: 'accountant', label: 'Akuntan' },
-                  ]}
-                  ariaLabel="Mode aplikasi"
-                />
-              </Row>
-              <Row title="Warna utama" desc="Dipakai pada tombol utama, menu yang sedang aktif, dan sakelar">
-                <div className="swatches" role="radiogroup" aria-label="Warna utama">
-                  {ACCENTS.map((a) => (
-                    <button
-                      key={a.key}
-                      type="button"
-                      className="swatch"
-                      role="radio"
-                      aria-checked={prefs.accent === a.key}
-                      title={a.name}
-                      aria-label={a.name}
-                      style={{ '--c': isDark ? a.dark : a.color } as React.CSSProperties}
-                      onClick={() => prefs.set({ accent: a.key })}
-                    />
-                  ))}
-                </div>
-              </Row>
-              <Row title="Kepadatan" desc="Ukuran baris dan jarak antarelemen">
-                <Segmented
-                  size="sm"
-                  value={prefs.density}
-                  onChange={(v) => prefs.set({ density: v })}
-                  options={[
-                    { value: 'comfortable', label: 'Lega' },
-                    { value: 'compact', label: 'Ringkas' },
-                  ]}
-                />
-              </Row>
-              <Row title="Kurangi animasi" desc="Mematikan transisi dan gerakan antarmuka">
-                <Switch checked={prefs.reduceMotion} onChange={(v) => prefs.set({ reduceMotion: v })} label="Kurangi animasi" />
-              </Row>
-              <Row
-                title="Mode hemat"
-                desc={`Tanpa efek kaca dan animasi grafik agar tetap lancar di perangkat dengan memori terbatas. Otomatis: ${isLowEndDevice() ? 'aktif di perangkat ini' : 'tidak aktif di perangkat ini'}`}
-              >
-                <Segmented
-                  size="sm"
-                  value={prefs.perfMode}
-                  onChange={(v) => prefs.set({ perfMode: v })}
-                  options={[
-                    { value: 'auto', label: 'Otomatis' },
-                    { value: 'on', label: 'Aktif' },
-                    { value: 'off', label: 'Mati' },
-                  ]}
-                />
-              </Row>
-              <Row title="Sembunyikan nominal" desc="Mengaburkan angka — arahkan kursor untuk melihat. Pintasan: H">
-                <Switch checked={prefs.hideAmounts} onChange={(v) => prefs.set({ hideAmounts: v })} label="Sembunyikan nominal" />
-              </Row>
-              <Row title="Bilah sisi ringkas" desc={`Tampilkan hanya ikon navigasi. Pintasan: ${modKey('B')}`}>
-                <Switch checked={prefs.sidebarCollapsed} onChange={(v) => prefs.set({ sidebarCollapsed: v })} label="Bilah sisi ringkas" />
-              </Row>
-              <Row title="Angka ringkas" desc="Tampilkan Rp 1,25 jt alih-alih Rp 1.250.000 pada kartu dan daftar yang sempit">
-                <Switch checked={prefs.compactNumbers} onChange={(v) => prefs.set({ compactNumbers: v })} label="Angka ringkas" />
-              </Row>
-              <Row title="Sesuaikan dasbor" desc="Susun, ubah ukuran, atau sembunyikan panel di halaman Ringkasan">
-                <Button icon={LayoutDashboard} onClick={() => navigate('/?sesuaikan=1')}>
-                  Sesuaikan
-                </Button>
-              </Row>
-            </div>
-          </section>
+            </Row>
+            <SegmentedRow
+              title="Kepadatan"
+              desc="Ukuran baris dan jarak antarelemen"
+              value={prefs.density}
+              onChange={(density) => prefs.set({ density })}
+              options={[
+                { value: 'comfortable', label: 'Lega' },
+                { value: 'compact', label: 'Ringkas' },
+              ]}
+            />
+            <SwitchRow title="Kurangi animasi" desc="Mematikan transisi dan gerakan antarmuka" checked={prefs.reduceMotion} onChange={(reduceMotion) => prefs.set({ reduceMotion })} />
+            <SegmentedRow
+              title="Mode hemat"
+              desc={`Tanpa efek kaca dan animasi grafik agar tetap lancar di perangkat dengan memori terbatas. Otomatis: ${isLowEndDevice() ? 'aktif di perangkat ini' : 'tidak aktif di perangkat ini'}`}
+              value={prefs.perfMode}
+              onChange={(perfMode) => prefs.set({ perfMode })}
+              options={[
+                { value: 'auto', label: 'Otomatis' },
+                { value: 'on', label: 'Aktif' },
+                { value: 'off', label: 'Mati' },
+              ]}
+            />
+            <SwitchRow title="Sembunyikan nominal" desc="Mengaburkan angka — arahkan kursor untuk melihat. Pintasan: H" checked={prefs.hideAmounts} onChange={(hideAmounts) => prefs.set({ hideAmounts })} />
+            <SwitchRow title="Bilah sisi ringkas" desc={`Tampilkan hanya ikon navigasi. Pintasan: ${modKey('B')}`} checked={prefs.sidebarCollapsed} onChange={(sidebarCollapsed) => prefs.set({ sidebarCollapsed })} />
+            <SwitchRow title="Angka ringkas" desc="Tampilkan Rp 1,25 jt alih-alih Rp 1.250.000 pada kartu dan daftar yang sempit" checked={prefs.compactNumbers} onChange={(compactNumbers) => prefs.set({ compactNumbers })} />
+            <Row title="Sesuaikan dasbor" desc="Susun, ubah ukuran, atau sembunyikan panel di halaman Ringkasan">
+              <Button icon={LayoutDashboard} onClick={() => navigate('/?sesuaikan=1')}>
+                Sesuaikan
+              </Button>
+            </Row>
+          </SectionCard>
           )}
 
           {active === 'preferensi' && (
-          <section id="set-preferensi" className="card set-card">
-            <SectionHead title="Preferensi" desc="Kalender, halaman pembuka, dan periode bawaan laporan." />
-            <div className="set-body">
-              <Row title="Awal pekan" desc="Dipakai di pemilih tanggal, Kalender, dan peta pengeluaran">
-                <Segmented
-                  size="sm"
-                  value={String(prefs.weekStart) as '0' | '1'}
-                  onChange={(v) => prefs.set({ weekStart: v === '0' ? 0 : 1 })}
-                  options={[
-                    { value: '1', label: 'Senin' },
-                    { value: '0', label: 'Minggu' },
-                  ]}
-                  ariaLabel="Awal pekan"
+          <SectionCard id="set-preferensi" title="Preferensi" desc="Kalender, halaman pembuka, dan periode bawaan laporan.">
+            <SegmentedRow
+              title="Awal pekan"
+              desc="Dipakai di pemilih tanggal, Kalender, dan peta pengeluaran"
+              value={String(prefs.weekStart) as '0' | '1'}
+              onChange={(v) => prefs.set({ weekStart: v === '0' ? 0 : 1 })}
+              options={[
+                { value: '1', label: 'Senin' },
+                { value: '0', label: 'Minggu' },
+              ]}
+              ariaLabel="Awal pekan"
+            />
+            <Row title="Halaman pembuka" desc="Halaman yang terbuka saat aplikasi dijalankan">
+              <div className="set-select">
+                <Select
+                  compact
+                  value={prefs.landing}
+                  onChange={(landing) => prefs.set({ landing })}
+                  options={LANDING_OPTIONS.filter((to) => !disabledRoutes(prefs.nav.disabledModules ?? []).has(to)).map((to) => ({
+                    value: to,
+                    label: navLabel(to),
+                  }))}
+                  ariaLabel="Halaman pembuka"
                 />
-              </Row>
-              <Row title="Halaman pembuka" desc="Halaman yang terbuka saat aplikasi dijalankan">
-                <div className="set-select">
-                  <Select
-                    compact
-                    value={prefs.landing}
-                    onChange={(v) => prefs.set({ landing: v })}
-                    options={LANDING_OPTIONS.filter((to) => !disabledRoutes(prefs.nav.disabledModules ?? []).has(to)).map((to) => ({
-                      value: to,
-                      label: navLabel(to),
-                    }))}
-                    ariaLabel="Halaman pembuka"
-                  />
-                </div>
-              </Row>
-              <Row title="Periode laporan bawaan" desc="Periode yang dipilih saat membuka Laporan Keuangan">
-                <div className="set-select">
-                  <Select
-                    compact
-                    value={prefs.reportPreset}
-                    onChange={(v) => prefs.set({ reportPreset: v })}
-                    options={REPORT_PRESET_OPTIONS.map((k) => ({ value: k, label: describePeriod({ preset: k, from: '', to: '' }) }))}
-                    ariaLabel="Periode laporan bawaan"
-                  />
-                </div>
-              </Row>
-              <Row title="Pintasan keyboard" desc="Daftar tombol untuk bekerja lebih cepat dengan keyboard" className="set-row-keys">
-                <Button icon={Keyboard} onClick={() => setShortcuts(true)}>
-                  Lihat pintasan
-                </Button>
-              </Row>
-            </div>
-          </section>
+              </div>
+            </Row>
+            <Row title="Periode laporan bawaan" desc="Periode yang dipilih saat membuka Laporan Keuangan">
+              <div className="set-select">
+                <Select
+                  compact
+                  value={prefs.reportPreset}
+                  onChange={(reportPreset) => prefs.set({ reportPreset })}
+                  options={REPORT_PRESET_OPTIONS.map((k) => ({ value: k, label: describePeriod({ preset: k, from: '', to: '' }) }))}
+                  ariaLabel="Periode laporan bawaan"
+                />
+              </div>
+            </Row>
+            <Row title="Pintasan keyboard" desc="Daftar tombol untuk bekerja lebih cepat dengan keyboard" className="set-row-keys">
+              <Button icon={Keyboard} onClick={() => setShortcuts(true)}>
+                Lihat pintasan
+              </Button>
+            </Row>
+          </SectionCard>
           )}
 
           {active === 'navigasi' && (
-          <section id="set-navigasi" className="card set-card">
-            <SectionHead title="Menu & navigasi" desc="Tab bawah, modul, Favorit, dan urutan menu di bilah sisi." />
-            <div className="set-body">
-              <NavSettings />
-            </div>
-          </section>
+          <SectionCard id="set-navigasi" title="Menu & navigasi" desc="Tab bawah, modul, Favorit, dan urutan menu di bilah sisi.">
+            <NavSettings />
+          </SectionCard>
           )}
 
           {active === 'data' && (
-          <section id="set-data" className="card set-card">
-            <SectionHead title="Data & cadangan" desc="Data tersimpan secara lokal di perangkat ini. Cadangkan secara berkala." />
-            <div className="set-body">
-              <div className="storage-info">
-                <HardDrive size={18} />
-                <span className="grow" title={`${data.accounts.length} akun, ${data.assets.length} aset`}>
-                  <strong>{data.transactions.length.toLocaleString('id-ID')}</strong> transaksi, {(size / 1024).toFixed(1).replace('.', ',')} KB
-                </span>
-                <span className="muted">Sejak {formatDate(isoFromTs(profile.createdAt))}</span>
-              </div>
-              <IntegrityPanel data={data} />
-              <Row title="Cadangkan data" desc="Unduh seluruh buku sebagai berkas JSON">
-                <Button icon={Download} onClick={() => void downloadBackup()}>
-                  Unduh cadangan
-                </Button>
-              </Row>
-              <SaveLocationRows />
-              <Row title="Pulihkan dari cadangan" desc="Muat berkas JSON hasil cadangan sebelumnya">
-                <input
-                  ref={fileRef}
-                  type="file"
-                  accept="application/json,.json"
-                  hidden
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    if (f) restore(f);
-                    e.target.value = '';
-                  }}
-                />
-                <Button icon={Upload} onClick={() => fileRef.current?.click()}>
-                  Pilih berkas
-                </Button>
-              </Row>
-              <Row title="Data contoh" desc="Ganti data dengan transaksi contoh untuk menjelajah fitur">
-                <Button icon={FlaskConical} onClick={loadSample}>
-                  Muat contoh
-                </Button>
-              </Row>
-              <Row title="Atur ulang" desc="Hapus seluruh data dan mulai dari awal">
-                <Button variant="danger-ghost" icon={RotateCcw} onClick={reset}>
-                  Atur ulang data
-                </Button>
-              </Row>
+          <SectionCard id="set-data" title="Data & cadangan" desc="Data tersimpan secara lokal di perangkat ini. Cadangkan secara berkala.">
+            <div className="storage-info">
+              <HardDrive size={18} />
+              <span className="grow" title={`${data.accounts.length} akun, ${data.assets.length} aset`}>
+                <strong>{data.transactions.length.toLocaleString('id-ID')}</strong> transaksi, {(size / 1024).toFixed(1).replace('.', ',')} KB
+              </span>
+              <span className="muted">Sejak {formatDate(isoFromTs(profile.createdAt))}</span>
             </div>
-          </section>
+            <IntegrityPanel data={data} />
+            <Row title="Cadangkan data" desc="Unduh seluruh buku sebagai berkas JSON">
+              <Button icon={Download} onClick={() => void downloadBackup()}>
+                Unduh cadangan
+              </Button>
+            </Row>
+            <SaveLocationRows />
+            <Row title="Pulihkan dari cadangan" desc="Muat berkas JSON hasil cadangan sebelumnya">
+              <input
+                ref={fileRef}
+                type="file"
+                accept="application/json,.json"
+                hidden
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) restore(f);
+                  e.target.value = '';
+                }}
+              />
+              <Button icon={Upload} onClick={() => fileRef.current?.click()}>
+                Pilih berkas
+              </Button>
+            </Row>
+            <Row title="Data contoh" desc="Ganti data dengan transaksi contoh untuk menjelajah fitur">
+              <Button icon={FlaskConical} onClick={loadSample}>
+                Muat contoh
+              </Button>
+            </Row>
+            <Row title="Atur ulang" desc="Hapus seluruh data dan mulai dari awal">
+              <Button variant="danger-ghost" icon={RotateCcw} onClick={reset}>
+                Atur ulang data
+              </Button>
+            </Row>
+          </SectionCard>
           )}
 
           {active === 'tentang' && (

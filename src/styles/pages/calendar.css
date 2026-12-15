@@ -23,7 +23,6 @@
   margin-bottom: var(--space-5);
 }
 .cal-period-title {
-  margin: 0;
   font-size: 1.0625rem;
   font-weight: 600;
   letter-spacing: -0.01em;
@@ -80,9 +79,12 @@
     border-top: 1px solid var(--line);
   }
 }
-.cal-week {
+.cal-week,
+.cal-grid {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
+}
+.cal-week {
   padding: var(--space-4) var(--space-5) var(--space-1);
 }
 .cal-week span {
@@ -96,8 +98,6 @@
   color: var(--neg);
 }
 .cal-grid {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
   gap: 5px;
   padding: 0 var(--space-5);
 }
@@ -160,16 +160,6 @@
 }
 .cc-tight {
   display: none;
-}
-@container page (width < 340px) {
-  .cal-cell.cal-cell {
-    padding-left: 3px;
-    padding-right: 3px;
-  }
-  .cc-vals.cc-vals {
-    font-size: 0.625rem;
-    letter-spacing: -0.03em;
-  }
 }
 .cc-vals > span {
   max-width: 100%;
@@ -399,17 +389,13 @@ i.ym-cell {
     letter-spacing: -0.02em;
     line-height: 1.25;
   }
-  .cc-vals > span:nth-child(2) {
-    display: none;
-  }
-  .cc-full {
+  .cc-vals > span:nth-child(2),
+  .cc-full,
+  .cc-count {
     display: none;
   }
   .cc-tight {
     display: inline;
-  }
-  .cc-count {
-    display: none;
   }
   .year-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -420,6 +406,15 @@ i.ym-cell {
   }
   .cal-week {
     padding: var(--space-4) var(--space-3) var(--space-1);
+  }
+}
+@container page (width < 340px) {
+  .cal-cell {
+    padding-inline: 3px;
+  }
+  .cc-vals {
+    font-size: 0.625rem;
+    letter-spacing: -0.03em;
   }
 }
 .cal-tx-title {

@@ -36,6 +36,21 @@ export const withSeq = (p: Profile, head: string, n: number): Profile => ({
   refSeq: { ...p.refSeq, [head]: Math.max(p.refSeq?.[head] ?? 0, n) },
 });
 
+export function resolveRef(
+  s: AppData,
+  prefix: string,
+  date: string,
+  existing: { ref: string }[] = s.transactions,
+  customRef?: string,
+): { ref: string; profile: Profile } {
+  if (customRef) return { ref: customRef, profile: s.profile };
+  const issued = issueRef(s, prefix, date, existing);
+  return { ref: issued.ref, profile: withSeq(s.profile, issued.head, issued.n) };
+}
+
+export const mapById = <T extends { id: string }>(list: T[], id: string, fn: (item: T) => T): T[] =>
+  list.map((x) => (x.id === id ? fn(x) : x));
+
 function cleanTx(tx: Transaction): Transaction {
   const t = { ...tx, amount: round2(Math.abs(tx.amount || 0)) };
   if (t.fee) t.fee = round2(Math.abs(t.fee));
@@ -52,40 +67,20 @@ function cleanTx(tx: Transaction): Transaction {
 
 export function addTxTo(s: AppData, input: TxInput): { data: AppData; tx: Transaction } {
   const now = Date.now();
-  const issued = input.ref ? null : issueRef(s, refPrefix(input), input.date);
-  const tx = cleanTx({
-    ...input,
-    id: uid('tx'),
-    ref: input.ref || issued!.ref,
-    createdAt: now,
-    updatedAt: now,
-  });
-  return {
-    tx,
-    data: {
-      ...s,
-      profile: issued ? withSeq(s.profile, issued.head, issued.n) : s.profile,
-      transactions: [...s.transactions, tx],
-    },
-  };
+  const { ref, profile } = resolveRef(s, refPrefix(input), input.date, s.transactions, input.ref);
+  const tx = cleanTx({ ...input, id: uid('tx'), ref, createdAt: now, updatedAt: now });
+  return { tx, data: { ...s, profile, transactions: [...s.transactions, tx] } };
 }
 
 export function updateTxIn(s: AppData, id: string, patch: Partial<Transaction>): AppData {
   let profile = s.profile;
-  const transactions = s.transactions.map((t) => {
-    if (t.id !== id) return t;
+  const transactions = mapById(s.transactions, id, (t) => {
     const merged: Transaction = { ...t, ...patch, updatedAt: Date.now() };
-    const prevPre = refPrefix(t);
     const nextPre = refPrefix(merged);
-    if (patch.ref === undefined && prevPre !== nextPre) {
-      const next = issueRef(
-        { ...s, profile },
-        nextPre,
-        merged.date,
-        s.transactions.filter((x) => x.id !== id),
-      );
+    if (patch.ref === undefined && refPrefix(t) !== nextPre) {
+      const next = resolveRef({ ...s, profile }, nextPre, merged.date, s.transactions.filter((x) => x.id !== id));
       merged.ref = next.ref;
-      profile = withSeq(profile, next.head, next.n);
+      profile = next.profile;
     }
     return cleanTx(merged);
   });
@@ -112,8 +107,7 @@ export function addIncomeWithStockTo(
 ): { data: AppData; tx: Transaction; move: StockMove } {
   const added = addTxTo(s, input);
   const { tx } = added;
-  const moveIssued = issueRef(added.data, 'STK', input.date, added.data.stockMoves);
-  const profile = withSeq(added.data.profile, moveIssued.head, moveIssued.n);
+  const { ref, profile } = resolveRef(added.data, 'STK', input.date, added.data.stockMoves);
   const move: StockMove = {
     id: uid('smv'),
     date: input.date,
@@ -122,20 +116,12 @@ export function addIncomeWithStockTo(
     locationId: stock.locationId || DEFAULT_LOCATION_ID,
     qty: round2(Math.abs(stock.qty)),
     funding: 'none',
-    ref: moveIssued.ref,
+    ref,
     saleTxId: tx.id,
     note: `Penjualan ${tx.ref}`,
     createdAt: tx.createdAt + 1,
   };
-  return {
-    tx,
-    move,
-    data: {
-      ...added.data,
-      profile,
-      stockMoves: [...added.data.stockMoves, move],
-    },
-  };
+  return { tx, move, data: { ...added.data, profile, stockMoves: [...added.data.stockMoves, move] } };
 }
 
 export function childCountIn(d: AppData, ids: string[]): number {
@@ -166,7 +152,7 @@ export function addAccountTo(s: AppData, input: Omit<Account, 'id' | 'code' | 'c
 }
 
 export function updateAccountIn(s: AppData, id: string, patch: Partial<Account>): AppData {
-  return { ...s, accounts: s.accounts.map((a) => (a.id === id ? patchAccountRecord(a, patch) : a)) };
+  return { ...s, accounts: mapById(s.accounts, id, (a) => patchAccountRecord(a, patch)) };
 }
 
 export function accountUsageIn(d: AppData, id: string): number {
@@ -200,29 +186,41 @@ export function deleteAccountFrom(s: AppData, id: string): AppData | null {
   };
 }
 
+function appendOpeningTx(
+  s: AppData,
+  profile: Profile,
+  accountId: string,
+  amount: number,
+  date: string,
+  now = Date.now(),
+): { profile: Profile; tx: Transaction } {
+  const next = resolveRef({ ...s, profile }, 'SA', date);
+  return {
+    profile: next.profile,
+    tx: { id: uid('tx'), type: 'opening', date, amount: round2(amount), accountId, description: '', ref: next.ref, createdAt: now, updatedAt: now },
+  };
+}
+
 export function updateWalletIn(s: AppData, id: string, patch: Partial<Account>, opening: { amount: number; date: string }): AppData {
   let profile = s.profile;
-  const accounts = s.accounts.map((a) => (a.id === id ? patchAccountRecord(a, patch) : a));
+  const accounts = mapById(s.accounts, id, (a) => patchAccountRecord(a, patch));
   const amount = round2(opening.amount || 0);
-  const openings = s.transactions.filter((t) => t.type === 'opening' && t.accountId === id);
+  const isOpening = (t: Transaction) => t.type === 'opening' && t.accountId === id;
+  const openings = s.transactions.filter(isOpening);
   const existing = openings[0];
   let transactions = s.transactions;
   if (existing) {
     if (!amount) {
-      transactions = transactions.filter((t) => !(t.type === 'opening' && t.accountId === id));
+      transactions = transactions.filter((t) => !isOpening(t));
     } else if (existing.amount !== amount || existing.date !== opening.date || openings.length > 1) {
       transactions = transactions
-        .filter((t) => !(t.type === 'opening' && t.accountId === id && t.id !== existing.id))
+        .filter((t) => !(isOpening(t) && t.id !== existing.id))
         .map((t) => (t.id === existing.id ? { ...t, amount, date: opening.date, updatedAt: Date.now() } : t));
     }
   } else if (amount) {
-    const now = Date.now();
-    const next = issueRef(s, 'SA', opening.date);
-    profile = withSeq(profile, next.head, next.n);
-    transactions = [
-      ...transactions,
-      { id: uid('tx'), type: 'opening', date: opening.date, amount, accountId: id, description: '', ref: next.ref, createdAt: now, updatedAt: now },
-    ];
+    const added = appendOpeningTx(s, profile, id, amount, opening.date);
+    profile = added.profile;
+    transactions = [...transactions, added.tx];
   }
   return { ...s, profile, accounts, transactions };
 }
@@ -232,35 +230,22 @@ export function createWalletIn(
   input: Omit<Account, 'id' | 'code' | 'createdAt' | 'type'> & { opening?: number; openingDate?: string },
 ): { data: AppData; account: Account } {
   const { opening, openingDate, ...rest } = input;
-  const type = SUBTYPE_META[rest.subtype].type;
   const now = Date.now();
-  const account: Account = { ...rest, type, id: uid('acc'), code: nextCode(s.accounts, rest.subtype), createdAt: now };
-  const txs: Transaction[] = [];
-  let issued: ReturnType<typeof issueRef> | null = null;
-  if (opening) {
-    const date = openingDate || todayISO();
-    issued = issueRef(s, 'SA', date);
-    txs.push({
-      id: uid('tx'),
-      type: 'opening',
-      date,
-      amount: round2(opening),
-      accountId: account.id,
-      description: '',
-      ref: issued.ref,
-      createdAt: now,
-      updatedAt: now,
-    });
-  }
-  return {
-    account,
-    data: {
-      ...s,
-      profile: issued ? withSeq(s.profile, issued.head, issued.n) : s.profile,
-      accounts: [...s.accounts, account],
-      transactions: [...s.transactions, ...txs],
-    },
+  const account: Account = {
+    ...rest,
+    type: SUBTYPE_META[rest.subtype].type,
+    id: uid('acc'),
+    code: nextCode(s.accounts, rest.subtype),
+    createdAt: now,
   };
+  let profile = s.profile;
+  const txs: Transaction[] = [];
+  if (opening) {
+    const added = appendOpeningTx(s, profile, account.id, opening, openingDate || todayISO(), now);
+    profile = added.profile;
+    txs.push(added.tx);
+  }
+  return { account, data: { ...s, profile, accounts: [...s.accounts, account], transactions: [...s.transactions, ...txs] } };
 }
 
 /* ───────── Anggaran ───────── */
@@ -281,37 +266,37 @@ function putBudget(list: Budget[], match: (b: Budget) => boolean, make: () => Bu
   return placed ? out : [...out, make()];
 }
 
+function applyScopedBudget(
+  budgets: Budget[],
+  mine: (b: Budget) => boolean,
+  spec: BudgetTarget,
+  amount: number,
+  { month, scope }: BudgetScopeOptions,
+  dropFutureMonths: boolean,
+): Budget[] {
+  if (scope === 'only') return putBudget(budgets, (b) => mine(b) && b.month === month, () => newBudget(spec, amount, { month }), amount);
+  const rest = budgets.filter(
+    (b) => !mine(b) || !((b.from && b.from > month) || (dropFutureMonths ? b.month && b.month >= month : b.month === month)),
+  );
+  return putBudget(rest, (b) => mine(b) && b.from === month, () => newBudget(spec, amount, { from: month }), amount);
+}
+
 export function upsertBudgetIn(s: AppData, target: string | BudgetTarget, amount: number, opts?: BudgetScopeOptions): AppData {
   const spec: BudgetTarget = typeof target === 'string' ? { kind: 'expense', categoryId: target } : target;
   const key = budgetTargetKey(spec);
   const amt = round2(amount);
   const mine = (b: Budget) => budgetTargetKey(b) === key;
-  if (!opts) {
-    const rest = s.budgets.filter((b) => !mine(b) || (!b.from && !b.month));
-    return { ...s, budgets: putBudget(rest, mine, () => newBudget(spec, amt), amt) };
-  }
-  const { month, scope } = opts;
-  if (scope === 'only') {
-    return { ...s, budgets: putBudget(s.budgets, (b) => mine(b) && b.month === month, () => newBudget(spec, amt, { month }), amt) };
-  }
-  const rest = s.budgets.filter((b) => !mine(b) || !((b.from && b.from > month) || b.month === month));
-  return { ...s, budgets: putBudget(rest, (b) => mine(b) && b.from === month, () => newBudget(spec, amt, { from: month }), amt) };
+  const budgets = opts
+    ? applyScopedBudget(s.budgets, mine, spec, amt, opts, false)
+    : putBudget(s.budgets.filter((b) => !mine(b) || (!b.from && !b.month)), mine, () => newBudget(spec, amt), amt);
+  return { ...s, budgets };
 }
 
 export function deleteBudgetFrom(s: AppData, target: BudgetTarget, opts?: BudgetScopeOptions): AppData {
   const key = budgetTargetKey(target);
   const mine = (b: Budget) => budgetTargetKey(b) === key;
   if (!opts) return { ...s, budgets: s.budgets.filter((b) => !mine(b)) };
-  const { month, scope } = opts;
-  let next =
-    scope === 'only'
-      ? putBudget(s.budgets, (b) => mine(b) && b.month === month, () => newBudget(target, 0, { month }), 0)
-      : putBudget(
-          s.budgets.filter((b) => !mine(b) || !((b.from && b.from > month) || (b.month && b.month >= month))),
-          (b) => mine(b) && b.from === month,
-          () => newBudget(target, 0, { from: month }),
-          0,
-        );
+  let next = applyScopedBudget(s.budgets, mine, target, 0, opts, true);
   if (!next.some((b) => mine(b) && b.amount > 0)) next = next.filter((b) => !mine(b));
   return { ...s, budgets: next };
 }
@@ -319,7 +304,7 @@ export function deleteBudgetFrom(s: AppData, target: BudgetTarget, opts?: Budget
 /* ───────── Aset tetap, target tabungan, favorit ───────── */
 
 export function addAssetTo(s: AppData, input: Omit<FixedAsset, 'id' | 'ref' | 'createdAt'>): { data: AppData; asset: FixedAsset } {
-  const issued = issueRef(s, 'AST', input.acquisitionDate, s.assets);
+  const { ref, profile } = resolveRef(s, 'AST', input.acquisitionDate, s.assets);
   const asset: FixedAsset = {
     ...input,
     name: input.name.trim() || input.name,
@@ -327,17 +312,16 @@ export function addAssetTo(s: AppData, input: Omit<FixedAsset, 'id' | 'ref' | 'c
     residualValue: round2(Math.max(0, input.residualValue)),
     usefulLifeMonths: Math.max(1, Math.round(input.usefulLifeMonths)),
     id: uid('ast'),
-    ref: issued.ref,
+    ref,
     createdAt: Date.now(),
   };
-  return { asset, data: { ...s, profile: withSeq(s.profile, issued.head, issued.n), assets: [...s.assets, asset] } };
+  return { asset, data: { ...s, profile, assets: [...s.assets, asset] } };
 }
 
 export function updateAssetIn(s: AppData, id: string, patch: Partial<FixedAsset>): AppData {
   return {
     ...s,
-    assets: s.assets.map((a) => {
-      if (a.id !== id) return a;
+    assets: mapById(s.assets, id, (a) => {
       const next: FixedAsset = { ...a, ...patch };
       if (patch.name !== undefined) next.name = patch.name.trim() || a.name;
       if (patch.cost !== undefined && Number.isFinite(patch.cost)) next.cost = round2(Math.abs(patch.cost));
@@ -367,8 +351,7 @@ export function addGoalTo(s: AppData, input: Omit<Goal, 'id' | 'createdAt'>): Ap
 export function updateGoalIn(s: AppData, id: string, patch: Partial<Goal>): AppData {
   return {
     ...s,
-    goals: s.goals.map((g) => {
-      if (g.id !== id) return g;
+    goals: mapById(s.goals, id, (g) => {
       const name = patch.name !== undefined ? patch.name.trim() || g.name : g.name;
       const rawTarget = patch.target !== undefined ? patch.target : g.target;
       const target = Number.isFinite(rawTarget) && rawTarget > 0 ? round2(rawTarget) : g.target;

@@ -78,33 +78,36 @@ const REPORT_PRESETS: PresetKey[] = ['this_month', 'last_month', 'this_quarter',
 /** Menyelaraskan preferensi dari penyimpanan / berkas cadangan dengan bentuk yang berlaku. */
 export function sanitizePrefs(raw: Record<string, unknown>): Partial<PrefsState> {
   const p: Partial<PrefsState> = {};
-  if (raw.theme === 'light' || raw.theme === 'dark' || raw.theme === 'system') p.theme = raw.theme;
-  if (ACCENT_KEYS.includes(String(raw.accent))) p.accent = raw.accent as Accent;
-  if (typeof raw.sidebarCollapsed === 'boolean') p.sidebarCollapsed = raw.sidebarCollapsed;
-  if (raw.density === 'comfortable' || raw.density === 'compact') p.density = raw.density;
-  if (typeof raw.reduceMotion === 'boolean') p.reduceMotion = raw.reduceMotion;
-  if (raw.perfMode === 'auto' || raw.perfMode === 'on' || raw.perfMode === 'off') p.perfMode = raw.perfMode;
+  const pick = <T extends string>(v: unknown, list: readonly T[]) => (typeof v === 'string' && list.includes(v as T) ? (v as T) : undefined);
+  const theme = pick(raw.theme, ['light', 'dark', 'system'] as const);
+  if (theme) p.theme = theme;
+  const accent = pick(raw.accent, ACCENT_KEYS as Accent[]);
+  if (accent) p.accent = accent;
+  const density = pick(raw.density, ['comfortable', 'compact'] as const);
+  if (density) p.density = density;
+  const perfMode = pick(raw.perfMode, ['auto', 'on', 'off'] as const);
+  if (perfMode) p.perfMode = perfMode;
+  const mode = pick(raw.mode, ['simple', 'accountant'] as const);
+  if (mode) p.mode = mode;
+  for (const k of ['sidebarCollapsed', 'reduceMotion', 'hideAmounts', 'compactNumbers', 'onboardingDismissed'] as const) {
+    if (typeof raw[k] === 'boolean') p[k] = raw[k];
+  }
   if (raw.saveFolders && typeof raw.saveFolders === 'object') {
-    const src = raw.saveFolders as Record<string, unknown>;
+    const src = raw.saveFolders as Record<string, Partial<SaveFolder> | undefined>;
     const out: Partial<Record<SaveKind, SaveFolder>> = {};
     for (const k of ['report', 'backup'] as const) {
-      const f = src[k] as Partial<SaveFolder> | undefined;
+      const f = src[k];
       if (f && typeof f.uri === 'string' && f.uri.startsWith('content://') && typeof f.label === 'string') out[k] = { uri: f.uri, label: f.label };
     }
     p.saveFolders = out;
   }
-  if (typeof raw.hideAmounts === 'boolean') p.hideAmounts = raw.hideAmounts;
   if (raw.dashboard !== undefined) p.dashboard = sanitizeLayout(raw.dashboard);
   if (raw.nav !== undefined) p.nav = sanitizeNavPrefs(raw.nav);
-  if (raw.mode === 'simple' || raw.mode === 'accountant') p.mode = raw.mode;
   if (raw.weekStart === 0 || raw.weekStart === 1) p.weekStart = raw.weekStart;
-  // Kalender adalah tab di Transaksi: halaman pembuka '/kalender' dialihkan.
-  const landing = raw.landing === '/kalender' ? '/transaksi' : raw.landing;
-  if (typeof landing === 'string' && LANDINGS.includes(landing)) p.landing = landing;
-  if (REPORT_PRESETS.includes(raw.reportPreset as PresetKey)) p.reportPreset = raw.reportPreset as PresetKey;
-  if (typeof raw.compactNumbers === 'boolean') p.compactNumbers = raw.compactNumbers;
-  if (typeof raw.onboardingDismissed === 'boolean') p.onboardingDismissed = raw.onboardingDismissed;
-  // Selalu set: preferensi lama tanpa field ini / nilai rusak tidak boleh membuat state undefined.
+  const landing = pick(raw.landing === '/kalender' ? '/transaksi' : raw.landing, LANDINGS);
+  if (landing) p.landing = landing;
+  const preset = pick(raw.reportPreset, REPORT_PRESETS);
+  if (preset) p.reportPreset = preset;
   p.readReminders = Array.isArray(raw.readReminders) ? raw.readReminders.filter((id): id is string => typeof id === 'string') : [];
   return p;
 }
@@ -161,25 +164,10 @@ export const usePrefs = create<Prefs>()(
           return current;
         }
       },
-      partialize: (s): PrefsState => ({
-        theme: s.theme,
-        accent: s.accent,
-        sidebarCollapsed: s.sidebarCollapsed,
-        density: s.density,
-        reduceMotion: s.reduceMotion,
-        perfMode: s.perfMode,
-        saveFolders: s.saveFolders,
-        hideAmounts: s.hideAmounts,
-        dashboard: s.dashboard,
-        nav: s.nav,
-        mode: s.mode,
-        weekStart: s.weekStart,
-        landing: s.landing,
-        reportPreset: s.reportPreset,
-        compactNumbers: s.compactNumbers,
-        onboardingDismissed: s.onboardingDismissed,
-        readReminders: s.readReminders,
-      }),
+      partialize: ({ set: _s, setLayout: _l, setNav: _n, markReminderRead: _m, ...state }): PrefsState => {
+        void _s; void _l; void _n; void _m;
+        return state;
+      },
     },
   ),
 );

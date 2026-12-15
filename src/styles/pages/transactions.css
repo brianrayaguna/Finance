@@ -6,11 +6,6 @@
   font-weight: 500;
   color: var(--text-3);
 }
-@container page (width < 520px) {
-  .sum-strip .sum-hint {
-    display: none;
-  }
-}
 .lt-filters {
   display: flex;
   align-items: center;
@@ -20,21 +15,6 @@
 }
 .lt-filters .select-trigger.compact {
   width: 100%;
-}
-@container page (width < 520px) {
-  .lt-filters {
-    width: 100%;
-    margin-left: 0;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-  }
-  .lt-filters > div {
-    width: auto;
-    min-width: 0;
-  }
-  .lt-filters > .btn {
-    grid-column: span 2;
-  }
 }
 .active-filters {
   display: flex;
@@ -65,7 +45,8 @@
 .tx-head .check {
   margin-right: 48px;
 }
-.tx-ref-h {
+.tx-ref-h,
+.tx-amt-h {
   width: 150px;
 }
 .tx-count,
@@ -74,7 +55,6 @@
   display: none;
 }
 .tx-amt-h {
-  width: 150px;
   text-align: right;
 }
 .tx-day-head {
@@ -107,20 +87,11 @@
   color: var(--text-3);
 }
 .dnet {
-  font-size: var(--fs-sm);
   font-weight: 600;
   color: var(--text-2);
 }
 .dnet.pos {
   color: var(--pos);
-}
-@container page (width < 600px) {
-  .tx-ref-h {
-    display: none;
-  }
-  .tx-amt-h {
-    width: auto;
-  }
 }
 .bulk-bar {
   position: fixed;
@@ -147,6 +118,12 @@
 }
 /* Filter jenis Transaksi di ponsel: ikon saja, enam tombol sama lebar — muat tanpa digeser. */
 @container page (width < 600px) {
+  .tx-ref-h {
+    display: none;
+  }
+  .tx-amt-h {
+    width: auto;
+  }
   .list-toolbar .seg.tx-type-seg {
     display: flex;
     width: 100%;
@@ -166,20 +143,38 @@
     width: 1px;
     height: 1px;
     overflow: hidden;
-    clip: rect(0, 0, 0, 0);
+    clip-path: inset(50%);
     white-space: nowrap;
   }
 }
 @container page (width < 520px) {
+  .lt-filters {
+    width: 100%;
+    margin-left: 0;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .lt-filters > div {
+    width: auto;
+    min-width: 0;
+  }
+  .lt-filters > .btn {
+    grid-column: span 2;
+  }
   /* Daftar transaksi: label kolom tak perlu di tampilan kartu; jumlah + tombol "Pilih" menggantikannya */
   .tx-head {
     gap: var(--space-4);
     min-height: 44px;
     padding: 0 var(--space-5);
   }
+  .sum-strip .sum-hint,
   .tx-head .grow,
   .tx-head .tx-ref-h,
-  .tx-head .tx-amt-h {
+  .tx-head .tx-amt-h,
+  .tx-card:not(.select-mode) .tx-head .check,
+  .tx-card:not(.select-mode) .tx-check,
+  .tx-day-head .dname,
+  .tx-day-head .ddate {
     display: none;
   }
   .tx-head .check {
@@ -204,15 +199,7 @@
     color: var(--accent-ink);
     background: var(--accent-soft);
   }
-  .tx-card:not(.select-mode) .tx-head .check,
-  .tx-card:not(.select-mode) .tx-check {
-    display: none;
-  }
   /* Kepala grup tanggal satu baris: cukup "Sen, 16 Nov" */
-  .tx-day-head .dname,
-  .tx-day-head .ddate {
-    display: none;
-  }
   .ddate-short {
     display: inline;
     font-weight: 700;

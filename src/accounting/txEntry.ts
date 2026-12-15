@@ -37,27 +37,21 @@ export interface TxDraft {
   stockQty: number | null;
 }
 
+const MODE_MAP: Record<TxType, [TxMode, TxSub]> = {
+  income: ['income', 'new'],
+  expense: ['expense', 'new'],
+  transfer: ['transfer', 'new'],
+  payable_new: ['payable', 'new'],
+  payable_pay: ['payable', 'pay'],
+  receivable_new: ['receivable', 'new'],
+  receivable_collect: ['receivable', 'collect'],
+  receivable_writeoff: ['receivable', 'writeoff'],
+  opening: ['opening', 'new'],
+  journal: ['expense', 'new'],
+};
+
 export function modeOf(t: TxType): [TxMode, TxSub] {
-  switch (t) {
-    case 'income':
-      return ['income', 'new'];
-    case 'transfer':
-      return ['transfer', 'new'];
-    case 'payable_new':
-      return ['payable', 'new'];
-    case 'payable_pay':
-      return ['payable', 'pay'];
-    case 'receivable_new':
-      return ['receivable', 'new'];
-    case 'receivable_collect':
-      return ['receivable', 'collect'];
-    case 'receivable_writeoff':
-      return ['receivable', 'writeoff'];
-    case 'opening':
-      return ['opening', 'new'];
-    default:
-      return ['expense', 'new'];
-  }
+  return MODE_MAP[t] ?? ['expense', 'new'];
 }
 
 export function typeOf(mode: TxMode, sub: TxSub): TxType {
@@ -171,39 +165,38 @@ export interface TxValidationContext {
 
 export function validateTxDraft(d: TxDraft, ctx: TxValidationContext): Partial<Record<keyof TxDraft, string>> {
   const e: Partial<Record<keyof TxDraft, string>> = {};
+  const isDebt = d.mode === 'payable' || d.mode === 'receivable';
+  const debtWord = d.mode === 'payable' ? 'hutang' : 'piutang';
+  const isSettle = d.sub === 'pay' || d.sub === 'collect';
   const needsParent = (d.mode === 'payable' && d.sub === 'pay') || (d.mode === 'receivable' && d.sub !== 'new');
   if (needsParent && !d.parentId) e.parentId = d.mode === 'payable' ? 'Pilih hutang yang dibayar' : 'Pilih piutang';
   if (d.mode === 'opening') {
     if (!d.amount) e.amount = 'Masukkan saldo awal';
   } else if (!d.amount || d.amount <= 0) {
-    if (!(d.mode === 'transfer' && (d.fee ?? 0) > 0) && !((d.sub === 'pay' || d.sub === 'collect') && (d.interest ?? 0) > 0))
-      e.amount = 'Masukkan nominal';
+    if (!(d.mode === 'transfer' && (d.fee ?? 0) > 0) && !(isSettle && (d.interest ?? 0) > 0)) e.amount = 'Masukkan nominal';
   }
   if (needsParent && ctx.debt && d.date && d.date < ctx.debt.tx.date)
-    e.date = `Sebelum ${d.mode === 'payable' ? 'hutang' : 'piutang'} dicatat (${formatDate(ctx.debt.tx.date)})`;
-  if (ctx.editing && d.sub === 'new' && (d.mode === 'payable' || d.mode === 'receivable') && ctx.editingSettled > 0 && (d.amount ?? 0) + 0.005 < ctx.editingSettled)
+    e.date = `Sebelum ${debtWord} dicatat (${formatDate(ctx.debt.tx.date)})`;
+  if (ctx.editing && d.sub === 'new' && isDebt && ctx.editingSettled > 0 && (d.amount ?? 0) + 0.005 < ctx.editingSettled)
     e.amount = `Tidak boleh di bawah jumlah yang sudah dibayar/dihapus (${formatMoney(ctx.editingSettled)})`;
   if (ctx.editing && d.sub === 'new' && ctx.firstPayment && d.date > ctx.firstPayment)
     e.date = `Setelah pembayaran pertama (${formatDate(ctx.firstPayment)})`;
   if (needsParent && ctx.debt && d.amount && d.amount - ctx.remainingForEdit > 0.005)
-    e.amount = `Melebihi sisa ${d.mode === 'payable' ? 'hutang' : 'piutang'} (${formatMoney(ctx.remainingForEdit)})`;
+    e.amount = `Melebihi sisa ${debtWord} (${formatMoney(ctx.remainingForEdit)})`;
   if (d.mode === 'expense' || d.mode === 'income') {
     if (!d.categoryId) e.categoryId = 'Pilih kategori';
     if (!d.accountId) e.accountId = 'Pilih akun';
-  }
-  if (d.mode === 'transfer') {
+  } else if (d.mode === 'transfer') {
     if (!d.accountId) e.accountId = 'Pilih akun asal';
     if (!d.toAccountId) e.toAccountId = 'Pilih akun tujuan';
     else if (d.toAccountId === d.accountId) e.toAccountId = 'Akun tujuan harus berbeda';
-  }
-  if ((d.mode === 'payable' || d.mode === 'receivable') && d.sub === 'new') {
+  } else if (isDebt && d.sub === 'new') {
     if (!d.contact.trim()) e.contact = d.mode === 'payable' ? 'Isi nama pemberi pinjaman' : 'Isi nama peminjam';
     if (d.counter === 'wallet' && !d.accountId) e.accountId = 'Pilih akun';
     if (d.counter === 'category' && !d.categoryId) e.categoryId = 'Pilih kategori';
     if (d.dueDate && d.dueDate < d.date) e.dueDate = 'Jatuh tempo sebelum tanggal transaksi';
   }
-  if ((d.sub === 'pay' || d.sub === 'collect') && !d.accountId) e.accountId = 'Pilih akun';
-  if (d.mode === 'opening' && !d.accountId) e.accountId = 'Pilih akun';
+  if ((isSettle || d.mode === 'opening') && !d.accountId) e.accountId = 'Pilih akun';
   if (!d.date) e.date = 'Pilih tanggal';
   else if (!ctx.lockedEdit && isLocked(d.date, ctx.lockDate)) e.date = `Periode sampai ${formatDate(ctx.lockDate!)} sudah dikunci`;
   return e;

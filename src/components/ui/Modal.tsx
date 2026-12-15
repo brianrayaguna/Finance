@@ -9,9 +9,10 @@ import {
 } from 'react';
 import { createPortal } from "react-dom";
 import { X } from "../../lib/glyphs";
-import { focusField, focusNoScroll } from "../../lib/focus";
-import { layerCount, useLayer } from "../../lib/layers";
+import { focusField, focusNoScroll, useSubmitRef } from "../../lib/focus";
+import { isImeComposing, layerCount, useLayer } from "../../lib/layers";
 import { currentWindowClass } from "../../app/breakpoints";
+import { Button, isCoarsePointer } from "./primitives";
 
 export function useFocusTrap(
   active: boolean,
@@ -21,16 +22,8 @@ export function useFocusTrap(
   useEffect(() => {
     if (!active) return;
     const prev = document.activeElement as HTMLElement | null;
-    // Di HP, fokus ke kolom isian memunculkan keyboard dan mengubah ukuran layar. Bila terjadi di tengah
-    // animasi masuk, animasinya patah-patah — tunda sampai animasi selesai.
-    const touch =
-      typeof window !== "undefined" &&
-      window.matchMedia("(pointer: coarse)").matches;
     let raf = 0;
-    const focusTimer = window.setTimeout(
-      () => (raf = requestAnimationFrame(focusInitial)),
-      touch ? ENTER_MS : 0,
-    );
+    const focusTimer = window.setTimeout(() => (raf = requestAnimationFrame(focusInitial)), isCoarsePointer() ? ENTER_MS : 0);
     function focusInitial() {
       const el = root.current;
       if (!el) return;
@@ -153,6 +146,10 @@ interface ModalProps {
   /** Nama dialog untuk pembaca layar bila tidak ada judul yang terlihat */
   ariaLabel?: string;
   role?: "dialog" | "alertdialog";
+  onSubmit?: () => void;
+  submitLabel?: string;
+  footerLeft?: ReactNode;
+  submitDisabled?: boolean;
 }
 
 export function DialogSurface({
@@ -239,9 +236,26 @@ export function Modal({
   bodyClassName = '',
   ariaLabel,
   role = 'dialog',
+  onSubmit,
+  submitLabel,
+  footerLeft,
+  submitDisabled,
 }: ModalProps) {
   const titleId = useId();
   const hasHead = !!(title || icon);
+  const submitRef = useSubmitRef(() => onSubmit?.());
+  const resolvedFooter =
+    footer ??
+    (onSubmit && submitLabel ? (
+      <>
+        {footerLeft}
+        <span className="spacer" />
+        <Button onClick={onClose}>Batal</Button>
+        <Button variant="primary" disabled={submitDisabled} onClick={() => submitRef.run()}>
+          {submitLabel}
+        </Button>
+      </>
+    ) : undefined);
 
   return (
     <DialogSurface
@@ -278,8 +292,23 @@ export function Modal({
           </button>
         )
       )}
-      <div className={`modal-body ${bodyClassName}`}>{children}</div>
-      {footer && <div className="modal-foot">{footer}</div>}
+      <div
+        className={`modal-body ${bodyClassName}`}
+        data-form={onSubmit ? '' : undefined}
+        onKeyDown={
+          onSubmit
+            ? (e) => {
+                if (!isImeComposing(e) && e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+                  e.preventDefault();
+                  submitRef.runFrom(e.target);
+                }
+              }
+            : undefined
+        }
+      >
+        {children}
+      </div>
+      {resolvedFooter && <div className="modal-foot">{resolvedFooter}</div>}
     </DialogSurface>
   );
 }

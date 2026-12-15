@@ -22,7 +22,6 @@
 
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
   --ease-spring: cubic-bezier(0.16, 1, 0.3, 1);
   --dur-1: 120ms;
   --dur-2: 200ms;
@@ -30,7 +29,6 @@
 
   --sidebar-w: 264px;
   --sidebar-w-collapsed: 68px;
-  --gutter: 0px;
   --topbar-h: 60px;
   --safe-top: max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px));
   --safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px));
@@ -44,12 +42,11 @@
   --row-h: 58px;
   --ctl-h: 40px;
 
-  /* Skala ikon & huruf — empat ukuran ikon, tiga ukuran huruf antarmuka. Dalam rem agar ikut
+  /* Skala ikon & huruf — tiga ukuran ikon & tiga ukuran huruf antarmuka dalam rem agar ikut
      ukuran huruf pengguna (text zoom WebView, setelan huruf peramban). */
   --icon-xs: 0.875rem;
   --icon-sm: 1rem;
   --icon-md: 1.25rem;
-  --icon-lg: 1.5rem;
   --fs-xs: 0.75rem;
   --fs-sm: 0.8125rem;
   --fs-md: 0.875rem;
@@ -68,22 +65,26 @@
   --brand-ink: #163300;
   --brand-lime: #9fe870;
 
-  /* Warna status sistem (dipakai terbatas) */
-  --sys-red: #cb272f;
-  --sys-orange: #d9772b;
-  --sys-yellow: #c99a1c;
-  --sys-green: #1f8a57;
-  --sys-mint: #3fa37f;
-  --sys-teal: #1f7f82;
-  --sys-blue: #0b4c72;
-  --sys-indigo: #5160b8;
-  --sys-purple: #8250a6;
-  --sys-pink: #c2547a;
-
   /* Nada domain (hutang, piutang, transfer) */
   --tone-payable: #c46a1f;
   --tone-receivable: #1f7f82;
   --tone-transfer: #0b4c72;
+
+  /* Warna utama (aksen): satu rumus OKLCH (isi = L tetap, tinta = L gelap pada hue yang sama). */
+  --a-h: 135;
+  --a-c: 0.17;
+  --accent: oklch(0.857 var(--a-c) var(--a-h));
+  --accent-strong: oklch(0.81 var(--a-c) var(--a-h));
+  --on-accent: oklch(0.287 calc(var(--a-c) * 0.5) var(--a-h));
+  --accent-ink: oklch(0.33 calc(var(--a-c) * 0.55) var(--a-h));
+  --accent-wash: oklch(0.955 calc(var(--a-c) * 0.28) var(--a-h));
+  --accent-soft: color-mix(in srgb, var(--accent-ink) 9%, transparent);
+  --accent-softer: color-mix(in srgb, var(--accent-ink) 5%, transparent);
+  --accent-line: color-mix(in srgb, var(--accent-ink) 28%, transparent);
+  --focus-ring: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent-ink);
+  --nav-hover: var(--fill-2);
+  --nav-active: var(--accent);
+  --nav-soft: var(--fill-2);
 }
 
 /* ───────── Terang ───────── */
@@ -91,17 +92,12 @@
 :root[data-theme='light'] {
   color-scheme: light;
   --canvas: #f5f5f7;
-  --canvas-deep: #ececef;
   --surface: #ffffff;
   --surface-2: #fafafc;
   --surface-3: #f5f5f7;
-  --surface-sunken: #f5f5f7;
   --popover: #ffffff;
   --sidebar-bg: #ffffff;
   --glass: color-mix(in srgb, #ffffff 90%, transparent);
-  --glass-strong: var(--popover);
-  --glass-edge: transparent;
-  --glass-hi: transparent;
   --overlay: rgba(14, 15, 12, 0.36);
 
   --text: #0e0f0c;
@@ -131,30 +127,23 @@
   --shadow-md: 0 0 0 1px var(--line-2);
   --shadow-lg: 0 0 0 1px rgba(14, 15, 12, 0.08), 0 28px 64px -18px rgba(14, 15, 12, 0.3), 0 10px 24px -10px rgba(14, 15, 12, 0.12);
   --shadow-pop: 0 0 0 1px var(--line-2), 0 12px 32px rgba(14, 15, 12, 0.15), 0 2px 8px rgba(14, 15, 12, 0.05);
-  --glass-shadow: var(--shadow-sm);
 
   --chart-inc: #3fa535;
   --chart-exp: #e0583f;
   --chart-net: #0e0f0c;
   --chart-nw: #163300;
-  --ambient-1: transparent;
-  --ambient-2: transparent;
-  --ambient-3: transparent;
 }
 
 /* ───────── Gelap (hijau-hitam) ───────── */
 :root[data-theme='dark'] {
   color-scheme: dark;
   --canvas: #0b0c0a;
-  --canvas-deep: #070806;
   --surface: #161814;
   --surface-2: #1b1d18;
   --surface-3: #22251f;
-  --surface-sunken: #11130f;
   --popover: #1d201a;
   --sidebar-bg: #0e0f0c;
   --glass: color-mix(in srgb, var(--canvas) 88%, transparent);
-  --glass-strong: var(--popover);
   --overlay: rgba(0, 0, 0, 0.62);
 
   --text: #f1f3ee;
@@ -179,12 +168,8 @@
   --info: #86c4ea;
   --info-soft: rgba(134, 196, 234, 0.14);
 
-  --shadow-xs: 0 0 0 0 transparent;
-  --shadow-sm: 0 0 0 1px var(--line);
-  --shadow-md: 0 0 0 1px var(--line-2);
   --shadow-lg: 0 0 0 1px rgba(241, 243, 238, 0.1), 0 32px 80px -20px rgba(0, 0, 0, 0.85);
   --shadow-pop: 0 0 0 1px var(--line-2), 0 16px 44px rgba(0, 0, 0, 0.6);
-  --glass-shadow: var(--shadow-sm);
 
   --chart-inc: #9fe870;
   --chart-exp: #ff8a6b;
@@ -196,18 +181,7 @@
   --tone-transfer: #86b1e0;
 }
 
-/* ───────── Warna utama (aksen) ─────────
-   Satu rumus untuk semua aksen: isi = oklch(L tetap, chroma, hue), tinta = L gelap pada hue yang sama.
-   Hutan (bawaan) = lime + tinta hijau hutan. */
-:root {
-  --a-h: 135;
-  --a-c: 0.17;
-  --accent: oklch(0.857 var(--a-c) var(--a-h));
-  --accent-strong: oklch(0.81 var(--a-c) var(--a-h));
-  --on-accent: oklch(0.287 calc(var(--a-c) * 0.5) var(--a-h));
-  --accent-ink: oklch(0.33 calc(var(--a-c) * 0.55) var(--a-h));
-  --accent-wash: oklch(0.955 calc(var(--a-c) * 0.28) var(--a-h));
-}
+/* ───────── Varian aksen ───────── */
 :root[data-accent='ocean'] {
   --a-h: 235;
   --a-c: 0.09;
@@ -263,29 +237,15 @@
 :root[data-theme='dark'] {
   --accent-ink: var(--accent);
   --accent-wash: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  --accent-soft: color-mix(in srgb, var(--accent-ink) 14%, transparent);
+  --accent-softer: color-mix(in srgb, var(--accent-ink) 7%, transparent);
+  --accent-line: color-mix(in srgb, var(--accent-ink) 34%, transparent);
 }
 :root[data-theme='dark'][data-accent='graphite'] {
   --accent: #f1f3ee;
   --accent-strong: #ffffff;
   --on-accent: #0e0f0c;
   --accent-ink: #f1f3ee;
-}
-
-:root {
-  --accent-soft: color-mix(in srgb, var(--accent-ink) 9%, transparent);
-  --accent-softer: color-mix(in srgb, var(--accent-ink) 5%, transparent);
-  --accent-line: color-mix(in srgb, var(--accent-ink) 28%, transparent);
-  --focus-ring: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent-ink);
-  --accent-grad: var(--accent);
-  /* Navigasi sidebar: item aktif berisi warna aksi */
-  --nav-hover: var(--fill-2);
-  --nav-active: var(--accent);
-  --nav-soft: var(--fill-2);
-}
-:root[data-theme='dark'] {
-  --accent-soft: color-mix(in srgb, var(--accent-ink) 14%, transparent);
-  --accent-softer: color-mix(in srgb, var(--accent-ink) 7%, transparent);
-  --accent-line: color-mix(in srgb, var(--accent-ink) 34%, transparent);
 }
 
 /* Mesin tanpa color-mix(): kaca dan token aksen lembut sebagai rgba() statis per aksen dan tema. Nilainya

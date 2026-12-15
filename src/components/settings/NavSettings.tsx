@@ -92,13 +92,9 @@ export function NavSettings() {
   const toggleModule = (id: AppModule, on: boolean) => {
     setNav((n) => {
       const cur = n.disabledModules ?? [];
-      const disabledModules = on ? cur.filter((x) => x !== id) : cur.includes(id) ? cur : [...cur, id];
-      return { ...n, disabledModules };
+      return { ...n, disabledModules: on ? cur.filter((x) => x !== id) : cur.includes(id) ? cur : [...cur, id] };
     });
-    if (!on) {
-      const routes = APP_MODULES.find((m) => m.id === id)?.routes ?? [];
-      if (routes.includes(landing)) setPrefs({ landing: '/' });
-    }
+    if (!on && APP_MODULES.find((m) => m.id === id)?.routes.includes(landing)) setPrefs({ landing: '/' });
   };
 
   const tabOptions = TAB_BAR_CANDIDATES.filter((to) => !modOff.has(to)).map((to) => ({
@@ -126,13 +122,9 @@ export function NavSettings() {
           ))}
         </div>
         <div className="tabbar-preview" aria-hidden>
-          {tabBar.slice(0, 2).map((t, i) => (
-            <span key={i}>{TAB_SHORT_LABEL[t] ?? t}</span>
-          ))}
+          {tabBar.slice(0, 2).map((t, i) => <span key={i}>{TAB_SHORT_LABEL[t] ?? t}</span>)}
           <span className="tabbar-preview-fab">+</span>
-          {tabBar.slice(2, 4).map((t, i) => (
-            <span key={i}>{TAB_SHORT_LABEL[t] ?? t}</span>
-          ))}
+          {tabBar.slice(2, 4).map((t, i) => <span key={i}>{TAB_SHORT_LABEL[t] ?? t}</span>)}
         </div>
       </div>
 

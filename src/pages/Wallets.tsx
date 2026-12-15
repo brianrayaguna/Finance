@@ -25,7 +25,7 @@ import { addDays, formatDate, formatMoney, round2, isZero, startOfMonth } from '
 import { useSubmitRef } from '../lib/focus';
 import { isImeComposing } from '../lib/layers';
 import { PageHeader } from '../components/layout/Page';
-import { AnimatedMoney, Button, EmptyState, IconTile, Money, Field } from '../components/ui/primitives';
+import { AnimatedMoney, Button, EmptyState, Field, IconTile, SummaryStrip } from '../components/ui/primitives';
 import { Menu } from '../components/ui/Popover';
 import { Sparkline } from '../components/charts/Charts';
 import { Modal } from '../components/ui/Modal';
@@ -95,34 +95,18 @@ export default function Wallets() {
                 { label: 'Sesuaikan saldo…', icon: Scale, onSelect: () => setRecon(a) },
                 { label: 'Buka buku besar', icon: BookOpenText, onSelect: () => nav(`/buku-besar?akun=${a.id}`) },
                 { separator: true },
-                a.archived
-                  ? {
-                      label: 'Aktifkan kembali',
-                      icon: ArchiveRestore,
-                      onSelect: () => {
-                        const hid = updateAccount(a.id, { archived: false }, 'Aktifkan akun');
-                        if (hid) notify(`${a.name} diaktifkan`, hid);
-                      },
-                    }
-                  : {
-                      label: 'Arsipkan',
-                      icon: Archive,
-                      onSelect: () => {
-                        const hid = updateAccount(a.id, { archived: true }, 'Arsipkan akun');
-                        if (hid) notify(`${a.name} diarsipkan`, hid);
-                      },
-                    },
+                {
+                  label: a.archived ? 'Aktifkan kembali' : 'Arsipkan',
+                  icon: a.archived ? ArchiveRestore : Archive,
+                  onSelect: () => {
+                    const next = !a.archived;
+                    const hid = updateAccount(a.id, { archived: next }, next ? 'Arsipkan akun' : 'Aktifkan akun');
+                    if (hid) notify(`${a.name} ${next ? 'diarsipkan' : 'diaktifkan'}`, hid);
+                  },
+                },
               ]}
               trigger={(p) => (
-                <button
-                  type="button"
-                  className="tb-btn"
-                  ref={p.ref}
-                  onClick={p.onClick}
-                  aria-expanded={p['aria-expanded']}
-                  aria-haspopup={p['aria-haspopup']}
-                  aria-label="Menu akun"
-                >
+                <button type="button" className="tb-btn" {...p} aria-label="Menu akun">
                   <Ellipsis />
                 </button>
               )}
@@ -159,24 +143,15 @@ export default function Wallets() {
         meta={`${active.length.toLocaleString('id-ID')} dompet aktif`}
         primaryAction={{ label: 'Tambah dompet', icon: Plus, onSelect: () => modal.openNew('wallet') }}
       />
-      <div className="sum-strip big">
-        <div>
-          <span>Kas & setara kas</span>
-          <Money value={cash} />
-        </div>
-        <div>
-          <span>Investasi</span>
-          <Money value={inv} />
-        </div>
-        <div>
-          <span>Kartu kredit / PayLater</span>
-          <Money value={-cc} className={cc > 0 ? 'neg' : ''} />
-        </div>
-        <div>
-          <span>Posisi bersih</span>
-          <Money value={cash + inv - cc} />
-        </div>
-      </div>
+      <SummaryStrip
+        big
+        items={[
+          { label: 'Kas & setara kas', money: cash },
+          { label: 'Investasi', money: inv },
+          { label: 'Kartu kredit / PayLater', money: -cc, className: cc > 0 ? 'neg' : '' },
+          { label: 'Posisi bersih', money: cash + inv - cc },
+        ]}
+      />
 
       {active.length === 0 ? (
         <div className="card">
@@ -219,15 +194,13 @@ function ReconcileModal({ account, onClose }: { account: Account; onClose: () =>
   const dateLocked = isLocked(date, lockDate);
   // Saldo buku dihitung per TANGGAL PENYESUAIAN yang dipilih, bukan per hari ini.
   // Untuk kartu kredit, "saldo" = jumlah terutang (positif = berhutang).
-  const book = useMemo(() => walletBalances(b, date).find((w) => w.account.id === account.id)?.balance ?? 0, [b, date, account.id]);
+  const balanceAt = (d: string) => walletBalances(b, d).find((w) => w.account.id === account.id)?.balance ?? 0;
+  const book = useMemo(() => balanceAt(date), [b, date, account.id]);
   const [actual, setActual] = useState<number | null>(book);
   const [edited, setEdited] = useState(false);
   const handleDateChange = (nextDate: string) => {
     setDate(nextDate);
-    if (!edited) {
-      const nextBook = walletBalances(b, nextDate).find((w) => w.account.id === account.id)?.balance ?? 0;
-      setActual(nextBook);
-    }
+    if (!edited) setActual(balanceAt(nextDate));
   };
   const typed = actual ?? 0;
   // selisih dari sudut pandang kekayaan: + = bertambah (pendapatan), − = berkurang (beban)
