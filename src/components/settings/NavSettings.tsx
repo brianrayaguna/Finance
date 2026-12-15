@@ -1,7 +1,9 @@
 import { useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Row, SettingsGroup, SwitchRow } from './SettingsParts';
 import { Eye, EyeOff, GripVertical, RotateCcw, Star } from '../../lib/glyphs';
 import { usePointerReorder } from '../../hooks/usePointerReorder';
-import { usePrefs } from '../../store/ui';
+import { LANDING_OPTIONS, usePrefs } from '../../store/ui';
 import {
   APP_MODULES,
   DEFAULT_TAB_BAR,
@@ -21,8 +23,40 @@ import { Tooltip } from '../ui/Tooltip';
 import { Button, Switch } from '../ui/primitives';
 import { Select } from '../ui/Select';
 
-/** Atur tab bawah, modul, dan menu sidebar. */
-export function NavSettings() {
+export function NavSettings({ isPhone }: { isPhone: boolean }) {
+  const navigate = useNavigate();
+  const prefs = usePrefs();
+  const disabled = disabledRoutes(prefs.nav.disabledModules ?? []);
+  const options = LANDING_OPTIONS.filter(
+    (to) => !disabled.has(to) && !(prefs.mode === 'simple' && SIMPLE_HIDDEN.includes(to)),
+  ).map((to) => ({ value: to, label: navLabel(to, prefs.mode) }));
+
+  return (
+    <div id="set-navigasi">
+      <SettingsGroup title="Ruang kerja" desc="Pilih halaman pertama dan susun tampilan dasbor.">
+        <Row title="Halaman pembuka">
+          <div className="set-select">
+            <Select
+              value={prefs.landing}
+              onChange={(landing) => prefs.set({ landing })}
+              options={options}
+              ariaLabel="Halaman pembuka"
+            />
+          </div>
+        </Row>
+        <SwitchRow title="Bilah sisi ringkas" desc={isPhone ? 'Tampilkan hanya ikon navigasi.' : `Tampilkan hanya ikon navigasi. Pintasan ${modKey('B')}.`} checked={prefs.sidebarCollapsed} onChange={(sidebarCollapsed) => prefs.set({ sidebarCollapsed })} />
+        <Row title="Susunan dasbor">
+          <Button onClick={() => navigate('/?sesuaikan=1')}>
+            Sesuaikan
+          </Button>
+        </Row>
+      </SettingsGroup>
+      <MenuSettings />
+    </div>
+  );
+}
+
+function MenuSettings() {
   const nav = usePrefs((s) => s.nav);
   const mode = usePrefs((s) => s.mode);
   const setNav = usePrefs((s) => s.setNav);
@@ -111,9 +145,8 @@ export function NavSettings() {
     tabBar.some((t, i) => t !== DEFAULT_TAB_BAR[i]);
 
   return (
-    <div className="navset">
-      <div className="navset-group" role="group" aria-label="Tab bawah">
-        <div className="label-caps">Tab bawah</div>
+    <>
+      <SettingsGroup title="Tab bawah" desc="Pilih empat menu untuk bilah navigasi ponsel.">
         <div className="tabbar-edit">
           {(['Kiri 1', 'Kiri 2', 'Kanan 1', 'Kanan 2'] as const).map((slot, i) => (
             <div key={slot} className="tabbar-edit-slot">
@@ -127,10 +160,9 @@ export function NavSettings() {
           <span className="tabbar-preview-fab">+</span>
           {tabBar.slice(2, 4).map((t, i) => <span key={i}>{TAB_SHORT_LABEL[t] ?? t}</span>)}
         </div>
-      </div>
+      </SettingsGroup>
 
-      <div className="navset-group" role="group" aria-label="Modul">
-        <div className="label-caps">Modul</div>
+      <SettingsGroup title="Modul" desc="Pilih fitur yang digunakan dalam buku ini.">
         {APP_MODULES.map((m) => {
           const accOnly = mode === 'simple' && m.routes.every((r) => SIMPLE_HIDDEN.includes(r));
           return (
@@ -143,83 +175,87 @@ export function NavSettings() {
             </div>
           );
         })}
-      </div>
+      </SettingsGroup>
 
-      {NAV.map((sec) => {
-        const items = orderedItems(sec, nav).filter((it) => !modOff.has(it.to));
-        if (items.length === 0) return null;
-        return (
-          <div key={sec.id} className="navset-group" role="group" aria-label={sec.section}>
-            <div className="label-caps">{sec.section}</div>
-            {items.map((it) => {
-              const isHidden = hidden.has(it.to);
-              const bySimple = mode === 'simple' && SIMPLE_HIDDEN.includes(it.to);
-              const isPinned = pinned.has(it.to);
-              return (
-                <div
-                  key={it.to}
-                  data-nav-sec={sec.id}
-                  data-nav-route={it.to}
-                  className={`navset-row${isHidden || bySimple ? ' off' : ''}${dragId === it.to ? ' dragging' : ''}`}
-                >
-                  <button
-                    type="button"
-                    className="navset-btn navset-grip"
-                    aria-label={`Ubah urutan ${it.label} (seret atau tekan panah atas/bawah)`}
-                    onPointerDown={(e) => start(sec.id, it.to, e)}
-                    onKeyDown={(e) => {
-                      const idx = items.findIndex((x) => x.to === it.to);
-                      if (e.key === 'ArrowUp' && idx > 0) {
-                        e.preventDefault();
-                        reorder(sec.id, it.to, items[idx - 1].to, false);
-                      } else if (e.key === 'ArrowDown' && idx < items.length - 1) {
-                        e.preventDefault();
-                        reorder(sec.id, it.to, items[idx + 1].to, true);
-                      }
-                    }}
-                  >
-                    <GripVertical aria-hidden />
-                  </button>
-                  <it.icon className="navset-ico" aria-hidden />
-                  <span className="grow navset-label">
-                    {it.label}
-                    {bySimple && <span className="navset-note">Mode Sederhana</span>}
-                  </span>
-                  <Tooltip label={isPinned ? 'Lepas dari Favorit' : 'Sematkan ke Favorit'}>
-                    <button
-                      type="button"
-                      className={`navset-btn star${isPinned ? ' on' : ''}`}
-                      aria-pressed={isPinned}
-                      aria-label={`Favorit: ${it.label}`}
-                      onClick={() => toggle('pinned', it.to)}
+      <SettingsGroup title="Menu bilah sisi" desc="Seret menu untuk mengubah urutan. Gunakan bintang untuk menandai favorit.">
+        <div className="navset">
+          {NAV.map((sec) => {
+            const items = orderedItems(sec, nav).filter((it) => !modOff.has(it.to));
+            if (items.length === 0) return null;
+            return (
+              <div key={sec.id} className="navset-group" role="group" aria-label={sec.section}>
+                <div className="label-caps">{sec.section}</div>
+                {items.map((it) => {
+                  const isHidden = hidden.has(it.to);
+                  const bySimple = mode === 'simple' && SIMPLE_HIDDEN.includes(it.to);
+                  const isPinned = pinned.has(it.to);
+                  return (
+                    <div
+                      key={it.to}
+                      data-nav-sec={sec.id}
+                      data-nav-route={it.to}
+                      className={`navset-row${isHidden || bySimple ? ' off' : ''}${dragId === it.to ? ' dragging' : ''}`}
                     >
-                      <Star solid={isPinned} aria-hidden />
-                    </button>
-                  </Tooltip>
-                  <Tooltip label={it.to === '/' ? 'Ringkasan selalu tampil' : isHidden ? 'Tampilkan di bilah sisi' : 'Sembunyikan dari bilah sisi'}>
-                    <button
-                      type="button"
-                      className="navset-btn"
-                      aria-pressed={!isHidden}
-                      aria-label={`Tampilkan ${it.label} di bilah sisi`}
-                      onClick={() => toggle('hidden', it.to)}
-                      disabled={it.to === '/'}
-                    >
-                      {isHidden ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
-                    </button>
-                  </Tooltip>
-                </div>
-              );
-            })}
+                      <button
+                        type="button"
+                        className="navset-btn navset-grip"
+                        aria-label={`Ubah urutan ${it.label} (seret atau tekan panah atas/bawah)`}
+                        onPointerDown={(e) => start(sec.id, it.to, e)}
+                        onKeyDown={(e) => {
+                          const idx = items.findIndex((x) => x.to === it.to);
+                          if (e.key === 'ArrowUp' && idx > 0) {
+                            e.preventDefault();
+                            reorder(sec.id, it.to, items[idx - 1].to, false);
+                          } else if (e.key === 'ArrowDown' && idx < items.length - 1) {
+                            e.preventDefault();
+                            reorder(sec.id, it.to, items[idx + 1].to, true);
+                          }
+                        }}
+                      >
+                        <GripVertical aria-hidden />
+                      </button>
+                      <it.icon className="navset-ico" aria-hidden />
+                      <span className="grow navset-label">
+                        {it.label}
+                        {bySimple && <span className="navset-note">Mode Sederhana</span>}
+                      </span>
+                      <Tooltip label={isPinned ? 'Lepas dari Favorit' : 'Sematkan ke Favorit'}>
+                        <button
+                          type="button"
+                          className={`navset-btn star${isPinned ? ' on' : ''}`}
+                          aria-pressed={isPinned}
+                          aria-label={`Favorit: ${it.label}`}
+                          onClick={() => toggle('pinned', it.to)}
+                        >
+                          <Star solid={isPinned} aria-hidden />
+                        </button>
+                      </Tooltip>
+                      <Tooltip label={it.to === '/' ? 'Ringkasan selalu tampil' : isHidden ? 'Tampilkan di bilah sisi' : 'Sembunyikan dari bilah sisi'}>
+                        <button
+                          type="button"
+                          className="navset-btn"
+                          aria-pressed={!isHidden}
+                          aria-label={`Tampilkan ${it.label} di bilah sisi`}
+                          onClick={() => toggle('hidden', it.to)}
+                          disabled={it.to === '/'}
+                        >
+                          {isHidden ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
+                        </button>
+                      </Tooltip>
+                    </div>
+                  );
+                })}
+              </div>
+            );
+          })}
+          <div className="navset-foot">
+            <span className="muted">Menu yang disembunyikan tetap bisa dibuka lewat pencarian ({modKey('K')}).</span>
+            <Button size="sm" variant="ghost" icon={RotateCcw} disabled={!custom} onClick={() => setNav((n) => ({ ...defaultNavPrefs(), folded: n.folded }))}>
+              Kembalikan bawaan
+            </Button>
           </div>
-        );
-      })}
-      <div className="navset-foot">
-        <span className="muted">Menu yang disembunyikan tetap bisa dibuka lewat pencarian ({modKey('K')}).</span>
-        <Button size="sm" variant="ghost" icon={RotateCcw} disabled={!custom} onClick={() => setNav((n) => ({ ...defaultNavPrefs(), folded: n.folded }))}>
-          Kembalikan bawaan
-        </Button>
-      </div>
-    </div>
+        </div>
+      </SettingsGroup>
+    </>
   );
 }

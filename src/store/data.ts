@@ -70,7 +70,7 @@ const safeStorage = createSafeJsonStorage<Pick<DataState, 'data'>>(
     queueMicrotask(() =>
       toast('Data buku tidak dapat dimuat penuh', {
         tone: 'danger',
-        detail: 'Coba pulihkan dari berkas cadangan atau ekspor cadangan darurat di Pengaturan › Data & cadangan.',
+        detail: 'Coba pulihkan dari berkas cadangan atau ekspor cadangan darurat di Pengaturan › Data.',
         duration: 8000,
       }),
     );
@@ -107,7 +107,7 @@ export const useData = create<DataState>()(
           const refs = [...new Set(blocked.map((v) => v.ref).filter(Boolean))];
           toast(`Periode sampai ${lock} sudah dikunci`, {
             tone: 'danger',
-            detail: `${refs.slice(0, 2).join(', ')}${refs.length > 2 ? ` dan ${refs.length - 2} lainnya` : ''} tidak dapat diubah. Buka kunci di Pengaturan › Profil & buku.`,
+            detail: `${refs.slice(0, 2).join(', ')}${refs.length > 2 ? ` dan ${refs.length - 2} lainnya` : ''} tidak dapat diubah. Buka kunci di Pengaturan › Umum › Tutup buku.`,
             duration: 6000,
           });
           return '';
@@ -124,7 +124,7 @@ export const useData = create<DataState>()(
           const lock = formatDate(data.profile.lockDate, 'long');
           toast(`Periode sampai ${lock} sudah dikunci`, {
             tone: 'danger',
-            detail: `Tindakan ini tidak dapat ${isUndo ? 'diurungkan' : 'diulangi'} selama periode dikunci. Buka kunci di Pengaturan › Profil & buku.`,
+            detail: `Tindakan ini tidak dapat ${isUndo ? 'diurungkan' : 'diulangi'} selama periode dikunci. Buka kunci di Pengaturan › Umum › Tutup buku.`,
             duration: 6000,
           });
           return { status: 'locked' };
@@ -170,7 +170,7 @@ export const useData = create<DataState>()(
           queueMicrotask(() =>
             toast('Data buku tidak dapat dimuat penuh', {
               tone: 'danger',
-              detail: 'Coba pulihkan dari berkas cadangan di Pengaturan › Data & cadangan.',
+              detail: 'Coba pulihkan dari berkas cadangan di Pengaturan › Data.',
               duration: 8000,
             }),
           );

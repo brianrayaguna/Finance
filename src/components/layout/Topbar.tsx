@@ -5,7 +5,7 @@ import { REPORTS } from '../../app/reports';
 import { SETTINGS_SECTIONS } from '../../app/settings';
 import { usePrefs, useUI } from '../../store/ui';
 import { useData } from '../../store/data';
-import { useScrolled, useToday } from '../../hooks/useApp';
+import { useScrolled, useToday, useWindowClass } from '../../hooks/useApp';
 import { MonthSwitcher } from '../ui/MonthSwitcher';
 import { Tooltip } from '../ui/Tooltip';
 import { LogoMark } from '../brand/Logo';
@@ -51,7 +51,7 @@ function Breadcrumb() {
   const mode = usePrefs((s) => s.mode);
   const page = navLabel(pathname, mode);
   const isReport = pathname.startsWith('/laporan');
-  const isSub = pathname.startsWith('/pengaturan/');
+  const isSub = useWindowClass() === 'compact' && pathname.startsWith('/pengaturan/');
   const extra = isReport
     ? (REPORTS.find((r) => r.key === params.get('r')) ?? REPORTS[0]).label
     : pathname.startsWith('/buku-besar')

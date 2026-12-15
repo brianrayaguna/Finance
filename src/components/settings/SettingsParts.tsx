@@ -55,18 +55,16 @@ export function SegmentedRow<T extends string>({
   value,
   onChange,
   options,
-  ariaLabel,
 }: {
   title: string;
   desc?: string;
   value: T;
   onChange: (v: T) => void;
   options: { value: T; label: string }[];
-  ariaLabel?: string;
 }) {
   return (
     <Row title={title} desc={desc}>
-      <Segmented size="sm" value={value} onChange={onChange} options={options} ariaLabel={ariaLabel} />
+      <Segmented size="sm" value={value} onChange={onChange} options={options} ariaLabel={title} />
     </Row>
   );
 }
@@ -105,16 +103,14 @@ export function SaveLocationRows() {
   );
 }
 
-export function SectionCard({ id, title, desc, bodyClassName = '', children }: { id: string; title: string; desc: string; bodyClassName?: string; children: ReactNode }) {
+export function SettingsGroup({ title, desc, children }: { title: string; desc?: string; children: ReactNode }) {
   return (
-    <section id={id} className="card set-card">
-      <div className="set-head">
-        <div>
-          <h2>{title}</h2>
-          <p>{desc}</p>
-        </div>
+    <section className="settings-group">
+      <div className="settings-intro">
+        <h2>{title}</h2>
+        {desc && <p>{desc}</p>}
       </div>
-      <div className={bodyClassName ? `set-body ${bodyClassName}` : 'set-body'}>{children}</div>
+      <div className="settings-controls">{children}</div>
     </section>
   );
 }

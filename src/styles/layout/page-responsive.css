@@ -2,14 +2,12 @@
 /* ───────── Shared structural groups ───────── */
 .page-actions,
 .pa-toolbar,
-.section-head,
-.lock-ctl {
+.section-head {
   display: flex;
   align-items: center;
 }
 .page-head,
-.page-actions,
-.lock-ctl {
+.page-actions {
   flex-wrap: wrap;
 }
 .ph-main,
@@ -164,15 +162,6 @@
   opacity: 0.72;
   pointer-events: none;
 }
-.lock-ctl {
-  gap: var(--space-4);
-  justify-content: flex-end;
-}
-.lock-ico {
-  font-size: 1rem;
-  color: var(--accent-ink);
-}
-
 /* ───────── Responsif: compact < 600px · medium 600–1023px · expanded ≥ 1024px (src/app/breakpoints.ts) ───────── */
 @media (width < 1024px) {
   :root {
@@ -250,7 +239,8 @@
   .topbar .tb-search-icon {
     display: grid;
   }
-  .crumbs :is(li:not(.current), li + li::before),
+  .crumbs li:not(.current),
+  .crumbs li + li::before,
   .crumbs-report .crumb-extra,
   .crumbs.crumbs-home,
   .btn-collapse .btn-label ~ .fi,

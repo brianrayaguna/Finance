@@ -116,7 +116,7 @@ export async function saveFile(req: SaveRequest, adapter?: FileDeliveryAdapter):
     if (!req.quiet) {
       toast(`Folder "${res.resetFolder.label}" tidak dapat diakses lagi`, {
         tone: 'danger',
-        detail: 'Berkas disimpan ke lokasi bawaan. Pilih ulang folder di Pengaturan › Data & cadangan.',
+        detail: 'Berkas disimpan ke lokasi bawaan. Pilih ulang folder di Pengaturan › Data.',
       });
     }
   }

@@ -38,7 +38,7 @@ export function LockNote({ lockDate, subject }: { lockDate: string; subject: str
     <div className="lock-note" role="status">
       <Lock aria-hidden />
       <span>
-        Periode sampai <strong>{formatDate(lockDate, 'long')}</strong> sudah dikunci, jadi {subject} ini hanya dapat dilihat. Buka kunci di Pengaturan › Profil &amp; buku untuk mengubahnya.
+        Periode sampai <strong>{formatDate(lockDate, 'long')}</strong> sudah dikunci, jadi {subject} ini hanya dapat dilihat. Buka kunci di Pengaturan › Umum › Tutup buku untuk mengubahnya.
       </span>
     </div>
   );

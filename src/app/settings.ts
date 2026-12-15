@@ -1,11 +1,25 @@
 import { User, Palette, SlidersHorizontal, ListTree, Database, Info, type Glyph } from '../lib/glyphs';
 
-/** Bagian Pengaturan; masing-masing punya halaman sendiri di /pengaturan/:bagian. */
-export const SETTINGS_SECTIONS: { id: string; label: string; desc: string; icon: Glyph }[] = [
-  { id: 'profil', label: 'Profil & buku', desc: 'Nama, nama buku, tahun buku, kunci periode', icon: User },
-  { id: 'tampilan', label: 'Tampilan & mode', desc: 'Tema, warna utama, mode Sederhana atau Akuntan, privasi nominal', icon: Palette },
-  { id: 'preferensi', label: 'Preferensi', desc: 'Awal pekan, halaman pembuka, periode laporan', icon: SlidersHorizontal },
-  { id: 'navigasi', label: 'Menu & navigasi', desc: 'Tab bawah, modul, Favorit, dan urutan menu', icon: ListTree },
-  { id: 'data', label: 'Data & cadangan', desc: 'Integritas buku, cadangan, pulihkan, atur ulang', icon: Database },
-  { id: 'tentang', label: 'Tentang', desc: 'Versi aplikasi dan atribusi', icon: Info },
+type SettingsSection = { id: string; label: string; desc: string; icon: Glyph };
+
+// ID juga digunakan oleh tautan lama dan pintasan di luar Pengaturan.
+export const SETTINGS_GROUPS: { label: string; sections: SettingsSection[] }[] = [
+  {
+    label: 'Aplikasi',
+    sections: [
+      { id: 'profil', label: 'Umum', desc: 'Identitas, tahun buku, tutup buku', icon: User },
+      { id: 'tampilan', label: 'Tampilan', desc: 'Tema, warna, kepadatan, animasi', icon: Palette },
+      { id: 'preferensi', label: 'Preferensi', desc: 'Mode pembukuan, kalender, laporan, privasi', icon: SlidersHorizontal },
+      { id: 'navigasi', label: 'Navigasi', desc: 'Halaman pembuka, bilah sisi, tab bawah, modul', icon: ListTree },
+    ],
+  },
+  {
+    label: 'Sistem',
+    sections: [
+      { id: 'data', label: 'Data', desc: 'Pemeriksaan buku, cadangan, pemulihan', icon: Database },
+      { id: 'tentang', label: 'Tentang', desc: 'Versi aplikasi dan atribusi', icon: Info },
+    ],
+  },
 ];
+
+export const SETTINGS_SECTIONS = SETTINGS_GROUPS.flatMap((group) => group.sections);

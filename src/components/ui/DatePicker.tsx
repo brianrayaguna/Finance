@@ -146,6 +146,8 @@ export function DatePicker({
   onChange,
   clearable,
   placeholder = 'Pilih tanggal',
+  triggerLabel,
+  clearLabel = 'Kosongkan',
   advance,
   id,
   invalid,
@@ -159,6 +161,8 @@ export function DatePicker({
   onChange: (v: string) => void;
   clearable?: boolean;
   placeholder?: string;
+  triggerLabel?: string;
+  clearLabel?: string;
   advance?: boolean;
   id?: string;
   invalid?: boolean;
@@ -227,18 +231,22 @@ export function DatePicker({
           }
         }}
       >
-        <CalendarDays className="dp-trigger-ico" />
-        {value ? (
-          <span className="truncate">
-            {compact ? formatDate(value) : `${DAYS_SHORT[parseISO(value).getDay()]}, ${formatDate(value)}`}
-            {isRel && !compact && <span className="muted dp-rel"> ({rel.toLowerCase()})</span>}
-          </span>
-        ) : (
-          <span className="placeholder">{placeholder}</span>
+        {triggerLabel ?? (
+          <>
+            <CalendarDays className="dp-trigger-ico" />
+            {value ? (
+              <span className="truncate">
+                {compact ? formatDate(value) : `${DAYS_SHORT[parseISO(value).getDay()]}, ${formatDate(value)}`}
+                {isRel && !compact && <span className="muted dp-rel"> ({rel.toLowerCase()})</span>}
+              </span>
+            ) : (
+              <span className="placeholder">{placeholder}</span>
+            )}
+            <ChevronDown className="chev" />
+          </>
         )}
-        <ChevronDown className="chev" />
       </button>
-      <Popover open={open} onClose={close} anchor={ref} minWidth={292} ariaLabel="Pilih tanggal" returnFocus={false}>
+      <Popover className={triggerLabel ? 'date-action-popover' : undefined} open={open} onClose={close} anchor={ref} minWidth={292} ariaLabel="Pilih tanggal" returnFocus={false}>
         <div className="popover-body">
           <MiniCalendar value={value || undefined} onSelect={pick} autoFocus min={min} max={max} />
           <div className="mc-foot">
@@ -259,7 +267,7 @@ export function DatePicker({
             )}
             {clearable && (
               <button type="button" className="chip ml-auto" onClick={() => pick('')}>
-                Kosongkan
+                {clearLabel}
               </button>
             )}
           </div>
