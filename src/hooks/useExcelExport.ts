@@ -7,12 +7,12 @@ type ExcelModule = typeof import('../export/excel');
 export function useExcelExport() {
   const [exporting, setExporting] = useState(false);
 
-  const run = useCallback(async (task: (excel: ExcelModule) => Promise<void>): Promise<boolean> => {
+  const run = useCallback(async (task: (excel: ExcelModule) => Promise<boolean | void>): Promise<boolean> => {
     setExporting(true);
     try {
       const excel = await import('../export/excel');
-      await task(excel);
-      return true;
+      const res = await task(excel);
+      return res !== false;
     } catch (e) {
       console.error(e);
       toast('Ekspor gagal', { tone: 'danger' });

@@ -70,4 +70,26 @@ describe('backup & restore seam', () => {
     expect(saved).toHaveLength(2);
     expect(JSON.parse(saved[1].text).emergencyBackup).toBe(true);
   });
+
+  it('rejects prototype-chain subtype/type keys and sanitizes corrupt profile.createdAt and tx.tags', () => {
+    const raw = {
+      ...emptyData(),
+      profile: { name: 'A', entityName: 'B', fiscalYearStartMonth: 1, onboarded: true, createdAt: 'not-a-number' },
+      accounts: [
+        ...emptyData().accounts,
+        { id: 'bad-sub', name: 'Bad Sub', subtype: 'toString', createdAt: 1 },
+        { id: 'bad-type', name: 'Bad Type', subtype: 'unknown', type: 'toString', createdAt: 1 },
+      ],
+      transactions: [
+        { id: 'tx-proto', type: 'toString', date: '2026-01-01', amount: 100, description: '', ref: 'X', createdAt: 1, updatedAt: 1 },
+        { id: 'tx-tags', type: 'expense', date: '2026-01-02', amount: 100, accountId: 'acc-cash', categoryId: 'acc-food', description: 'OK', tags: ['a', 123, null], ref: 'Y', createdAt: 1, updatedAt: 1 },
+      ],
+    };
+    const parsed = parseBackupText(JSON.stringify(raw));
+    expect(Number.isFinite(parsed.data.profile.createdAt)).toBe(true);
+    expect(parsed.data.accounts.find((a) => a.id === 'bad-sub')?.type).toBe('asset');
+    expect(parsed.data.accounts.find((a) => a.id === 'bad-type')?.type).toBe('asset');
+    expect(parsed.data.transactions.map((t) => t.id)).toEqual(['tx-tags']);
+    expect(parsed.data.transactions[0].tags).toEqual(['a']);
+  });
 });

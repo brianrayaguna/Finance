@@ -170,7 +170,7 @@ export function BudgetBreakdownSheet({ line, b, month, from, actualTo, isCurrent
               ) : (
                 <div className="bsh-list">
                   {items.map((item) => {
-                    const rowIcon = item.tx ? (isDebt ? 'handshake' : line.icon) : 'building-2';
+                    const rowIcon = item.tx ? (isDebt ? 'handshake' : line.icon) : item.source === 'stock' ? 'package' : 'building-2';
                     const rowContent = (
                       <>
                         <IconTile icon={rowIcon} color={item.isRefund ? 'var(--pos)' : line.color} size="sm" />
@@ -195,7 +195,7 @@ export function BudgetBreakdownSheet({ line, b, month, from, actualTo, isCurrent
                         {rowContent}
                       </button>
                     ) : (
-                      <Link key={item.id} to="/aset" onClick={onClose} className="bsh-item">
+                      <Link key={item.id} to={item.source === 'stock' ? '/persediaan' : '/aset'} onClick={onClose} className="bsh-item">
                         {rowContent}
                       </Link>
                     );

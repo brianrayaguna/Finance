@@ -7,16 +7,16 @@ const clearUndoToasts = () =>
 
 export function undo() {
   clearUndoToasts();
-  const label = useData.getState().undo();
-  if (label) toast(`Diurungkan: ${label}`, { tone: 'info', action: { label: 'Ulangi', run: redo }, duration: 4000 });
-  else toast('Tidak ada tindakan untuk diurungkan', { duration: 2200 });
+  const res = useData.getState().stepHistory('undo');
+  if (res.status === 'ok') toast(`Diurungkan: ${res.label}`, { tone: 'info', action: { label: 'Ulangi', run: redo }, duration: 4000 });
+  else if (res.status === 'empty') toast('Tidak ada tindakan untuk diurungkan', { duration: 2200 });
 }
 
 export function redo() {
   clearUndoToasts();
-  const label = useData.getState().redo();
-  if (label) toast(`Diulangi: ${label}`, { tone: 'info', action: { label: 'Urungkan', run: undo }, duration: 4000 });
-  else toast('Tidak ada tindakan untuk diulangi', { duration: 2200 });
+  const res = useData.getState().stepHistory('redo');
+  if (res.status === 'ok') toast(`Diulangi: ${res.label}`, { tone: 'info', action: { label: 'Urungkan', run: undo }, duration: 4000 });
+  else if (res.status === 'empty') toast('Tidak ada tindakan untuk diulangi', { duration: 2200 });
 }
 
 /**

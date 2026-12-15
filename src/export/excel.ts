@@ -124,19 +124,19 @@ export function buildPackageWorkbook(
 }
 
 export const exportReports = (b: Books, reports: Report[], base: string, adapter?: FileDeliveryAdapter) =>
-  deliverWorkbook(buildReportsWorkbook(b, reports, base), adapter).then(() => undefined);
+  deliverWorkbook(buildReportsWorkbook(b, reports, base), adapter).then((p) => p !== null);
 
 export const exportRatios = (b: Books, list: Ratio[], p: { from: string; to: string }, adapter?: FileDeliveryAdapter) =>
-  deliverWorkbook(buildRatiosWorkbook(b, list, p), adapter).then(() => undefined);
+  deliverWorkbook(buildRatiosWorkbook(b, list, p), adapter).then((p) => p !== null);
 
 export const exportTransactions = (b: Books, txs: Transaction[], p: { from: string; to: string }, adapter?: FileDeliveryAdapter) =>
-  deliverWorkbook(buildTransactionsWorkbook(b, txs, p), adapter).then(() => undefined);
+  deliverWorkbook(buildTransactionsWorkbook(b, txs, p), adapter).then((p) => p !== null);
 
 export const exportJournal = (b: Books, entries: JournalEntry[], p: { from: string; to: string }, adapter?: FileDeliveryAdapter) =>
-  deliverWorkbook(buildJournalWorkbook(b, entries, p), adapter).then(() => undefined);
+  deliverWorkbook(buildJournalWorkbook(b, entries, p), adapter).then((p) => p !== null);
 
 export const exportLedger = (b: Books, p: { from: string; to: string }, ids?: string[], adapter?: FileDeliveryAdapter) =>
-  deliverWorkbook(buildLedgerWorkbook(b, p, ids), adapter).then(() => undefined);
+  deliverWorkbook(buildLedgerWorkbook(b, p, ids), adapter).then((p) => p !== null);
 
 export const exportPackage = (b: Books, o: { from: string; to: string; compare: boolean; include: Set<string> }, adapter?: FileDeliveryAdapter) =>
-  deliverWorkbook(buildPackageWorkbook(b, o), adapter).then(() => undefined);
+  deliverWorkbook(buildPackageWorkbook(b, o), adapter).then((p) => p !== null);

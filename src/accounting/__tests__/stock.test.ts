@@ -132,6 +132,27 @@ describe('stock journal', () => {
     const issues = checkIntegrity(data);
     expect(issues.some((i) => i.code === 'stock-negative' && i.level === 'error')).toBe(true);
   });
+
+  it('keeps GL inventory equal to sub-ledger value and non-negative when avgCost rounds up on partial outflow', () => {
+    const data: AppData = {
+      ...emptyData(),
+      stockItems: [item()],
+      stockMoves: [
+        move({ id: '1', type: 'in', qty: 25_000, unitCost: 100, date: '2026-01-01', createdAt: 1 }),
+        move({ id: '2', type: 'in', qty: 130, unitCost: 101, date: '2026-01-02', createdAt: 2 }),
+        move({ id: '3', type: 'out', qty: 25_129, date: '2026-01-03', createdAt: 3 }),
+      ],
+    };
+    const snap = computeStock(data.stockMoves);
+    const subVal = inventoryValue(snap);
+    let glInv = 0;
+    for (const e of buildJournal(data).filter((x) => x.source === 'stock')) {
+      for (const l of e.lines) if (l.accountId === SYS.inventory) glInv += l.debit - l.credit;
+    }
+    expect(glInv).toBeGreaterThan(0);
+    expect(glInv).toBeCloseTo(subVal, 2);
+    expect(snap.byItem.get('it1')!.value).toBeCloseTo(100.01, 1);
+  });
 });
 
 describe('normalize stock collections', () => {

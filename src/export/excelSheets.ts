@@ -27,7 +27,7 @@ import {
   safeExcelText,
   safeName,
   setupHeaderSheet,
-  sheetTarget,
+  sheetFormulaLink,
   styleTotalRow,
   thin,
   writeCheckRow,
@@ -436,7 +436,7 @@ export function writeCover(ws: Worksheet, ctx: Ctx, from: string, to: string, to
       v.font = font({ bold: key === 't-net' || key === 't-end' });
       v.alignment = { horizontal: 'right' };
       const s = x.getCell(5);
-      s.value = { text: `→ ${sheet}`, hyperlink: sheetTarget(sheet, hit.cell) };
+      s.value = sheetFormulaLink(sheet, hit.cell, `→ ${sheet}`);
       s.font = font({ size: 9, color: { argb: INK_3 }, underline: false });
       for (const c of [3, 4, 5]) x.getCell(c).border = { bottom: hair };
       x.height = 19;
@@ -458,7 +458,7 @@ export function writeCover(ws: Worksheet, ctx: Ctx, from: string, to: string, to
     x.getCell(2).value = i + 1;
     x.getCell(2).alignment = { horizontal: 'center' };
     x.getCell(2).font = font({ size: 10, color: { argb: INK_2 } });
-    x.getCell(3).value = { text: t.sheet, hyperlink: sheetTarget(t.sheet, 'A1') };
+    x.getCell(3).value = sheetFormulaLink(t.sheet, 'A1', t.sheet);
     x.getCell(3).font = font({ color: { argb: 'FF2E5A7E' }, underline: true });
     x.getCell(4).value = t.desc;
     x.getCell(4).font = font({ size: 9.5, color: { argb: INK_2 } });

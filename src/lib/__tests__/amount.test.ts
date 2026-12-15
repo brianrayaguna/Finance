@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { amountToDisplay, evaluateAmount, formatAmountString, normalizePasted, sanitizeAmount } from '../amount';
-import { formatRatio } from '../format';
+import { formatPercent, formatRatio, round2 } from '../format';
 
 describe('input nominal', () => {
   it('kalkulator aman tanpa eval', () => {
@@ -33,15 +33,31 @@ describe('input nominal', () => {
     expect(normalizePasted('1250.500')).toBe('1250,50');
     expect(normalizePasted('Rp 1.250.000')).toBe('1.250.000');
     expect(normalizePasted('IDR 15.000,5')).toBe('15.000,5');
+    expect(normalizePasted('−1,250.50')).toBe('-1250,50');
     expect(normalizePasted('halo')).toBeNull();
+  });
+
+  it('evaluateAmount uses symmetric half-away-from-zero rounding and rejects overflow', () => {
+    expect(evaluateAmount('-2,345')).toBe(-2.35);
+    expect(evaluateAmount('1,005')).toBe(1.01);
+    expect(evaluateAmount('100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000')).toBeNull();
   });
 });
 
-describe('formatRatio', () => {
+describe('formatRatio & round2', () => {
   it('memakai pemisah Indonesia dan membatasi desimal untuk angka besar', () => {
     expect(formatRatio(18.4321, 'x')).toBe('18,43x');
     expect(formatRatio(1446.27, 'x')).toBe('1.446x');
     expect(formatRatio(8.24, 'bulan')).toBe('8,2 bln');
     expect(formatRatio(null, 'x')).toBe('—');
+    expect(formatRatio(-0.001, 'x')).toBe('0,00x');
+    expect(formatRatio(-0.01, 'bulan')).toBe('0,0 bln');
+    expect(formatPercent(-0.0001)).toBe('0%');
+  });
+
+  it('round2 preserves half-away-from-zero for IDR amounts >= 134M', () => {
+    expect(round2(140_000_000.015)).toBe(140_000_000.02);
+    expect(round2(-140_000_000.015)).toBe(-140_000_000.02);
+    expect(round2(10_000_000_000.005)).toBe(10_000_000_000.01);
   });
 });

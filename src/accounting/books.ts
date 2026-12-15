@@ -286,9 +286,10 @@ export interface DebtInfo {
 const DEBT_STATUS_RANK: Record<DebtStatus, number> = { overdue: 0, due_soon: 1, active: 2, paid: 3 };
 const debtInfosCache = new WeakMap<AppData, Map<string, DebtInfo[]>>();
 
-export function debtInfos(data: AppData, asOf = todayISO()): DebtInfo[] {
+export function debtInfos(data: AppData, asOf = todayISO(), statusAsOf = asOf): DebtInfo[] {
   let byDate = debtInfosCache.get(data);
-  const hit = byDate?.get(asOf);
+  const cacheKey = statusAsOf === asOf ? asOf : `${asOf}\0${statusAsOf}`;
+  const hit = byDate?.get(cacheKey);
   if (hit) return hit;
   const children = new Map<string, Transaction[]>();
   for (const t of data.transactions) {
@@ -302,7 +303,9 @@ export function debtInfos(data: AppData, asOf = todayISO()): DebtInfo[] {
   const out: DebtInfo[] = [];
   for (const t of data.transactions) {
     if ((t.type !== 'payable_new' && t.type !== 'receivable_new') || t.date > asOf) continue;
-    const pays = (children.get(t.id) ?? []).sort((a, b) => (a.date < b.date ? -1 : 1));
+    const pays = (children.get(t.id) ?? []).sort((a, b) =>
+      a.date < b.date ? -1 : a.date > b.date ? 1 : a.createdAt - b.createdAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+    );
     let paid = 0;
     let interest = 0;
     let writtenOff = 0;
@@ -315,7 +318,7 @@ export function debtInfos(data: AppData, asOf = todayISO()): DebtInfo[] {
     interest = round2(interest);
     writtenOff = round2(writtenOff);
     const remaining = round2(t.amount - paid - writtenOff);
-    const daysToDue = t.dueDate ? daysBetween(asOf, t.dueDate) : null;
+    const daysToDue = t.dueDate ? daysBetween(statusAsOf, t.dueDate) : null;
     const status: DebtStatus =
       remaining <= 0.005 ? 'paid' : daysToDue !== null && daysToDue < 0 ? 'overdue' : daysToDue !== null && daysToDue <= 7 ? 'due_soon' : 'active';
     out.push({
@@ -333,6 +336,6 @@ export function debtInfos(data: AppData, asOf = todayISO()): DebtInfo[] {
   }
   const sorted = out.sort((a, b) => DEBT_STATUS_RANK[a.status] - DEBT_STATUS_RANK[b.status] || (a.tx.dueDate ?? '9999').localeCompare(b.tx.dueDate ?? '9999'));
   if (!byDate) debtInfosCache.set(data, (byDate = new Map()));
-  byDate.set(asOf, sorted);
+  byDate.set(cacheKey, sorted);
   return sorted;
 }

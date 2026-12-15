@@ -44,6 +44,10 @@ export const xDate = (iso: string) => {
 export const safeName = (s: string) => s.replace(/[\\/*?:[\]]/g, '').slice(0, 31);
 export const qSheet = (s: string) => `'${safeName(s).replace(/'/g, "''")}'`;
 export const sheetTarget = (s: string, cell: string) => `#${qSheet(s)}!${cell}`;
+export const sheetFormulaLink = (s: string, cell: string, label: string) => {
+  const esc = (v: string) => v.replace(/"/g, '""');
+  return { formula: `HYPERLINK("${esc(sheetTarget(s, cell))}","${esc(label)}")`, result: label };
+};
 
 const FORMULA_PREFIX = /^[\t\r\n]*[=+\-@\uFF1D\uFF0B\uFF0D\uFF20]/;
 

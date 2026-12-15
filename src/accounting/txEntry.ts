@@ -186,6 +186,7 @@ export function validateTxDraft(d: TxDraft, ctx: TxValidationContext): Partial<R
   if (d.mode === 'expense' || d.mode === 'income') {
     if (!d.categoryId) e.categoryId = 'Pilih kategori';
     if (!d.accountId) e.accountId = 'Pilih akun';
+    if (d.mode === 'income' && !d.refund && d.stockItemId && (!d.stockQty || d.stockQty <= 0)) e.stockQty = 'Qty harus > 0';
   } else if (d.mode === 'transfer') {
     if (!d.accountId) e.accountId = 'Pilih akun asal';
     if (!d.toAccountId) e.toAccountId = 'Pilih akun tujuan';
@@ -214,7 +215,11 @@ export function checkOverdraftWarning(
   const orig = editing ? b.entryByTxId.get(editing.id) ?? journalizeTx(editing, { acc: b.acc, txById: b.txById }) : null;
   const effect = (lines: { accountId: string; debit: number; credit: number }[] | undefined, id: string) =>
     (lines ?? []).reduce((s, l) => s + (l.accountId === id ? l.debit - l.credit : 0), 0);
-  for (const id of new Set(preview.lines.filter((l) => l.credit > 0).map((l) => l.accountId))) {
+  const touched = new Set<string>([
+    ...preview.lines.map((l) => l.accountId),
+    ...(orig?.lines.map((l) => l.accountId) ?? []),
+  ]);
+  for (const id of touched) {
     const acc = b.acc.get(id);
     if (!acc || !isWallet(acc) || acc.subtype === 'credit_card') continue;
     const delta = effect(preview.lines, id) - effect(orig?.lines, id);

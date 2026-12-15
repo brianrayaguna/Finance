@@ -74,10 +74,10 @@ const deliverViaBrowser: FileDeliveryAdapter = async ({ fileName, blob }) => {
 };
 
 const deliverViaNative: FileDeliveryAdapter = async ({ kind, fileName, mime, blob, folder }) => {
-  const data = await toBase64(blob);
-  const attempt = (f?: SaveFolder) =>
-    FileSaver.save({ name: fileName, mime, data, subdir: SUBDIR[kind], folderUri: f?.uri, folderLabel: f?.label });
   try {
+    const data = await toBase64(blob);
+    const attempt = (f?: SaveFolder) =>
+      FileSaver.save({ name: fileName, mime, data, subdir: SUBDIR[kind], folderUri: f?.uri, folderLabel: f?.label });
     let resetFolder: SaveFolder | undefined;
     let res: { uri: string; path: string };
     try {

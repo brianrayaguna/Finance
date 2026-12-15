@@ -215,9 +215,12 @@ export function buildSampleData(profile: AppData['profile']): AppData {
     { id: 'tpl-isi-gopay', name: 'Isi saldo GoPay', type: 'transfer', amount: 500_000, accountId: BCA, toAccountId: GOPAY, description: 'Isi saldo GoPay', createdAt: 1750000700003 },
   ];
 
+  const cleanProfile = { ...profile, onboarded: true };
+  delete cleanProfile.lockDate;
+  delete cleanProfile.refSeq;
   return {
     version: 1,
-    profile: { ...profile, onboarded: true },
+    profile: cleanProfile,
     accounts,
     transactions: txs,
     budgets,

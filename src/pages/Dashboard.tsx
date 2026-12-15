@@ -85,7 +85,11 @@ export default function Dashboard() {
 
   const editing = draft !== null;
   const layout = draft ?? saved;
-  const spans = useMemo(() => packSpans(layout, width), [layout, width]);
+  const visibleOrder = useMemo(
+    () => layout.order.filter((id) => !!WIDGETS[id]?.Component && !offWidgets.has(id)),
+    [layout.order, offWidgets],
+  );
+  const spans = useMemo(() => packSpans({ ...layout, order: visibleOrder }, width), [layout, visibleOrder, width]);
 
   const from = month + '-01';
   const to = endOfMonth(from);
@@ -144,7 +148,10 @@ export default function Dashboard() {
   const stepTo = (id: WidgetId, index: number) => {
     const l = layoutRef.current;
     const rest = l.order.filter((x) => x !== id);
-    const next = [...rest.slice(0, index), id, ...rest.slice(index)];
+    const visRest = rest.filter((x) => !!WIDGETS[x]?.Component && !offWidgets.has(x));
+    const anchor = visRest[index];
+    const insertAt = anchor ? rest.indexOf(anchor) : rest.length;
+    const next = [...rest.slice(0, insertAt), id, ...rest.slice(insertAt)];
     if (next.every((x, k) => x === l.order[k])) return;
     applyOrder(id, next);
     focusGrip(id);
@@ -230,7 +237,7 @@ export default function Dashboard() {
       {!editing && <AttentionStrip />}
 
       <DashCtx.Provider value={ctx}>
-        {layout.order.length === 0 ? (
+        {visibleOrder.length === 0 ? (
           <div className="card">
             <EmptyState
               icon={LayoutDashboard}
@@ -259,9 +266,8 @@ export default function Dashboard() {
           <LayoutGroup>
             {/* Widget masuk bergiliran lewat CSS ([data-enter] di WidgetFrame), bukan variants framer. */}
             <div className="dash-grid" key={month}>
-              {layout.order.map((id, i) => {
-                const W = WIDGETS[id]?.Component;
-                if (!W || offWidgets.has(id)) return null;
+              {visibleOrder.map((id, i) => {
+                const W = WIDGETS[id].Component;
                 return (
                   <WidgetFrame
                     key={id}
@@ -271,7 +277,7 @@ export default function Dashboard() {
                     dragging={dragId === id}
                     span={spans[i]}
                     index={i}
-                    count={layout.order.length}
+                    count={visibleOrder.length}
                     onGrip={(e) => start(id, e)}
                     update={update}
                     onStep={stepTo}
@@ -291,7 +297,16 @@ export default function Dashboard() {
       </div>
 
       {editing && (
-        <GallerySheet open={gallery} onClose={() => setGallery(false)} layout={layout} update={update} onAdded={onAdded} onPreset={applyPreset} onReset={reset} />
+        <GallerySheet
+          open={gallery}
+          onClose={() => setGallery(false)}
+          layout={layout}
+          offWidgets={offWidgets}
+          update={update}
+          onAdded={onAdded}
+          onPreset={applyPreset}
+          onReset={reset}
+        />
       )}
     </div>
   );

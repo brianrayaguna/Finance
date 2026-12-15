@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { SYS } from '../coa';
+import { balanceOf, buildJournal, sumByAccount } from '../engine';
+import { debtInfos } from '../books';
 import { emptyData } from '../normalize';
-import { addIncomeWithStockTo, addTxTo, deleteTxsFrom, upsertBudgetIn } from '../book';
-import { addPurchaseOrderTo, addStockItemTo, receivePurchaseOrderIn } from '../stockMutations';
+import { addIncomeWithStockTo, addTxTo, deleteTxsFrom, updateTxIn, upsertBudgetIn } from '../book';
+import { addPurchaseOrderTo, addStockItemTo, addStockMoveTo, deleteStockMoveFrom, receivePurchaseOrderIn } from '../stockMutations';
 
 describe('pure book & stock mutations', () => {
   it('links income + COGS stock move atomically and cascades on delete', () => {
@@ -74,5 +76,97 @@ describe('pure book & stock mutations', () => {
     expect(full!.stockMoves).toHaveLength(2);
     expect(full!.stockMoves[1].qty).toBe(6);
     expect(full!.stockMoves[0].ref).not.toBe(full!.stockMoves[1].ref);
+  });
+
+  it('receives purchase orders with duplicate itemId lines across all lines without jamming in partial', () => {
+    let book = emptyData();
+    const { data: d1, item } = addStockItemTo(book, {
+      sku: 'GULA-1',
+      name: 'Gula',
+      unit: 'kg',
+      minQty: 1,
+      inventoryAccountId: SYS.inventory,
+    });
+    const { data: d2, po } = addPurchaseOrderTo(d1, {
+      date: '2026-04-01',
+      status: 'ordered',
+      locationId: 'loc-main',
+      lines: [
+        { itemId: item.id, qty: 5, unitCost: 10_000, receivedQty: 0 },
+        { itemId: item.id, qty: 3, unitCost: 12_000, receivedQty: 0 },
+      ],
+    });
+    const received = receivePurchaseOrderIn(
+      d2,
+      po.id,
+      [
+        { itemId: item.id, qty: 5, lineIndex: 0 },
+        { itemId: item.id, qty: 3, lineIndex: 1 },
+      ],
+      { date: '2026-04-02', funding: 'wallet', walletAccountId: SYS.cash },
+    );
+    expect(received).not.toBeNull();
+    expect(received!.purchaseOrders[0].status).toBe('received');
+    expect(received!.purchaseOrders[0].lines[0].receivedQty).toBe(5);
+    expect(received!.purchaseOrders[0].lines[1].receivedQty).toBe(3);
+    expect(received!.stockMoves).toHaveLength(2);
+    expect(received!.stockMoves[0].unitCost).toBe(10_000);
+    expect(received!.stockMoves[1].unitCost).toBe(12_000);
+  });
+
+  it('syncs or removes linked COGS stock move when editing a stock-linked sale', () => {
+    let book = emptyData();
+    const { data: d1, item } = addStockItemTo(book, {
+      sku: 'KOPI-2',
+      name: 'Kopi',
+      unit: 'pcs',
+      minQty: 1,
+      inventoryAccountId: SYS.inventory,
+    });
+    const { data: d2, tx } = addIncomeWithStockTo(
+      d1,
+      { type: 'income', date: '2026-05-31', amount: 50_000, accountId: SYS.cash, categoryId: 'acc-business', description: 'Jual' },
+      { itemId: item.id, qty: 2 },
+    );
+    const moved = updateTxIn(d2, tx.id, { date: '2026-06-01' });
+    expect(moved.stockMoves[0].date).toBe('2026-06-01');
+
+    const changedType = updateTxIn(moved, tx.id, { type: 'expense', categoryId: 'acc-food' });
+    expect(changedType.stockMoves).toHaveLength(0);
+  });
+
+  it('records credit stock purchases in AP sub-ledger without double-counting GL payable and cascades delete', () => {
+    let book = emptyData();
+    const { data: d1, item } = addStockItemTo(book, {
+      sku: 'SUSU-1',
+      name: 'Susu',
+      unit: 'box',
+      minQty: 1,
+      inventoryAccountId: SYS.inventory,
+    });
+    const { data: d2, move } = addStockMoveTo(d1, {
+      date: '2026-05-01',
+      type: 'in',
+      itemId: item.id,
+      locationId: 'loc-main',
+      qty: 10,
+      unitCost: 20_000,
+      funding: 'payable',
+      payableAccountId: SYS.payable,
+    });
+    const debts = debtInfos(d2, '2026-05-31');
+    expect(debts).toHaveLength(1);
+    expect(debts[0].kind).toBe('payable');
+    expect(debts[0].remaining).toBe(200_000);
+
+    const sums = sumByAccount(buildJournal(d2));
+    const payAcc = d2.accounts.find((a) => a.id === SYS.payable)!;
+    const invAcc = d2.accounts.find((a) => a.id === SYS.inventory)!;
+    expect(balanceOf(payAcc, sums)).toBe(200_000);
+    expect(balanceOf(invAcc, sums)).toBe(200_000);
+
+    const afterDelete = deleteStockMoveFrom(d2, move.id);
+    expect(afterDelete.stockMoves).toHaveLength(0);
+    expect(afterDelete.transactions).toHaveLength(0);
   });
 });

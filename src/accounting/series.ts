@@ -120,21 +120,22 @@ export function ratios(b: Books, p: Period): Ratio[] {
     if (cashOut > 0 && debtPaid > 0) debtService += Math.min(cashOut, debtPaid);
   }
 
+  const divPos = (a: number, c: number) => (c > 0.005 ? a / c : null);
   return [
-    ratio('current_ratio', 'Likuiditas', 'Rasio Lancar', div(pos.currentAssets, pos.currentLiabilities), 'x', 'Aset Lancar ÷ Liabilitas Jangka Pendek', '≥ 1,5x', (x) => x >= 1.5, (x) => x >= 1),
-    ratio('quick_ratio', 'Likuiditas', 'Rasio Cepat', div(pos.quickAssets, pos.currentLiabilities), 'x', '(Kas + Piutang + Investasi) ÷ Liabilitas Jangka Pendek', '≥ 1x', (x) => x >= 1, (x) => x >= 0.7),
-    ratio('cash_ratio', 'Likuiditas', 'Rasio Kas', div(pos.cash, pos.currentLiabilities), 'x', 'Kas & Setara Kas ÷ Liabilitas Jangka Pendek', '≥ 0,5x', (x) => x >= 0.5, (x) => x >= 0.2),
-    ratio('debt_to_asset', 'Solvabilitas', 'Rasio Hutang terhadap Aset', div(pos.liabilities, pos.assets), '%', 'Total Liabilitas ÷ Total Aset', '≤ 40%', (x) => x <= 0.4, (x) => x <= 0.6),
+    ratio('current_ratio', 'Likuiditas', 'Rasio Lancar', divPos(pos.currentAssets, pos.currentLiabilities), 'x', 'Aset Lancar ÷ Liabilitas Jangka Pendek', '≥ 1,5x', (x) => x >= 1.5, (x) => x >= 1),
+    ratio('quick_ratio', 'Likuiditas', 'Rasio Cepat', divPos(pos.quickAssets, pos.currentLiabilities), 'x', '(Kas + Piutang + Investasi) ÷ Liabilitas Jangka Pendek', '≥ 1x', (x) => x >= 1, (x) => x >= 0.7),
+    ratio('cash_ratio', 'Likuiditas', 'Rasio Kas', divPos(pos.cash, pos.currentLiabilities), 'x', 'Kas & Setara Kas ÷ Liabilitas Jangka Pendek', '≥ 0,5x', (x) => x >= 0.5, (x) => x >= 0.2),
+    ratio('debt_to_asset', 'Solvabilitas', 'Rasio Hutang terhadap Aset', divPos(pos.liabilities, pos.assets), '%', 'Total Liabilitas ÷ Total Aset', '≤ 40%', (x) => x >= 0 && x <= 0.4, (x) => x >= 0 && x <= 0.6),
     ratio('debt_to_equity', 'Solvabilitas', 'Rasio Hutang terhadap Ekuitas', div(pos.liabilities, pos.equity), 'x', 'Total Liabilitas ÷ Total Ekuitas', '≤ 1x', (x) => x >= 0 && x <= 1, (x) => x >= 0 && x <= 2),
     ratio('tie', 'Solvabilitas', 'Cakupan Bunga (TIE)', interest > 0.005 ? div(ni + interest + tax, interest) : null, 'x', 'EBIT (Laba Bersih + Bunga + Pajak) ÷ Beban Bunga', '≥ 3x', (x) => x >= 3, (x) => x >= 1.5),
-    ratio('dsr', 'Solvabilitas', 'Rasio Pembayaran Hutang (DSR)', div(debtService, revenue), '%', '(Pokok + Bunga Dibayar) ÷ Total Pendapatan', '≤ 30%', (x) => x <= 0.3, (x) => x <= 0.4),
-    ratio('net_profit_margin', 'Profitabilitas', 'Margin Laba Bersih', div(ni, revenue), '%', 'Laba Bersih ÷ Total Pendapatan', '≥ 20%', (x) => x >= 0.2, (x) => x >= 0.05),
-    ratio('operating_margin', 'Profitabilitas', 'Margin Operasional', div(opRevenue - opExpense, opRevenue), '%', '(Pendapatan Utama − Beban Operasional) ÷ Pendapatan Utama', '≥ 20%', (x) => x >= 0.2, (x) => x >= 0.05),
-    ratio('roa', 'Profitabilitas', 'Imbal Hasil Aset (ROA)', div(ni * annual, pos.assets), '%', 'Laba Bersih disetahunkan ÷ Total Aset', '≥ 5% per tahun', (x) => x >= 0.05, (x) => x >= 0),
-    ratio('roe', 'Profitabilitas', 'Imbal Hasil Ekuitas (ROE)', pos.equity > 0 ? div(ni * annual, pos.equity) : null, '%', 'Laba Bersih disetahunkan ÷ Total Ekuitas', '≥ 10% per tahun', (x) => x >= 0.1, (x) => x >= 0),
-    ratio('savings_rate', 'Kesehatan Keuangan', 'Tingkat Tabungan', div(ni, revenue), '%', '(Pendapatan − Beban) ÷ Pendapatan', '≥ 20%', (x) => x >= 0.2, (x) => x >= 0.1),
-    ratio('emergency_fund', 'Kesehatan Keuangan', 'Cakupan Dana Darurat', div(pos.cash, avgMonthlyExp), 'bulan', 'Kas & Setara Kas ÷ Rata-rata Beban Operasional Tunai per Bulan', '≥ 6 bulan', (x) => x >= 6, (x) => x >= 3),
-    ratio('wealth_liquidity', 'Kesehatan Keuangan', 'Rasio Likuiditas Kekayaan', div(pos.cash, pos.netWorth), '%', 'Kas & Setara Kas ÷ Kekayaan Bersih', '≥ 15%', (x) => x >= 0.15, (x) => x >= 0.05),
+    ratio('dsr', 'Solvabilitas', 'Rasio Pembayaran Hutang (DSR)', divPos(debtService, revenue), '%', '(Pokok + Bunga Dibayar) ÷ Total Pendapatan', '≤ 30%', (x) => x <= 0.3, (x) => x <= 0.4),
+    ratio('net_profit_margin', 'Profitabilitas', 'Margin Laba Bersih', divPos(ni, revenue), '%', 'Laba Bersih ÷ Total Pendapatan', '≥ 20%', (x) => x >= 0.2, (x) => x >= 0.05),
+    ratio('operating_margin', 'Profitabilitas', 'Margin Operasional', divPos(opRevenue - opExpense, opRevenue), '%', '(Pendapatan Utama − Beban Operasional) ÷ Pendapatan Utama', '≥ 20%', (x) => x >= 0.2, (x) => x >= 0.05),
+    ratio('roa', 'Profitabilitas', 'Imbal Hasil Aset (ROA)', divPos(ni * annual, pos.assets), '%', 'Laba Bersih disetahunkan ÷ Total Aset', '≥ 5% per tahun', (x) => x >= 0.05, (x) => x >= 0),
+    ratio('roe', 'Profitabilitas', 'Imbal Hasil Ekuitas (ROE)', divPos(ni * annual, pos.equity), '%', 'Laba Bersih disetahunkan ÷ Total Ekuitas', '≥ 10% per tahun', (x) => x >= 0.1, (x) => x >= 0),
+    ratio('savings_rate', 'Kesehatan Keuangan', 'Tingkat Tabungan', divPos(ni, revenue), '%', '(Pendapatan − Beban) ÷ Pendapatan', '≥ 20%', (x) => x >= 0.2, (x) => x >= 0.1),
+    ratio('emergency_fund', 'Kesehatan Keuangan', 'Cakupan Dana Darurat', divPos(pos.cash, avgMonthlyExp), 'bulan', 'Kas & Setara Kas ÷ Rata-rata Beban Operasional Tunai per Bulan', '≥ 6 bulan', (x) => x >= 6, (x) => x >= 3),
+    ratio('wealth_liquidity', 'Kesehatan Keuangan', 'Rasio Likuiditas Kekayaan', divPos(pos.cash, pos.netWorth), '%', 'Kas & Setara Kas ÷ Kekayaan Bersih', '≥ 15%', (x) => x >= 0.15, (x) => x >= 0.05),
   ];
 }
 
@@ -176,7 +177,8 @@ export function monthlySeries(b: Books, endMonth: string, count: number, today =
   const months = monthsBetween(addMonths(endMonth + '-01', -(count - 1)), endDate).slice(-count);
   if (!months.length) return out;
   const firstFrom = months[0] + '-01';
-  const initBal = balancesAt(b, addDays(firstFrom, -1));
+  const beforeFirst = addDays(firstFrom, -1);
+  const initBal = balancesAt(b, beforeFirst > today ? today : beforeFirst);
   const running = new Map<string, DC>();
   for (const [k, v] of initBal) running.set(k, { d: v.d, c: v.c });
   const entries = b.entries;

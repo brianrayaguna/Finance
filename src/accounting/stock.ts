@@ -2,7 +2,7 @@
  * Persediaan: kuantitas & biaya rata-rata tertimbang diturunkan dari mutasi,
  * lalu jurnal perpetual (Dr/Cr Persediaan & HPP) dibangun di engine.
  */
-import { round2 } from '../lib/format';
+import { daysBetween, round2 } from '../lib/format';
 import type { StockBatch, StockItem, StockLocation, StockMove } from './types';
 
 export const DEFAULT_LOCATION_ID = 'loc-main';
@@ -103,7 +103,7 @@ export function computeStock(moves: StockMove[]): StockSnapshot {
         const take = Math.min(q, avail);
         const shortfall = round2(q - take);
         if (shortfall > 0.0005) shortfalls.push({ moveId: m.id, itemId: m.itemId, ref: m.ref, requested: q, available: avail, shortfall });
-        const takeVal = take >= avail && avail > 0 ? s.value : round2(take * s.avgCost);
+        const takeVal = take >= avail && avail > 0 ? s.value : Math.min(s.value, round2((s.value * take) / avail));
         s.qty = round2(s.qty - take);
         s.value = round2(Math.max(0, s.value - takeVal));
         if (s.qty <= 0.0005) s.qty = s.value = s.avgCost = 0;
@@ -146,12 +146,10 @@ export function inventoryValue(snap: StockSnapshot): number {
 }
 
 export function batchesExpiringSoon(batches: StockBatch[], withinDays: number, today: string): StockBatch[] {
-  const t = Date.parse(today + 'T00:00:00');
-  const lim = t + withinDays * 86_400_000;
   return batches.filter((b) => {
     if (!b.expiry) return false;
-    const e = Date.parse(b.expiry + 'T00:00:00');
-    return Number.isFinite(e) && e >= t && e <= lim;
+    const d = daysBetween(today, b.expiry);
+    return Number.isFinite(d) && d >= 0 && d <= withinDays;
   });
 }
 

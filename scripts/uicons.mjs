@@ -20,7 +20,7 @@ const checkOnly = process.argv.includes('--check');
 
 const regular = new Set();
 const solid = new Set();
-for (const m of source.matchAll(/glyph\('([\w-]+)'(?:,\s*('[\w-]+'|null))?(?:,\s*(?:'[\w-]+'|null),\s*\d+)?\)/g)) {
+for (const m of source.matchAll(/glyph\('([\w-]+)'(?:,\s*('[\w-]+'|null)(?:,\s*-?\d+)?)?\)/g)) {
   regular.add(m[1]);
   if (m[2] === undefined) solid.add(m[1]);
   else if (m[2] !== 'null') solid.add(m[2].slice(1, -1));

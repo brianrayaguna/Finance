@@ -336,7 +336,7 @@ export function budgetVsActual(b: Books, from: string, to: string, actualTo = to
     }
 
     const a = bg.categoryId ? b.acc.get(bg.categoryId) : undefined;
-    if (!a) continue;
+    if (!a || a.type !== 'expense') continue;
     const budget = budgetAmountOver(budgets, key, from, to);
     if (budget <= 0.005) continue;
     const x = act.get(a.id);
@@ -420,7 +420,7 @@ export function budgetThreeMonthAverage(
 }
 
 function expenseEntrySubtitle(b: Books, e: JournalEntry, tx: Transaction | undefined): string {
-  if (!tx) return e.source === 'depreciation' ? 'Penyusutan otomatis' : e.source === 'disposal' ? 'Pelepasan aset tetap' : '';
+  if (!tx) return e.source === 'depreciation' ? 'Penyusutan otomatis' : e.source === 'disposal' ? 'Pelepasan aset tetap' : e.source === 'stock' ? 'Mutasi persediaan' : '';
   const wallet = tx.accountId ? b.acc.get(tx.accountId)?.name : undefined;
   if (tx.type === 'income') return wallet ? `Pengembalian dana · ${wallet}` : 'Pengembalian dana';
   if (tx.type === 'payable_new' && tx.counter === 'category') return `Pembelian kredit · ${tx.contact || 'Hutang'}`;

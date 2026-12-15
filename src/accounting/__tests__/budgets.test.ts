@@ -374,4 +374,14 @@ describe('mesin anggaran pembayaran hutang & rincian (budgets.ts)', () => {
     expect(accIssue?.message).toContain('Kas Tunai');
     expect(debtIssue).toBeDefined();
   });
+
+  it('budgetVsActual dan budgetReport mengabaikan anggaran pada akun non-beban yang telah diubah jenisnya', () => {
+    addTransaction({ type: 'opening', date: '2026-03-01', amount: 5_000_000, accountId: SYS.cash, description: '' });
+    addTransaction({ type: 'expense', date: '2026-03-05', amount: 200_000, accountId: SYS.cash, categoryId: 'acc-food', description: 'Makan' });
+    upsertBudget(SYS.cash, 1_000_000);
+    const b = getBooks(useData.getState().data);
+    expect(budgetVsActual(b, '2026-03-01', '2026-03-31')).toHaveLength(0);
+    const rep = budgetReport(b, { from: '2026-03-01', to: '2026-03-31', label: 'Mar 2026' }, 'Uji');
+    expect(rep.rows.find((r) => r.key === 't-all')?.values[1]).toBe(200_000);
+  });
 });

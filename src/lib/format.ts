@@ -33,9 +33,12 @@ export const round2 = (n: number): number => {
   if (abs < 1e-6) return 0;
   if (abs >= 1e15) return n;
   if (Number.isInteger(abs)) return n || 0;
-  const x = abs * 100;
-  const frac = x - Math.floor(x);
-  const r = Math.abs(frac - 0.5) > 1e-6 ? Math.round(x) / 100 : Number(`${Math.round(Number(`${abs}e2`))}e-2`);
+  if (abs < 1e7) {
+    const x = abs * 100;
+    const frac = x - Math.floor(x);
+    if (Math.abs(frac - 0.5) > 1e-6) return Math.sign(n) * (Math.round(x) / 100) || 0;
+  }
+  const r = Number(`${Math.round(Number(`${abs}e2`))}e-2`);
   return Math.sign(n) * r || 0;
 };
 
@@ -96,13 +99,15 @@ export function formatRatio(value: number | null, unit: 'x' | '%' | 'bulan'): st
   const big = Math.abs(value) >= 100;
   const nf = big ? nf0 : unit === 'bulan' ? nf1fixed : nf2fixed;
   const s = nf.format(Math.abs(value));
-  return `${value < 0 ? MINUS : ''}${s}${unit === 'bulan' ? ' bln' : 'x'}`;
+  const neg = value < 0 && /[1-9]/.test(s);
+  return `${neg ? MINUS : ''}${s}${unit === 'bulan' ? ' bln' : 'x'}`;
 }
 
 export function formatPercent(n: number, digits = 1): string {
   if (!Number.isFinite(n)) return '–';
   const s = nfMax(digits).format(Math.abs(n * 100));
-  return `${n < 0 ? MINUS : ''}${s}%`;
+  const neg = n < 0 && /[1-9]/.test(s);
+  return `${neg ? MINUS : ''}${s}%`;
 }
 
 /* ─────────── Dates ─────────── */

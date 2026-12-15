@@ -118,18 +118,65 @@ describe('Excel workbook builders', () => {
     });
     expect(diffResult).toBe(100_000);
     expect(statusResult).toBe('✗ Periksa');
+
+    const smallDiff: Report = {
+      ...unbalanced,
+      rows: [
+        { key: 't-assets', label: 'TOTAL ASET', kind: 'grandtotal', indent: 0, values: [1_000_000.5, 900_000] },
+        { key: 't-le', label: 'TOTAL LIABILITAS & EKUITAS', kind: 'grandtotal', indent: 0, values: [1_000_000, 900_000] },
+      ],
+    };
+    const wsSmall = writeReport(new ExcelJS.Workbook(), { entity: 'Test', owner: 'Budi', refs: new Map() }, smallDiff, 'Posisi Keuangan', { tab: 'FF3B6A96' });
+    let smallStatus: unknown = null;
+    wsSmall.eachRow((row) => {
+      if (row.getCell(1).value === 'Kontrol: Aset − (Liabilitas + Ekuitas)') {
+        smallStatus = (row.getCell(3).value as { result?: unknown })?.result;
+      }
+    });
+    expect(smallStatus).toBe('✗ Periksa');
   });
 
-  it('delivers xlsx buffer through injectable FileDeliveryAdapter', async () => {
+  it('uses Excel HYPERLINK() formulas instead of invalid OOXML external # hyperlinks on Sampul', () => {
+    const b = sampleBooks();
+    const { workbook } = buildPackageWorkbook(b, {
+      from: '2026-01-01',
+      to: '2026-01-31',
+      compare: false,
+      include: new Set(['laba-rugi', 'neraca']),
+    });
+    const cover = workbook.getWorksheet('Sampul')!;
+    let hasRawHashHyperlink = false;
+    let hyperlinkFormulas = 0;
+    cover.eachRow((row) =>
+      row.eachCell((cell) => {
+        const v = cell.value;
+        if (v && typeof v === 'object' && 'hyperlink' in v && typeof v.hyperlink === 'string' && v.hyperlink.startsWith('#')) {
+          hasRawHashHyperlink = true;
+        }
+        if (v && typeof v === 'object' && 'formula' in v && typeof v.formula === 'string' && v.formula.startsWith('HYPERLINK("#')) {
+          hyperlinkFormulas++;
+        }
+      }),
+    );
+    expect(hasRawHashHyperlink).toBe(false);
+    expect(hyperlinkFormulas).toBeGreaterThanOrEqual(2);
+  });
+
+  it('delivers xlsx buffer through injectable FileDeliveryAdapter and reports false on failure', async () => {
     const b = sampleBooks();
     const received: { fileName: string; size: number }[] = [];
     const memAdapter: FileDeliveryAdapter = async ({ fileName, blob }) => {
       received.push({ fileName, size: blob.size });
       return { ok: true, path: `/mem/${fileName}`, native: false };
     };
-    await exportPackage(b, { from: '2026-01-01', to: '2026-01-31', compare: false, include: new Set(['laba-rugi']) }, memAdapter);
+    const ok = await exportPackage(b, { from: '2026-01-01', to: '2026-01-31', compare: false, include: new Set(['laba-rugi']) }, memAdapter);
+    expect(ok).toBe(true);
     expect(received).toHaveLength(1);
     expect(received[0].fileName).toMatch(/\.xlsx$/);
     expect(received[0].size).toBeGreaterThan(2000);
+
+    const failAdapter: FileDeliveryAdapter = async () => ({ ok: false, error: 'disk full' });
+    const failed = await exportPackage(b, { from: '2026-01-01', to: '2026-01-31', compare: false, include: new Set(['laba-rugi']) }, failAdapter);
+    expect(failed).toBe(false);
   });
 });

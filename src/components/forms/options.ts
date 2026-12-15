@@ -50,7 +50,7 @@ export function useCategoryOptions(type: 'revenue' | 'expense', keepIds?: (strin
   return useMemo(() => {
     const kept = keptSet(keep);
     return sortAccounts(accounts)
-      .filter((a) => a.type === type && (!a.archived || kept.has(a.id)))
+      .filter((a) => (a.type === type && !a.archived) || kept.has(a.id))
       .map((a) => ({ ...accountOption(a, SUBTYPE_META[a.subtype].label), keywords: a.code }));
   }, [accounts, type, keep]);
 }
@@ -73,9 +73,10 @@ export function useAccountOptions(filter?: (a: Account) => boolean, keepIds?: (s
 
 export function useOpenDebtOptions(kind: 'payable' | 'receivable', includeId?: string): SelectOption[] {
   const data = useData((s) => s.data);
+  const today = useToday();
   return useMemo(
     () =>
-      debtInfos(data, '9999-12-31')
+      debtInfos(data, '9999-12-31', today)
         .filter((d) => d.kind === kind && (d.remaining > 0.005 || d.tx.id === includeId))
         .map((d) => ({
           value: d.tx.id,
@@ -86,7 +87,7 @@ export function useOpenDebtOptions(kind: 'payable' | 'receivable', includeId?: s
           color: d.status === 'overdue' ? 'var(--neg)' : kind === 'payable' ? 'var(--tone-payable)' : 'var(--tone-receivable)',
           keywords: `${d.tx.description} ${d.tx.ref}`,
         })),
-    [data, kind, includeId],
+    [data, today, kind, includeId],
   );
 }
 

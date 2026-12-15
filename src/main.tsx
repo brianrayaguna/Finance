@@ -41,7 +41,34 @@ function removeServiceWorkers(): void {
   }
 }
 
+function setupWebUpdateRecovery(): void {
+  const RELOAD_KEY = 'keuanganku.reload.ts';
+  const reloadOnce = () => {
+    try {
+      const last = Number(sessionStorage.getItem(RELOAD_KEY) ?? '0');
+      if (Date.now() - last < 15_000) return;
+      sessionStorage.setItem(RELOAD_KEY, String(Date.now()));
+    } catch {
+      return;
+    }
+    window.location.reload();
+  };
+  window.addEventListener('vite:preloadError', (e) => {
+    e.preventDefault();
+    reloadOnce();
+  });
+  if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+    let refreshing = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (refreshing) return;
+      refreshing = true;
+      reloadOnce();
+    });
+  }
+}
+
 if (Capacitor.isNativePlatform()) removeServiceWorkers();
+else setupWebUpdateRecovery();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

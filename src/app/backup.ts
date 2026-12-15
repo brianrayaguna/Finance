@@ -1,6 +1,6 @@
 import { isValidData, normalizeData } from '../accounting/normalize';
 import type { AppData } from '../accounting/types';
-import { flushDataStorage, getData } from '../store/data';
+import { flushDataStorage, getData, readRawDataStorage } from '../store/data';
 import { BACKUP_PREF_KEYS, sanitizePrefs, usePrefs, type PrefsState } from '../store/ui';
 import { isNativeApp, saveFile, type FileDeliveryAdapter } from '../lib/saveFile';
 import { todayISO } from '../lib/format';
@@ -119,7 +119,20 @@ export async function exportEmergencyBackup(opts: {
     } catch {
       /* tetap lanjut dengan isi localStorage yang ada */
     }
-    const payload = buildEmergencyBackupPayload(opts.storage ?? localStorage);
+    const defaultStorage: Pick<Storage, 'getItem'> = {
+      getItem: (key) => {
+        if (key === 'neraca.data') {
+          const fromMem = readRawDataStorage();
+          if (fromMem !== null) return fromMem;
+        }
+        try {
+          return localStorage.getItem(key);
+        } catch {
+          return null;
+        }
+      },
+    };
+    const payload = buildEmergencyBackupPayload(opts.storage ?? defaultStorage);
     if (!payload) {
       notify('Tidak ada data tersimpan yang dapat dicadangkan.');
       return null;

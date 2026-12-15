@@ -1,6 +1,7 @@
 package com.keuanganku.app;
 
 import android.os.Bundle;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 import androidx.activity.EdgeToEdge;
 import androidx.activity.OnBackPressedCallback;
@@ -29,6 +30,20 @@ public class MainActivity extends BridgeActivity {
         WebView webView = getBridge() != null ? getBridge().getWebView() : null;
         if (webView != null) {
             webView.setBackgroundColor(bg);
+            webView.addJavascriptInterface(
+                new Object() {
+                    @JavascriptInterface
+                    public void setDark(boolean dark) {
+                        int color = dark ? 0xFF0B0C0A : 0xFFF5F5F7;
+                        runOnUiThread(() -> {
+                            getWindow().getDecorView().setBackgroundColor(color);
+                            WebView w = getBridge() != null ? getBridge().getWebView() : null;
+                            if (w != null) w.setBackgroundColor(color);
+                        });
+                    }
+                },
+                "__nativeTheme"
+            );
             // Ukuran huruf mengikuti pengaturan HP, tetapi dibatasi 130% agar tata letak ber-tinggi tetap
             // tidak pecah. fontScale tidak tercantum di configChanges manifest, jadi activity dibuat ulang
             // (dan nilai ini dihitung ulang) setiap kali pengguna mengubah ukuran huruf sistem.

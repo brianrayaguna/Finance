@@ -281,10 +281,10 @@ export function depreciationSchedule(asset: FixedAsset): DepRow[] {
       const ddb = round2((annual * m) / 12) - round2((annual * (m - 1)) / 12);
       const sl = (book - residual) / left;
       dep = k === life ? book - residual : Math.max(ddb, sl);
-      if (book - dep < residual) dep = book - residual;
     } else {
       dep = k === life ? base - acc : monthlySL;
     }
+    if (book - dep < residual) dep = book - residual;
     dep = round2(Math.max(0, dep));
     if (dep <= 0) break;
     acc = round2(acc + dep);
@@ -406,6 +406,7 @@ export function stockEntries(
   let description = '';
 
   if (move.type === 'in' || (move.type === 'adjust' && signed > 0)) {
+    if (move.type === 'in' && move.payableTxId && ctx.txById.has(move.payableTxId)) return null;
     const value = round2(Math.abs(signed) * round2(Math.max(0, move.unitCost ?? 0)));
     if (!(value > 0)) return null;
     lines.push(D(inv, value, 'O', name));

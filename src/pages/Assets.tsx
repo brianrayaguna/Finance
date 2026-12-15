@@ -32,7 +32,10 @@ export default function Assets() {
           const acc = future ? 0 : accumulatedAt(a, disposedByToday ? stop! : today);
           const book = future ? 0 : round2(a.cost - acc);
           const fully = a.depreciable !== false && !future && book - a.residualValue <= 0.005;
-          const monthDep = future || disposedByToday ? 0 : depreciationSchedule(a).find((r) => r.period === today.slice(0, 7))?.amount ?? 0;
+          const monthDep =
+            future || disposedByToday
+              ? 0
+              : depreciationSchedule(a).find((r) => r.period === today.slice(0, 7) && (!stop || r.date < stop))?.amount ?? 0;
           return { a, acc, book, fully, future, disposed: disposedByToday, scheduledDisposal, monthDep, account: b.acc.get(a.accountId) };
         })
         .sort((x, y) => (x.a.acquisitionDate < y.a.acquisitionDate ? 1 : -1)),

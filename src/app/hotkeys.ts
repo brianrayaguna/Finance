@@ -23,13 +23,14 @@ export function useGlobalHotkeys() {
         ui.setPalette(!ui.palette);
         return;
       }
-      if (layerCount() > 0) return;
       if (mod && (k === 'b' || k === '\\') && !e.shiftKey && !e.altKey) {
+        if (layerCount() > 0 && !ui.mobileNav) return;
         e.preventDefault();
         if (currentWindowClass() !== 'expanded') ui.setMobileNav(!ui.mobileNav);
         else prefs.set({ sidebarCollapsed: !prefs.sidebarCollapsed });
         return;
       }
+      if (layerCount() > 0) return;
       // ⌘, / Ctrl , — konvensi aplikasi desktop untuk membuka pengaturan
       if (mod && k === ',' && !e.shiftKey && !e.altKey) {
         e.preventDefault();

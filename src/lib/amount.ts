@@ -1,4 +1,5 @@
 /* Amount input engine: live thousand separators, decimal comma, inline arithmetic. */
+import { round2 } from './format';
 
 function groupThousands(intDigits: string): string {
   const clean = intDigits.replace(/^0+(?=\d)/, '');
@@ -113,8 +114,8 @@ export function evaluateAmount(display: string): number | null {
     return error ? null : v;
   };
   const v = expr();
-  if (error || v === null || i < src.length || !Number.isFinite(v)) return null;
-  return Math.round(v * 100) / 100;
+  if (error || v === null || i < src.length || !Number.isFinite(v) || Math.abs(v) >= 1e15) return null;
+  return round2(v);
 }
 
 /** Number → display string for the input ("1.250.000" / "1.250,5"). */
@@ -144,7 +145,7 @@ export function caretFromCount(s: string, count: number): number {
  * Mengembalikan null bila tidak dikenali (biarkan perilaku tempel bawaan).
  */
 export function normalizePasted(raw: string): string | null {
-  const t = raw.replace(/\s|rp\.?|idr/gi, '');
+  const t = raw.replace(/[\u2212\u2013\u2014]/g, '-').replace(/\s|rp\.?|idr/gi, '');
   if (!t) return null;
   const toIdDecimal = (intPart: string, decPart?: string) => (decPart ? `${intPart},${decPart.slice(0, 2)}` : intPart);
   const enGrouped = t.match(/^(-?\d{1,3}(?:,\d{3})+)(?:\.(\d+))?$/);

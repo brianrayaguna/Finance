@@ -74,6 +74,7 @@ export function addTxTo(s: AppData, input: TxInput): { data: AppData; tx: Transa
 
 export function updateTxIn(s: AppData, id: string, patch: Partial<Transaction>): AppData {
   let profile = s.profile;
+  let updated: Transaction | undefined;
   const transactions = mapById(s.transactions, id, (t) => {
     const merged: Transaction = { ...t, ...patch, updatedAt: Date.now() };
     const nextPre = refPrefix(merged);
@@ -82,12 +83,21 @@ export function updateTxIn(s: AppData, id: string, patch: Partial<Transaction>):
       merged.ref = next.ref;
       profile = next.profile;
     }
-    return cleanTx(merged);
+    updated = cleanTx(merged);
+    return updated;
   });
-  return { ...s, profile, transactions };
+  let stockMoves = s.stockMoves;
+  if (updated && stockMoves.some((m) => m.saleTxId === id)) {
+    const nextTx = updated;
+    stockMoves =
+      nextTx.type === 'income'
+        ? stockMoves.map((m) => (m.saleTxId === id ? { ...m, date: nextTx.date, note: `Penjualan ${nextTx.ref}` } : m))
+        : stockMoves.filter((m) => m.saleTxId !== id);
+  }
+  return { ...s, profile, transactions, stockMoves };
 }
 
-/** Menghapus transaksi beserta turunannya (pembayaran hutang/piutang), anggaran hutang, dan mutasi stok terikat penjualan. */
+/** Menghapus transaksi beserta turunannya (pembayaran hutang/piutang), anggaran hutang, dan mutasi stok terikat penjualan/hutang. */
 export function deleteTxsFrom(s: AppData, ids: string[]): AppData {
   const all = new Set(ids);
   for (const t of s.transactions) if (t.parentId && all.has(t.parentId)) all.add(t.id);
@@ -95,7 +105,7 @@ export function deleteTxsFrom(s: AppData, ids: string[]): AppData {
     ...s,
     transactions: s.transactions.filter((t) => !all.has(t.id)),
     budgets: s.budgets.filter((b) => !(budgetKind(b) === 'debt' && b.debtId && all.has(b.debtId))),
-    stockMoves: s.stockMoves.filter((m) => !m.saleTxId || !all.has(m.saleTxId)),
+    stockMoves: s.stockMoves.filter((m) => (!m.saleTxId || !all.has(m.saleTxId)) && (!m.payableTxId || !all.has(m.payableTxId))),
   };
 }
 
@@ -136,9 +146,11 @@ export function canDuplicateTransaction(t: Pick<Transaction, 'type'>): boolean {
 /* ───────── Akun & dompet ───────── */
 
 function patchAccountRecord(a: Account, patch: Partial<Account>): Account {
-  const subtype = patch.subtype && SUBTYPE_META[patch.subtype] ? patch.subtype : a.subtype;
-  const type = patch.subtype && SUBTYPE_META[patch.subtype] ? SUBTYPE_META[patch.subtype].type : (patch.type ?? a.type);
-  return { ...a, ...patch, subtype, type };
+  const lockedType = a.system || SYSTEM_IDS.has(a.id);
+  const validSub = !lockedType && typeof patch.subtype === 'string' && Object.hasOwn(SUBTYPE_META, patch.subtype);
+  const subtype = validSub ? patch.subtype! : a.subtype;
+  const type = lockedType ? a.type : SUBTYPE_META[subtype].type;
+  return { ...a, ...patch, subtype, type, system: a.system };
 }
 
 export function addAccountTo(s: AppData, input: Omit<Account, 'id' | 'code' | 'createdAt'> & { code?: string }): { data: AppData; account: Account } {
@@ -285,6 +297,7 @@ export function upsertBudgetIn(s: AppData, target: string | BudgetTarget, amount
   const spec: BudgetTarget = typeof target === 'string' ? { kind: 'expense', categoryId: target } : target;
   const key = budgetTargetKey(spec);
   const amt = round2(amount);
+  if (!Number.isFinite(amt) || (!opts && !(amt > 0)) || (opts && amt < 0)) return s;
   const mine = (b: Budget) => budgetTargetKey(b) === key;
   const budgets = opts
     ? applyScopedBudget(s.budgets, mine, spec, amt, opts, false)

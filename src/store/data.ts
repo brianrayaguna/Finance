@@ -39,12 +39,15 @@ interface CommitOpts {
   force?: boolean;
 }
 
+type HistoryStepResult = { status: 'ok'; label: string } | { status: 'empty' | 'locked' };
+
 interface DataState {
   data: AppData;
   past: Snapshot[];
   future: Snapshot[];
   lastId: string | null;
   commit: (label: string, fn: (d: AppData) => AppData, opts?: CommitOpts) => string;
+  stepHistory: (dir: 'undo' | 'redo') => HistoryStepResult;
   undo: () => string | null;
   redo: () => string | null;
   canUndoId: (id: string) => boolean;
@@ -52,12 +55,29 @@ interface DataState {
 
 const HISTORY = 80;
 
-const safeStorage = createSafeJsonStorage<Pick<DataState, 'data'>>('neraca.data', () => {
-  toast('Penyimpanan lokal penuh', {
-    tone: 'danger',
-    detail: 'Ekspor cadangan JSON di Pengaturan agar perubahan tidak hilang saat tab ditutup.',
-  });
-});
+let lastCorruptRaw: string | null = null;
+
+const safeStorage = createSafeJsonStorage<Pick<DataState, 'data'>>(
+  'neraca.data',
+  () => {
+    toast('Penyimpanan lokal penuh', {
+      tone: 'danger',
+      detail: 'Ekspor cadangan JSON di Pengaturan agar perubahan tidak hilang saat tab ditutup.',
+    });
+  },
+  (_key, raw) => {
+    lastCorruptRaw = raw;
+    queueMicrotask(() =>
+      toast('Data buku tidak dapat dimuat penuh', {
+        tone: 'danger',
+        detail: 'Coba pulihkan dari berkas cadangan atau ekspor cadangan darurat di Pengaturan › Data & cadangan.',
+        duration: 8000,
+      }),
+    );
+  },
+);
+
+export const readRawDataStorage = (): string | null => safeStorage.readRaw('neraca.data') ?? lastCorruptRaw;
 
 const dataStorage = deferStorage(safeStorage);
 export const flushDataStorage = () => dataStorage.flush();
@@ -80,7 +100,7 @@ export const useData = create<DataState>()(
         const id = uid('h');
         const prev = get().data;
         const next = fn(prev);
-        if (next === prev) return id;
+        if (next === prev) return '';
         const blocked = opts?.force ? [] : lockViolations(prev, next);
         if (blocked.length) {
           const lock = formatDate(prev.profile.lockDate ?? '', 'long');
@@ -95,29 +115,44 @@ export const useData = create<DataState>()(
         set((s) => ({ data: next, past: [...s.past, { id, label, data: prev }].slice(-HISTORY), future: [], lastId: id }));
         return id;
       },
-      undo: () => {
+      stepHistory: (dir) => {
         const { past, data, future } = get();
-        const snap = past[past.length - 1];
-        if (!snap) return null;
-        set({
-          data: snap.data,
-          past: past.slice(0, -1),
-          future: [{ id: snap.id, label: snap.label, data }, ...future].slice(0, HISTORY),
-          lastId: past[past.length - 2]?.id ?? null,
-        });
-        return snap.label;
+        const isUndo = dir === 'undo';
+        const snap = isUndo ? past[past.length - 1] : future[0];
+        if (!snap) return { status: 'empty' };
+        if (data.profile.lockDate && (snap.data.profile.lockDate !== data.profile.lockDate || lockViolations(data, snap.data).length > 0)) {
+          const lock = formatDate(data.profile.lockDate, 'long');
+          toast(`Periode sampai ${lock} sudah dikunci`, {
+            tone: 'danger',
+            detail: `Tindakan ini tidak dapat ${isUndo ? 'diurungkan' : 'diulangi'} selama periode dikunci. Buka kunci di Pengaturan › Profil & buku.`,
+            duration: 6000,
+          });
+          return { status: 'locked' };
+        }
+        if (isUndo) {
+          set({
+            data: snap.data,
+            past: past.slice(0, -1),
+            future: [{ id: snap.id, label: snap.label, data }, ...future].slice(0, HISTORY),
+            lastId: past[past.length - 2]?.id ?? null,
+          });
+        } else {
+          set({
+            data: snap.data,
+            future: future.slice(1),
+            past: [...past, { id: snap.id, label: snap.label, data }].slice(-HISTORY),
+            lastId: snap.id,
+          });
+        }
+        return { status: 'ok', label: snap.label };
+      },
+      undo: () => {
+        const res = get().stepHistory('undo');
+        return res.status === 'ok' ? res.label : null;
       },
       redo: () => {
-        const { past, data, future } = get();
-        const snap = future[0];
-        if (!snap) return null;
-        set({
-          data: snap.data,
-          future: future.slice(1),
-          past: [...past, { id: snap.id, label: snap.label, data }].slice(-HISTORY),
-          lastId: snap.id,
-        });
-        return snap.label;
+        const res = get().stepHistory('redo');
+        return res.status === 'ok' ? res.label : null;
       },
       canUndoId: (id) => get().past[get().past.length - 1]?.id === id,
     }),
@@ -183,7 +218,8 @@ export function duplicateTransaction(id: string, date = todayISO()) {
   if (!src || !book.canDuplicateTransaction(src)) return null;
   const { id: _i, ref: _r, createdAt: _c, updatedAt: _u, ...rest } = src;
   void _i; void _r; void _c; void _u;
-  const r = addTransaction({ ...rest, date }, 'Duplikat transaksi');
+  const dueDate = rest.dueDate && rest.dueDate >= date ? rest.dueDate : undefined;
+  const r = addTransaction({ ...rest, date, dueDate }, 'Duplikat transaksi');
   return r.historyId ? r : null;
 }
 
@@ -231,7 +267,7 @@ export const updatePurchaseOrder = (id: string, patch: Partial<PurchaseOrder>, l
 export const deletePurchaseOrder = (id: string) => commit('Hapus pesanan pembelian', (s) => stockMut.deletePurchaseOrderFrom(s, id));
 export const receivePurchaseOrder = (
   poId: string,
-  receipts: { itemId: string; qty: number }[],
+  receipts: { itemId: string; qty: number; lineIndex?: number }[],
   opts: { date: string; funding: StockMove['funding']; walletAccountId?: string; payableAccountId?: string },
 ) => commitIf('Terima pesanan pembelian', (s) => stockMut.receivePurchaseOrderIn(s, poId, receipts, opts));
 

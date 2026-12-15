@@ -174,9 +174,29 @@ export default function Transactions() {
   useEffect(() => {
     setLimit(PAGE);
     setSelected(new Set());
+    anchorIdx.current = null;
   }, [q, kind, period, account, category, debtPayFilter, parentFilter]);
 
+  useEffect(() => {
+    setSelected((prev) => {
+      if (prev.size === 0) return prev;
+      let changed = false;
+      const next = new Set<string>();
+      for (const id of prev) {
+        if (txById.has(id)) next.add(id);
+        else changed = true;
+      }
+      return changed ? next : prev;
+    });
+  }, [txById]);
+
   const visible = filtered.slice(0, limit);
+
+  useEffect(() => {
+    if (anchorIdx.current !== null && anchorIdx.current >= visible.length) {
+      anchorIdx.current = null;
+    }
+  }, [visible.length]);
 
   const summary = useMemo(() => {
     let inc = 0;
@@ -187,7 +207,7 @@ export default function Transactions() {
       const f = txFlow(t, b.acc);
       inc += f.inc;
       exp += f.exp;
-      if (t.type === 'expense') {
+      if (t.type === 'expense' && b.acc.get(t.categoryId ?? '')?.type !== 'revenue') {
         spend += t.amount;
         spendN++;
       }
@@ -220,11 +240,15 @@ export default function Transactions() {
   const toggle = useCallback(
     (id: string, e?: React.MouseEvent) => {
       const idx = visible.findIndex((t) => t.id === id);
+      if (idx < 0) return;
       setSelected((prev) => {
         const next = new Set(prev);
-        if (e?.shiftKey && anchorIdx.current !== null) {
+        if (e?.shiftKey && anchorIdx.current !== null && anchorIdx.current >= 0 && anchorIdx.current < visible.length) {
           const [a, c] = [Math.min(anchorIdx.current, idx), Math.max(anchorIdx.current, idx)];
-          for (let i = a; i <= c; i++) next.add(visible[i].id);
+          for (let i = a; i <= c; i++) {
+            const row = visible[i];
+            if (row) next.add(row.id);
+          }
         } else if (next.has(id)) next.delete(id);
         else next.add(id);
         return next;

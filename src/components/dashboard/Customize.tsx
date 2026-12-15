@@ -264,6 +264,7 @@ export function GallerySheet({
   open,
   onClose,
   layout,
+  offWidgets,
   update,
   onAdded,
   onPreset,
@@ -272,12 +273,14 @@ export function GallerySheet({
   open: boolean;
   onClose: () => void;
   layout: DashLayout;
+  offWidgets?: Set<string>;
   update: LayoutUpdate;
   onAdded: (id: WidgetId) => void;
   onPreset: (id: PresetId) => void;
   onReset: () => void;
 }) {
-  const shown = new Set(layout.order);
+  const availableIds = (Object.keys(WIDGETS) as WidgetId[]).filter((id) => !offWidgets?.has(id));
+  const shown = new Set(layout.order.filter((id) => !offWidgets?.has(id)));
   return (
     <Sheet open={open} onClose={onClose} width={460} ariaLabel="Galeri panel">
       <div className="gal">
@@ -286,7 +289,7 @@ export function GallerySheet({
           <div className="grow">
             <div className="modal-title">Panel & tata letak</div>
             <div className="muted fs-sm">
-              {layout.order.length} dari {Object.keys(WIDGETS).length} panel ditampilkan
+              {shown.size} dari {availableIds.length} panel ditampilkan
             </div>
           </div>
           <button type="button" className="close-btn" onClick={onClose} aria-label="Tutup">
@@ -306,12 +309,13 @@ export function GallerySheet({
               </button>
             ))}
           </div>
-          {GROUPS.map((g) => (
-            <div key={g} className="gal-group">
-              <div className="label-caps">{g}</div>
-              {(Object.keys(WIDGETS) as WidgetId[])
-                .filter((id) => WIDGETS[id].group === g)
-                .map((id) => {
+          {GROUPS.map((g) => {
+            const items = availableIds.filter((id) => WIDGETS[id].group === g);
+            if (!items.length) return null;
+            return (
+              <div key={g} className="gal-group">
+                <div className="label-caps">{g}</div>
+                {items.map((id) => {
                   const m = WIDGETS[id];
                   const on = shown.has(id);
                   return (
@@ -341,8 +345,9 @@ export function GallerySheet({
                     </div>
                   );
                 })}
-            </div>
-          ))}
+              </div>
+            );
+          })}
         </div>
         <div className="gal-foot">
           <Button variant="ghost" icon={RotateCcw} onClick={onReset}>

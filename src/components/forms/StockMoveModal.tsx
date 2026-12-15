@@ -68,14 +68,16 @@ export function StockMoveModal({
   const qtyRef = useRef<HTMLInputElement>(null);
 
   const isIn = type === 'in';
+  const needsUnitCost = isIn || (type === 'adjust' && adjustSign === 1);
   useEffect(() => {
-    if (isIn && selected?.costPrice != null && selected.costPrice > 0) setUnitCost(selected.costPrice);
-  }, [selected, isIn]);
+    if (!needsUnitCost) return;
+    setUnitCost(selected?.costPrice && selected.costPrice > 0 ? selected.costPrice : null);
+  }, [selected?.id, selected?.costPrice, needsUnitCost]);
 
   const errs = {
     item: !item ? 'Pilih barang' : null,
     qty: !qty || qty <= 0 ? 'Qty harus > 0' : null,
-    cost: isIn && funding !== 'none' && !(unitCost && unitCost > 0) ? 'Harga satuan wajib' : null,
+    cost: ((isIn && funding !== 'none') || (type === 'adjust' && adjustSign === 1)) && !(unitCost && unitCost > 0) ? 'Harga satuan wajib' : null,
     date: isLocked(date, lockDate) ? `Periode sampai ${formatDate(lockDate!)} sudah dikunci` : null,
     transfer: type === 'transfer' && (!toLocationId || toLocationId === locationId) ? 'Pilih lokasi tujuan berbeda' : null,
   };
@@ -107,7 +109,8 @@ export function StockMoveModal({
       note: note.trim() || undefined,
     };
     const { historyId } = addStockMove(payload);
-    if (historyId) notify(`${MODES.find((m) => m.value === type)?.label ?? 'Mutasi'} stok`, historyId);
+    if (!historyId) return;
+    notify(`${MODES.find((m) => m.value === type)?.label ?? 'Mutasi'} stok`, historyId);
     if (mode === 'new') resetForm();
     else onClose();
   };

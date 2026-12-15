@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { Plus, Trash2 } from '../../lib/glyphs';
 import { SYS } from '../../accounting/coa';
+import { isLocked } from '../../accounting/lock';
 import { DEFAULT_LOCATION_ID, poLineRemaining } from '../../accounting/stock';
 import type { PurchaseOrder, StockFunding } from '../../accounting/types';
-import { uid } from '../../lib/format';
+import { addDays, formatDate, uid } from '../../lib/format';
 import { addPurchaseOrder, receivePurchaseOrder, useData } from '../../store/data';
 import { notify } from '../../store/history';
 import { useToday } from '../../hooks/useApp';
@@ -45,10 +46,9 @@ export function StockPoModal({ onClose }: { onClose: () => void }) {
 
   const submit = () => {
     setTried(true);
-    const clean = lines
-      .filter((l) => l.itemId && l.qty && l.qty > 0 && l.unitCost && l.unitCost > 0)
-      .map((l) => ({ itemId: l.itemId, qty: l.qty!, unitCost: l.unitCost!, receivedQty: 0 }));
-    if (!clean.length) return;
+    const valid = (l: PoLineDraft) => !!l.itemId && !!l.qty && l.qty > 0 && !!l.unitCost && l.unitCost > 0;
+    if (!lines.length || !lines.every(valid)) return;
+    const clean = lines.map((l) => ({ itemId: l.itemId, qty: l.qty!, unitCost: l.unitCost!, receivedQty: 0 }));
     const { historyId } = addPurchaseOrder({
       date,
       supplier: supplier.trim() || undefined,
@@ -56,7 +56,8 @@ export function StockPoModal({ onClose }: { onClose: () => void }) {
       locationId,
       lines: clean,
     });
-    if (historyId) notify('PO dibuat', historyId);
+    if (!historyId) return;
+    notify('PO dibuat', historyId);
     onClose();
   };
 
@@ -107,32 +108,41 @@ export function StockReceiveModal({ po, onClose }: { po: PurchaseOrder; onClose:
   const today = useToday();
   const wallets = useWalletOptions(false);
   const data = useData((s) => s.data);
+  const lockDate = data.profile.lockDate;
+  const minDate = lockDate ? addDays(lockDate, 1) : undefined;
   const [date, setDate] = useState(today);
   const [funding, setFunding] = useState<StockFunding>('wallet');
   const [wallet, setWallet] = useState(wallets[0]?.value ?? SYS.cash);
-  const [qtys, setQtys] = useState<Record<string, number | null>>(() =>
-    Object.fromEntries(po.lines.map((l) => [l.itemId, poLineRemaining(l) || null])),
+  const [tried, setTried] = useState(false);
+  const [qtys, setQtys] = useState<Record<number, number | null>>(() =>
+    Object.fromEntries(po.lines.map((l, i) => [i, poLineRemaining(l) || null])),
   );
 
+  const dateErr = isLocked(date, lockDate) ? `Periode sampai ${formatDate(lockDate!)} sudah dikunci` : null;
+
   const submit = () => {
+    setTried(true);
+    if (dateErr) return;
     const receipts = po.lines
-      .map((l) => ({ itemId: l.itemId, qty: qtys[l.itemId] ?? 0 }))
+      .map((l, i) => ({ itemId: l.itemId, qty: qtys[i] ?? 0, lineIndex: i }))
       .filter((r) => r.qty > 0);
+    if (!receipts.length) return;
     const hid = receivePurchaseOrder(po.id, receipts, {
       date,
       funding,
       walletAccountId: funding === 'wallet' ? wallet : undefined,
       payableAccountId: funding === 'payable' ? SYS.payable : undefined,
     });
-    if (hid) notify('Barang diterima', hid);
+    if (!hid) return;
+    notify('Barang diterima', hid);
     onClose();
   };
 
   return (
     <Modal open title={`Terima ${po.ref}`} onClose={onClose} size="md" onSubmit={submit} submitLabel="Terima">
       <div className="tx-grid mt-1">
-        <Field label="Tanggal terima">
-          <DatePicker value={date} onChange={setDate} />
+        <Field label="Tanggal terima" error={tried && dateErr}>
+          <DatePicker value={date} onChange={setDate} min={minDate} invalid={tried && !!dateErr} />
         </Field>
         <Field label="Pembayaran">
           <Segmented block size="sm" value={funding} onChange={setFunding} options={STOCK_FUNDING_OPTIONS} />
@@ -142,12 +152,12 @@ export function StockReceiveModal({ po, onClose }: { po: PurchaseOrder; onClose:
             <Select value={wallet} onChange={setWallet} options={wallets} />
           </Field>
         )}
-        {po.lines.map((l) => {
+        {po.lines.map((l, i) => {
           const it = data.stockItems.find((x) => x.id === l.itemId);
           const remain = poLineRemaining(l);
           return (
-            <Field key={l.itemId} label={`${it?.name ?? l.itemId} (sisa ${remain})`} className="span-2">
-              <AmountInput variant="inline" value={qtys[l.itemId] ?? null} onChange={(v) => setQtys((s) => ({ ...s, [l.itemId]: v }))} />
+            <Field key={`${l.itemId}-${i}`} label={`${it?.name ?? l.itemId} (sisa ${remain})`} className="span-2">
+              <AmountInput variant="inline" prefix="" value={qtys[i] ?? null} onChange={(v) => setQtys((s) => ({ ...s, [i]: v }))} />
             </Field>
           );
         })}

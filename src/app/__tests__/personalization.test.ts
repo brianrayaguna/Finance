@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { defaultLayout, moveWidget, packSpans, presetLayout, sanitizeLayout, sizeOf, stepWidget, PRESETS, type WidgetId } from '../dashboardLayout';
 import { monthMatrix, weekDays, dayIndex } from '../../lib/week';
 import { trimSeries } from '../../components/dashboard/common';
-import { buildNav, defaultNavPrefs, sanitizeNavPrefs, SIMPLE_HIDDEN } from '../nav';
+import { buildNav, defaultNavPrefs, resolveTabBar, sanitizeNavPrefs, SIMPLE_HIDDEN } from '../nav';
 import { sanitizePrefs } from '../../store/ui';
 import { emptyData, normalizeData } from '../../store/data';
 import { buildSampleData } from '../../store/sample';
@@ -112,6 +112,12 @@ describe('navigasi', () => {
     expect(bad.tabBar[0]).toBe('/');
     expect(bad.tabBar[1]).toBe('/persediaan');
     expect(bad.disabledModules).toEqual(['stock']);
+  });
+
+  it('resolveTabBar mengembalikan rute Transaksi utama bukan alias kalender', () => {
+    const tabs = resolveTabBar(defaultNavPrefs());
+    expect(tabs.map((t) => t.to)).toEqual(['/', '/transaksi', '/dompet', '/laporan']);
+    expect(tabs[1].label).toBe('Transaksi');
   });
 });
 

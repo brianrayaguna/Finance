@@ -1,10 +1,12 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { addTransaction, canDuplicateTransaction, deleteTransactions, duplicateTransaction, emptyData, normalizeData, replaceData, updateAsset, updateProfile, updateTransaction, useData } from '../../store/data';
+import { buildSampleData } from '../../store/sample';
 import { SYS } from '../coa';
 import { buildJournal, entryTotals } from '../engine';
 import { checkIntegrity } from '../integrity';
 import { isLocked, lockViolations } from '../lock';
 import { balancesAt, bal, getBooks } from '../reports';
+import { addStockItemTo, addStockMoveTo, updateStockItemIn } from '../stockMutations';
 import type { Account, AppData, FixedAsset, Transaction } from '../types';
 import { addMonths, compactNumber, round2, startOfMonth, todayISO } from '../../lib/format';
 
@@ -223,5 +225,63 @@ describe('pemeriksaan integritas tambahan', () => {
     const e = base();
     e.transactions.push({ ...tx(one), createdAt: 5_000_000_000 }, { ...tx({ ...one, time: '16:40' }), createdAt: 5_000_020_000 });
     expect(checkIntegrity(e).some((i) => i.code === 'possible-duplicate')).toBe(false);
+  });
+
+  it('lockViolations menolak perubahan akun persediaan/HPP barang yang punya mutasi di periode terkunci', () => {
+    let d = base();
+    const { data: d1, item } = addStockItemTo(d, {
+      sku: 'S1',
+      name: 'Barang',
+      unit: 'pcs',
+      minQty: 0,
+      inventoryAccountId: SYS.inventory,
+      cogsAccountId: SYS.cogs,
+    });
+    const { data: d2 } = addStockMoveTo(d1, {
+      date: '2025-06-10',
+      type: 'in',
+      itemId: item.id,
+      locationId: 'loc-main',
+      qty: 5,
+      unitCost: 10_000,
+      funding: 'wallet',
+      walletAccountId: SYS.cash,
+    });
+    d = { ...d2, profile: { ...d2.profile, lockDate: '2025-06-30' } };
+    const next = updateStockItemIn(d, item.id, { cogsAccountId: 'acc-food' });
+    expect(lockViolations(d, next).length).toBeGreaterThan(0);
+  });
+
+  it('undo tidak dapat membypass kunci periode aktif', () => {
+    const start = base();
+    useData.setState({ data: start, past: [], future: [], lastId: null });
+    addTransaction({ type: 'expense', date: '2025-06-10', amount: 50_000, accountId: BANK, categoryId: 'acc-food', description: 'Kopi' });
+    updateProfile({ lockDate: '2025-06-30' });
+    expect(useData.getState().undo()).toBeNull();
+    expect(useData.getState().data.profile.lockDate).toBe('2025-06-30');
+    expect(useData.getState().data.transactions).toHaveLength(start.transactions.length + 1);
+  });
+
+  it('buildSampleData membersihkan lockDate dan refSeq dari profil sebelumnya', () => {
+    const sample = buildSampleData({ ...emptyData().profile, lockDate: '2026-01-31', refSeq: { 'BKK/2026/01': 99 } });
+    expect(sample.profile.lockDate).toBeUndefined();
+    expect(sample.profile.refSeq).toBeUndefined();
+  });
+
+  it('duplicateTransaction mengosongkan dueDate bila mendahului tanggal tujuan duplikat', () => {
+    useData.setState({ data: base(), past: [], future: [], lastId: null });
+    const { tx: debt } = addTransaction({
+      type: 'payable_new',
+      date: '2025-01-01',
+      dueDate: '2025-01-15',
+      amount: 500_000,
+      accountId: BANK,
+      contact: 'Rina',
+      counter: 'wallet',
+      description: 'Pinjam',
+    });
+    const dup = duplicateTransaction(debt.id, '2025-06-01');
+    expect(dup).not.toBeNull();
+    expect(dup!.tx.dueDate).toBeUndefined();
   });
 });

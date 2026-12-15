@@ -26,6 +26,7 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
 import java.io.File;
+import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.io.OutputStream;
 
@@ -152,9 +153,22 @@ public class FileSaverPlugin extends Plugin {
     private JSObject saveToTree(Uri tree, String label, String name, String mime, byte[] bytes) throws Exception {
         ContentResolver cr = getContext().getContentResolver();
         Uri parent = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree));
-        Uri file = DocumentsContract.createDocument(cr, parent, mime, name);
-        if (file == null) throw new Exception("folder menolak berkas baru");
-        write(cr, file, bytes);
+        Uri file;
+        try {
+            file = DocumentsContract.createDocument(cr, parent, mime, name);
+        } catch (FileNotFoundException e) {
+            throw new SecurityException("Folder pilihan sudah tidak tersedia", e);
+        }
+        if (file == null) throw new SecurityException("Folder pilihan menolak berkas baru");
+        try {
+            write(cr, file, bytes);
+        } catch (Exception e) {
+            try {
+                DocumentsContract.deleteDocument(cr, file);
+            } catch (Exception ignored) {
+            }
+            throw e;
+        }
         String base = label != null && !label.isEmpty() ? label : treeLabel(tree);
         return result(file, base + "/" + displayName(file, name));
     }
@@ -187,7 +201,7 @@ public class FileSaverPlugin extends Plugin {
         File f = unique(dir, name);
         String dirCanonical = dir.getCanonicalPath() + File.separator;
         if (!f.getCanonicalPath().startsWith(dirCanonical)) {
-            throw new SecurityException("Jalur berkas tidak sah");
+            throw new IllegalArgumentException("Jalur berkas tidak sah");
         }
         try (OutputStream out = new FileOutputStream(f)) {
             out.write(bytes);

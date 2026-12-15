@@ -73,6 +73,31 @@ describe('pure transaction-entry rules', () => {
     expect(findDuplicateTx(book, dupDraft)).not.toBeNull();
   });
 
+  it('detects overdraft when lowering an edited income and validates stockQty when a stock item is selected', () => {
+    let book = emptyData();
+    const { data: d1, tx: inc } = addTxTo(book, {
+      type: 'income',
+      date: '2026-03-01',
+      amount: 10_000_000,
+      accountId: SYS.cash,
+      categoryId: 'acc-salary',
+      description: 'Gaji',
+    });
+    book = addTxTo(d1, { type: 'expense', date: '2026-03-02', amount: 9_000_000, accountId: SYS.cash, categoryId: 'acc-food', description: 'Sewa' }).data;
+    const lowered = initTxDraft(book, inc);
+    lowered.amount = 5_000_000;
+    const preview = journalizeTx({ ...draftToTx(lowered), id: inc.id, ref: inc.ref, createdAt: inc.createdAt, updatedAt: inc.updatedAt }, makeCtx(book));
+    const warn = checkOverdraftWarning(book, preview, inc);
+    expect(warn).not.toBeNull();
+    expect(warn!.after).toBe(-4_000_000);
+
+    const stockSale = initTxDraft(book, undefined, { type: 'income', date: '2026-03-03', amount: 50_000, accountId: SYS.cash, categoryId: 'acc-business' });
+    stockSale.stockItemId = 'stk-1';
+    stockSale.stockQty = 0;
+    const errs = validateTxDraft(stockSale, { debt: null, remainingForEdit: 0, editingSettled: 0, firstPayment: '', lockedEdit: false });
+    expect(errs.stockQty).toBeTruthy();
+  });
+
   it('derives form field visibility cleanly via txFormLayout', () => {
     expect(txFormLayout({ mode: 'income', sub: 'new', counter: 'wallet', refund: false })).toMatchObject({
       isFlow: true,

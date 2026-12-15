@@ -35,7 +35,8 @@ export function budgetMonthScope(b: Pick<Budget, 'from' | 'month'>): { month: st
 }
 
 const STOCK_MOVE_PREFIX: Record<StockMove['type'], string> = { in: 'STM', out: 'STK', adjust: 'STO', transfer: 'STT' };
-export const stockMovePrefix = (type: StockMove['type']): string => STOCK_MOVE_PREFIX[type] ?? 'ST';
+export const stockMovePrefix = (type: StockMove['type']): string =>
+  Object.hasOwn(STOCK_MOVE_PREFIX, type) ? STOCK_MOVE_PREFIX[type] : 'ST';
 
 /** Nominal jurnal manual = total debit barisnya (selalu diturunkan, tidak pernah diisi tangan). */
 export function journalAmount(lines: Transaction['lines']): number {
@@ -49,7 +50,7 @@ const FALLBACK_SUBTYPE: Record<string, AccountSubtype> = {
   expense: 'other_expense',
 };
 const fallbackSubtype = (type: unknown): AccountSubtype =>
-  typeof type === 'string' && type in FALLBACK_SUBTYPE ? FALLBACK_SUBTYPE[type] : 'other_current_asset';
+  typeof type === 'string' && Object.hasOwn(FALLBACK_SUBTYPE, type) ? FALLBACK_SUBTYPE[type] : 'other_current_asset';
 
 const MOVE_TYPES = new Set<string>(['in', 'out', 'adjust', 'transfer']);
 const FUNDINGS = new Set<string>(['wallet', 'payable', 'opening', 'none']);
@@ -127,7 +128,7 @@ export function normalizeData(input: AppData): AppData {
 
   const accounts: Account[] = entities<Account>(d.accounts).map((a) => {
     const seed = seeds.get(a.id);
-    const subtype = SUBTYPE_META[a.subtype] ? a.subtype : seed?.subtype ?? fallbackSubtype(a.type);
+    const subtype = typeof a.subtype === 'string' && Object.hasOwn(SUBTYPE_META, a.subtype) ? a.subtype : seed?.subtype ?? fallbackSubtype(a.type);
     return {
       ...a,
       subtype,
@@ -144,7 +145,7 @@ export function normalizeData(input: AppData): AppData {
   for (const a of defaults) if (a.system && !have.has(a.id)) accounts.push(a);
   for (const a of accounts) if (!a.code) a.code = nextCode(accounts, a.subtype);
 
-  const transactions: Transaction[] = entities<Transaction>(d.transactions, (t) => t.type in TX_META && isDate(t.date)).map((t) => {
+  const transactions: Transaction[] = entities<Transaction>(d.transactions, (t) => typeof t.type === 'string' && Object.hasOwn(TX_META, t.type) && isDate(t.date)).map((t) => {
     const createdAt = num(t.createdAt, now);
     const x: Transaction = {
       ...t,
@@ -161,6 +162,11 @@ export function normalizeData(input: AppData): AppData {
       const time = normalizeTime(t.time);
       if (time) x.time = time;
       else delete x.time;
+    }
+    if (t.tags !== undefined) {
+      const tags = Array.isArray(t.tags) ? t.tags.filter((g): g is string => typeof g === 'string' && g.trim().length > 0) : [];
+      if (tags.length) x.tags = tags;
+      else delete x.tags;
     }
     if (Array.isArray(t.lines))
       x.lines = t.lines
@@ -244,6 +250,7 @@ export function normalizeData(input: AppData): AppData {
     name: optStr(p.name) ?? '',
     entityName: optStr(p.entityName) ?? '',
     fiscalYearStartMonth: fy >= 1 && fy <= 12 ? fy : 1,
+    createdAt: num(p.createdAt, now),
     onboarded: true,
   };
   if (!isDate(profile.lockDate)) delete profile.lockDate;
@@ -324,6 +331,7 @@ export function normalizeData(input: AppData): AppData {
     payableAccountId: optStr(m.payableAccountId),
     batchId: m.batchId && batchIds.has(m.batchId) ? m.batchId : undefined,
     saleTxId: optStr(m.saleTxId),
+    payableTxId: optStr(m.payableTxId),
     adjustSign: m.type === 'adjust' ? (m.adjustSign === -1 ? -1 : 1) : undefined,
     createdAt: num(m.createdAt, now),
   }));

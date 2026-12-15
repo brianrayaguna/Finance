@@ -95,7 +95,7 @@ export default function Journal() {
         if (src === 'tx' && (e.source !== 'tx' || e.txType === 'journal')) return false;
         if (src === 'manual' && e.txType !== 'journal') return false;
         if (src === 'adjusting' && !e.adjusting) return false;
-        if (src === 'asset' && e.source === 'tx') return false;
+        if (src === 'asset' && e.source !== 'asset' && e.source !== 'depreciation' && e.source !== 'disposal') return false;
         if (n) {
           const names = e.lines.map((l) => `${b.acc.get(l.accountId)?.name} ${b.acc.get(l.accountId)?.code} ${l.memo ?? ''}`).join(' ');
           if (!normalize(`${e.ref} ${e.description} ${names}`).includes(n)) return false;
@@ -124,6 +124,7 @@ export default function Journal() {
       const t = txById.get(e.txId);
       if (t) editTx(t);
     } else if (e.assetId) nav('/aset');
+    else if (e.stockMoveId) nav('/persediaan');
   };
 
   const doExport = () => runExport(({ exportJournal }) => exportJournal(b, entries.slice().reverse(), period));
@@ -200,7 +201,7 @@ export default function Journal() {
                     return { name: a?.name ?? '—', memo: l.memo, code: a?.code, debit: l.debit, credit: l.credit };
                   }),
                 description: e.description,
-                onClick: e.txId || e.assetId ? () => openEntry(e) : undefined,
+                onClick: e.txId || e.assetId || e.stockMoveId ? () => openEntry(e) : undefined,
               }))}
               footer={
                 <tfoot>

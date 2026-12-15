@@ -1,5 +1,5 @@
 import { SYS } from './coa';
-import { mapById, resolveRef } from './book';
+import { addTxTo, deleteTxsFrom, mapById, resolveRef } from './book';
 import { stockMovePrefix } from './normalize';
 import { DEFAULT_LOCATION_ID, poLineRemaining } from './stock';
 import type { AppData, PurchaseOrder, StockCategory, StockItem, StockLocation, StockMove } from './types';
@@ -81,12 +81,14 @@ export function updateStockItemIn(s: AppData, id: string, patch: Partial<StockIt
 }
 
 export function deleteStockItemFrom(s: AppData, id: string): AppData {
+  const payableIds = s.stockMoves.filter((m) => m.itemId === id && m.payableTxId).map((m) => m.payableTxId!);
+  const base = payableIds.length ? deleteTxsFrom(s, payableIds) : s;
   return {
-    ...s,
-    stockItems: s.stockItems.filter((it) => it.id !== id),
-    stockMoves: s.stockMoves.filter((m) => m.itemId !== id),
-    stockBatches: s.stockBatches.filter((b) => b.itemId !== id),
-    purchaseOrders: s.purchaseOrders.map((p) => ({ ...p, lines: p.lines.filter((l) => l.itemId !== id) })),
+    ...base,
+    stockItems: base.stockItems.filter((it) => it.id !== id),
+    stockMoves: base.stockMoves.filter((m) => m.itemId !== id),
+    stockBatches: base.stockBatches.filter((b) => b.itemId !== id),
+    purchaseOrders: base.purchaseOrders.map((p) => ({ ...p, lines: p.lines.filter((l) => l.itemId !== id) })),
   };
 }
 
@@ -102,9 +104,32 @@ export function deleteStockLocationFrom(s: AppData, id: string): AppData | null 
   return { ...s, stockLocations: s.stockLocations.filter((l) => l.id !== id) };
 }
 
+function withCreditStockPayable(
+  s: AppData,
+  move: StockMove,
+  contact?: string,
+): { data: AppData; move: StockMove } {
+  if (move.type !== 'in' || move.funding !== 'payable' || move.payableTxId) return { data: s, move };
+  const amount = round2(move.qty * (move.unitCost ?? 0));
+  if (!(amount > 0)) return { data: s, move };
+  const item = s.stockItems.find((it) => it.id === move.itemId);
+  const added = addTxTo(s, {
+    type: 'payable_new',
+    date: move.date,
+    amount,
+    counter: 'category',
+    categoryId: item?.inventoryAccountId || SYS.inventory,
+    debtAccountId: move.payableAccountId || SYS.payable,
+    contact: contact?.trim() || 'Pemasok',
+    description: `Pembelian stok — ${item?.name ?? 'Barang'}`,
+    note: move.note,
+  });
+  return { data: added.data, move: { ...move, payableTxId: added.tx.id } };
+}
+
 export function addStockMoveTo(s: AppData, input: Omit<StockMove, 'id' | 'ref' | 'createdAt'> & { ref?: string }): { data: AppData; move: StockMove } {
   const { ref, profile } = resolveRef(s, stockMovePrefix(input.type), input.date, s.stockMoves, input.ref);
-  const move: StockMove = {
+  const rawMove: StockMove = {
     ...input,
     id: uid('smv'),
     qty: round2(Math.abs(input.qty || 0)),
@@ -114,11 +139,14 @@ export function addStockMoveTo(s: AppData, input: Omit<StockMove, 'id' | 'ref' |
     adjustSign: input.type === 'adjust' ? (input.adjustSign === -1 ? -1 : 1) : undefined,
     createdAt: Date.now(),
   };
-  return { move, data: { ...s, profile, stockMoves: [...s.stockMoves, move] } };
+  const { data: withPayable, move } = withCreditStockPayable({ ...s, profile }, rawMove);
+  return { move, data: { ...withPayable, stockMoves: [...withPayable.stockMoves, move] } };
 }
 
 export function deleteStockMoveFrom(s: AppData, id: string): AppData {
-  return { ...s, stockMoves: s.stockMoves.filter((m) => m.id !== id) };
+  const target = s.stockMoves.find((m) => m.id === id);
+  const base = target?.payableTxId ? deleteTxsFrom(s, [target.payableTxId]) : s;
+  return { ...base, stockMoves: base.stockMoves.filter((m) => m.id !== id) };
 }
 
 export function addPurchaseOrderTo(
@@ -155,22 +183,25 @@ export function deletePurchaseOrderFrom(s: AppData, id: string): AppData {
 export function receivePurchaseOrderIn(
   s: AppData,
   poId: string,
-  receipts: { itemId: string; qty: number }[],
+  receipts: { itemId: string; qty: number; lineIndex?: number }[],
   opts: { date: string; funding: StockMove['funding']; walletAccountId?: string; payableAccountId?: string },
 ): AppData | null {
   const po = s.purchaseOrders.find((p) => p.id === poId);
   if (!po || po.status === 'cancelled') return null;
   const moves: StockMove[] = [];
-  let profile = s.profile;
+  let cur = s;
   const lines = po.lines.map((l) => ({ ...l }));
   for (const r of receipts) {
-    const line = lines.find((l) => l.itemId === r.itemId);
+    const line =
+      r.lineIndex !== undefined && lines[r.lineIndex]?.itemId === r.itemId
+        ? lines[r.lineIndex]
+        : lines.find((l) => l.itemId === r.itemId && poLineRemaining(l) > 0.0005);
     if (!line) continue;
     const qty = round2(Math.min(poLineRemaining(line), Math.abs(r.qty)));
     if (!(qty > 0)) continue;
-    const next = resolveRef({ ...s, profile }, 'STM', opts.date, [...s.stockMoves, ...moves]);
-    profile = next.profile;
-    moves.push({
+    const next = resolveRef(cur, 'STM', opts.date, [...cur.stockMoves, ...moves]);
+    cur = { ...cur, profile: next.profile };
+    const rawMove: StockMove = {
       id: uid('smv'),
       date: opts.date,
       type: 'in',
@@ -184,7 +215,10 @@ export function receivePurchaseOrderIn(
       walletAccountId: opts.walletAccountId,
       payableAccountId: opts.payableAccountId,
       createdAt: Date.now(),
-    });
+    };
+    const linked = withCreditStockPayable(cur, rawMove, po.supplier);
+    cur = linked.data;
+    moves.push(linked.move);
     line.receivedQty = round2(line.receivedQty + qty);
   }
   if (!moves.length) return null;
@@ -192,9 +226,8 @@ export function receivePurchaseOrderIn(
   const any = lines.some((l) => l.receivedQty > 0.0005);
   const status = allDone ? 'received' : any ? 'partial' : po.status;
   return {
-    ...s,
-    profile,
-    stockMoves: [...s.stockMoves, ...moves],
-    purchaseOrders: mapById(s.purchaseOrders, poId, (p) => ({ ...p, lines, status, updatedAt: Date.now() })),
+    ...cur,
+    stockMoves: [...cur.stockMoves, ...moves],
+    purchaseOrders: mapById(cur.purchaseOrders, poId, (p) => ({ ...p, lines, status, updatedAt: Date.now() })),
   };
 }

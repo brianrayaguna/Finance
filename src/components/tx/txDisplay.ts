@@ -85,11 +85,11 @@ export function txFlow(t: Transaction, acc?: Map<string, Account>): { inc: numbe
     case 'transfer':
       return { inc: 0, exp: t.fee || 0 };
     case 'payable_new':
-      return t.counter === 'category' ? { inc: 0, exp: t.amount } : { inc: 0, exp: 0 };
+      return t.counter === 'category' && (!catType || catType === 'expense') ? { inc: 0, exp: t.amount } : { inc: 0, exp: 0 };
     case 'payable_pay':
       return { inc: 0, exp: t.interest || 0 };
     case 'receivable_new':
-      return t.counter === 'category' ? { inc: t.amount, exp: 0 } : { inc: 0, exp: 0 };
+      return t.counter === 'category' && (!catType || catType === 'revenue') ? { inc: t.amount, exp: 0 } : { inc: 0, exp: 0 };
     case 'receivable_collect':
       return { inc: t.interest || 0, exp: 0 };
     default:

@@ -41,6 +41,8 @@ const STOCK_BOOK_KEYS: (keyof StockMove)[] = [
   'walletAccountId',
   'payableAccountId',
   'batchId',
+  'saleTxId',
+  'payableTxId',
 ];
 
 function diffViolations<T extends { id: string; ref: string }>(
@@ -129,6 +131,21 @@ function accountViolations(prev: AppData, next: AppData, lock: string): LockViol
   return out;
 }
 
+function stockItemViolations(prev: AppData, next: AppData, lock: string): LockViolation[] {
+  const out: LockViolation[] = [];
+  const before = new Map((prev.stockItems ?? []).map((it) => [it.id, it]));
+  const lockedItemIds = new Set((prev.stockMoves ?? []).filter((m) => isLocked(m.date, lock)).map((m) => m.itemId));
+  if (!lockedItemIds.size) return out;
+  for (const it of next.stockItems ?? []) {
+    const o = before.get(it.id);
+    if (!o || o === it || !lockedItemIds.has(it.id)) continue;
+    if (o.inventoryAccountId !== it.inventoryAccountId || o.cogsAccountId !== it.cogsAccountId) {
+      out.push({ kind: 'stock', ref: o.name, date: lock });
+    }
+  }
+  return out;
+}
+
 /**
  * Pelanggaran kunci periode akibat perubahan `prev` → `next`. Memakai tanggal kunci pada data
  * sebelum perubahan, sehingga mengubah/membuka kunci itu sendiri selalu diperbolehkan.
@@ -140,6 +157,7 @@ export function lockViolations(prev: AppData, next: AppData): LockViolation[] {
     ...(prev.transactions !== next.transactions ? txViolations(prev.transactions, next.transactions, lock) : []),
     ...(prev.assets !== next.assets ? assetViolations(prev.assets, next.assets, lock) : []),
     ...(prev.stockMoves !== next.stockMoves ? stockViolations(prev.stockMoves ?? [], next.stockMoves ?? [], lock) : []),
+    ...(prev.stockItems !== next.stockItems ? stockItemViolations(prev, next, lock) : []),
     ...(prev.accounts !== next.accounts ? accountViolations(prev, next, lock) : []),
     // awal tahun buku menentukan pemisahan saldo laba & laba tahun berjalan di laporan yang sudah terbit
     ...(prev.profile.fiscalYearStartMonth !== next.profile.fiscalYearStartMonth

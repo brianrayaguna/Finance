@@ -195,6 +195,13 @@ describe('aset tetap', () => {
     expect(checkIntegrity(d).some((i) => i.code === 'asset-disposal')).toBe(true);
     allChecksPass(d, '2025-01-01', '2025-12-31');
   });
+
+  it('penyusutan garis lurus tidak pernah melebihi harga perolehan dikurangi nilai sisa', () => {
+    const sched = depreciationSchedule(asset({ cost: 200, residualValue: 0, usefulLifeMonths: 300, method: 'straight_line' }));
+    const last = sched[sched.length - 1];
+    expect(last.accumulated).toBeLessThanOrEqual(200);
+    expect(last.book).toBeGreaterThanOrEqual(0);
+  });
 });
 
 describe('arus kas: metode langsung = tidak langsung pada skenario campuran', () => {

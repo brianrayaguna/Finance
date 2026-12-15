@@ -103,7 +103,7 @@ export function incomeStatement(b: Books, periods: Period[], _entityName: string
 
   const revTotal = addVec(tRev, tORev);
   const fmtPct = (v: number) => `${(v * 100).toFixed(1).replace('.', ',')}%`;
-  const margin = net.map((v, i) => (revTotal[i] ? v / revTotal[i] : 0));
+  const margin = net.map((v, i) => (revTotal[i] > 0.005 ? v / revTotal[i] : 0));
 
   return {
     id: 'income-statement',

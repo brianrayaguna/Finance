@@ -7,6 +7,12 @@ import { getBooks } from '../accounting/reports';
 import { todayISO } from '../lib/format';
 import { resolveLite } from '../lib/perf';
 
+declare global {
+  interface Window {
+    __nativeTheme?: { setDark?: (dark: boolean) => void };
+  }
+}
+
 export function useBooks() {
   const data = useData((s) => s.data);
   return useMemo(() => getBooks(data), [data]);
@@ -57,6 +63,7 @@ export function useThemeSync() {
         document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute('content', dark ? '#0B0C0A' : '#F5F5F7'));
         if (Capacitor.isNativePlatform()) {
           void SystemBars.setStyle({ style: dark ? SystemBarsStyle.Dark : SystemBarsStyle.Light }).catch(() => {});
+          window.__nativeTheme?.setDark?.(dark);
         }
       }),
     [theme],

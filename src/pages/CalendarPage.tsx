@@ -238,7 +238,7 @@ export default function CalendarPage() {
                 {days.map((d) => {
                   const a = byDay.get(d);
                   const out = !d.startsWith(monthKey);
-                  const heat = a && monthStats.maxExp ? Math.sqrt(a.exp / monthStats.maxExp) : 0;
+                  const heat = a && a.exp > 0 && monthStats.maxExp > 0 ? Math.sqrt(a.exp / monthStats.maxExp) : 0;
                   const due = dues.get(d);
                   const wk = isWeekend(d);
                   return (
@@ -270,6 +270,12 @@ export default function CalendarPage() {
                           <span className="money-val">
                             <span className="cc-full">−{compactNumber(a.exp)}</span>
                             <span className="cc-tight">{tightNumber(a.exp)}</span>
+                          </span>
+                        )}
+                        {a && a.exp < 0 && (
+                          <span className="pos money-val">
+                            <span className="cc-full">+{compactNumber(Math.abs(a.exp))}</span>
+                            <span className="cc-tight">+{tightNumber(Math.abs(a.exp))}</span>
                           </span>
                         )}
                       </span>

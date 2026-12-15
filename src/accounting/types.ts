@@ -228,6 +228,8 @@ export interface StockMove {
   batchId?: string;
   /** Tautan ke transaksi penjualan (gelombang 3) */
   saleTxId?: string;
+  /** Tautan ke transaksi hutang pembelian stok (funding: 'payable') */
+  payableTxId?: string;
   createdAt: number;
 }
 

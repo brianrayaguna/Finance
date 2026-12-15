@@ -212,7 +212,7 @@ export function writeReport(wb: Workbook, ctx: Ctx, report: Report, sheetName: s
   for (const [id, label, k1, c1, k2, c2] of controls) {
     const a = report.id === id ? ref(k1, c1) : null;
     const bRef = a ? ref(k2, c2) : null;
-    if (a && bRef) writeCheckRow(ws, ++r, labelCol, firstVal, firstVal + 1 <= lastCol ? firstVal + 1 : null, label, `${a}-${bRef}`, rowVal(k1, c1) - rowVal(k2, c2));
+    if (a && bRef) writeCheckRow(ws, ++r, labelCol, firstVal, firstVal + 1 <= lastCol ? firstVal + 1 : null, label, `${a}-${bRef}`, rowVal(k1, c1) - rowVal(k2, c2), 0.005);
   }
   const fitEndRow = r;
 

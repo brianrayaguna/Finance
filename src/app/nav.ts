@@ -220,7 +220,7 @@ export function disabledWidgetIds(modules: AppModule[]): Set<string> {
 /** Empat item tab bawah setelah filter modul dinonaktifkan (fallback ke default bila slot kosong). */
 export function resolveTabBar(prefs: NavPrefs): NavItem[] {
   const modOff = disabledRoutes(prefs.disabledModules ?? []);
-  const byRoute = new Map(ALL_NAV.map((i) => [i.to.split('?')[0], i] as const));
+  const byRoute = new Map([...NAV.flatMap((s) => s.items), ...NAV_FOOT].map((i) => [i.to, i] as const));
   const slots = (prefs.tabBar?.length === 4 ? prefs.tabBar : DEFAULT_TAB_BAR).map((to, i) => {
     const route = modOff.has(to) ? DEFAULT_TAB_BAR[i] : to;
     const safe = modOff.has(route) ? ('/' as TabBarRoute) : route;

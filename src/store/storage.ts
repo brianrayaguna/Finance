@@ -9,11 +9,19 @@ function memoryStorage(): StateStorage {
   };
 }
 
+export interface SafeJsonStorage<T> extends PersistStorage<T> {
+  readRaw(key: string): string | null;
+}
+
 /**
  * Adapter `localStorage` dengan cadangan memori in-process dan pelindung `JSON.parse`:
  * aman di Node/vitest, mode privat ketat, maupun saat kuota penuh atau data tersimpan korup.
  */
-export function createSafeJsonStorage<T>(label: string, onQuotaExceeded?: () => void): PersistStorage<T> {
+export function createSafeJsonStorage<T>(
+  label: string,
+  onQuotaExceeded?: () => void,
+  onCorrupt?: (key: string, raw: string) => void,
+): SafeJsonStorage<T> {
   const mem = new Map<string, string>();
   let warned = false;
 
@@ -24,10 +32,11 @@ export function createSafeJsonStorage<T>(label: string, onQuotaExceeded?: () => 
       localStorage.removeItem(k);
       return {
         getItem: (key) => {
+          if (mem.has(key)) return mem.get(key)!;
           try {
-            return localStorage.getItem(key) ?? mem.get(key) ?? null;
+            return localStorage.getItem(key);
           } catch {
-            return mem.get(key) ?? null;
+            return null;
           }
         },
         setItem: (key, value) => {
@@ -56,14 +65,22 @@ export function createSafeJsonStorage<T>(label: string, onQuotaExceeded?: () => 
     }
   })();
 
+  const readRaw = (key: string): string | null => {
+    const v = raw.getItem(key);
+    return typeof v === 'string' ? v : null;
+  };
+
   const base = createJSONStorage<T>(() => raw)!;
   return {
-    getItem: (...args) => {
+    readRaw,
+    getItem: (name) => {
       try {
-        const v = base.getItem(...args);
+        const v = base.getItem(name);
         return v instanceof Promise ? v.catch(() => null) : v;
       } catch (err) {
         console.error(`Gagal membaca ${label}:`, err);
+        const rawVal = readRaw(name);
+        if (rawVal !== null) onCorrupt?.(name, rawVal);
         return null;
       }
     },

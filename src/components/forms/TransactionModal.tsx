@@ -6,7 +6,7 @@ import {
   Trash2, CalendarClock, Clock, Plus, CircleAlert, User, Text, Star, Check, TriangleAlert, Copy, Undo2,
 } from '../../lib/glyphs';
 import { TX_META, journalizeTx } from '../../accounting/engine';
-import { useBooks } from '../../hooks/useApp';
+import { useBooks, useToday } from '../../hooks/useApp';
 import { isLocked } from '../../accounting/lock';
 import { debtInfos } from '../../accounting/books';
 import {
@@ -84,6 +84,7 @@ interface ModalProps {
 function TransactionModal({ open, onClose, editing, defaults }: ModalProps) {
   const tf = useTransformFrom();
   const b = useBooks();
+  const today = useToday();
   const data = b.data;
   const uiMode = usePrefs((s) => s.mode);
   const [d, setD] = useState<TxDraft>(() => initTxDraft(getData(), editing, defaults));
@@ -121,7 +122,7 @@ function TransactionModal({ open, onClose, editing, defaults }: ModalProps) {
   const { debt, editingSettled, firstPayment } = useMemo(() => {
     const isEditDebt = !!editing && (editing.type === 'payable_new' || editing.type === 'receivable_new');
     if (!d.parentId && !isEditDebt) return { debt: null, editingSettled: 0, firstPayment: '' };
-    const infos = debtInfos(data, '9999-12-31');
+    const infos = debtInfos(data, '9999-12-31', today);
     const found = d.parentId ? infos.find((x) => x.tx.id === d.parentId) ?? null : null;
     const editInfo = isEditDebt ? infos.find((x) => x.tx.id === editing.id) : undefined;
     return {
@@ -129,12 +130,12 @@ function TransactionModal({ open, onClose, editing, defaults }: ModalProps) {
       editingSettled: editInfo ? round2(editInfo.paid + editInfo.writtenOff) : 0,
       firstPayment: editInfo?.payments[0]?.date ?? '',
     };
-  }, [data, d.parentId, editing]);
+  }, [data, d.parentId, editing, today]);
 
   const remainingForEdit = debt ? round2(debt.remaining + (editing?.parentId === debt.tx.id ? editing.amount : 0)) : 0;
 
   const pickDebt = (id: string) => {
-    const nextAmt = debtInfos(getData(), '9999-12-31').find((x) => x.tx.id === id)?.remaining ?? null;
+    const nextAmt = debtInfos(getData(), '9999-12-31', today).find((x) => x.tx.id === id)?.remaining ?? null;
     setD((p) => {
       const shouldFill = p.amount == null || p.amount <= 0 || (autoDebtAmt.current !== null && p.amount === autoDebtAmt.current);
       if (shouldFill && nextAmt !== null) {
@@ -457,8 +458,8 @@ function TransactionModal({ open, onClose, editing, defaults }: ModalProps) {
                 />
               </Field>
               {d.stockItemId && (
-                <Field label="Qty terjual">
-                  <AmountInput value={d.stockQty} onChange={(v) => set('stockQty', v)} />
+                <Field label="Qty terjual" error={err('stockQty')}>
+                  <AmountInput variant="inline" prefix="" value={d.stockQty} onChange={(v) => set('stockQty', v)} invalid={!!err('stockQty')} />
                 </Field>
               )}
             </>
