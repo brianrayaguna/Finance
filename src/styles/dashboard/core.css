@@ -151,10 +151,8 @@
 }
 .kpi .kpi-label {
   font-size: var(--fs-sm);
-}
-.kpi-ico.warn {
-  color: var(--warn);
-  background: var(--warn-soft);
+  font-weight: 500;
+  color: var(--text-3);
 }
 .kpi-note {
   font-size: var(--fs-sm);

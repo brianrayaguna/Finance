@@ -1,19 +1,31 @@
-import { useMemo, useState } from 'react';
-import { AnimatePresence, m as motion } from 'framer-motion';
-import { Plus, Handshake, HandCoins, Search, Ellipsis, Pencil, Trash2, Eye, CircleCheck, Receipt, X, CalendarClock } from '../lib/glyphs';
-import { useBooks, useToday } from '../hooks/useApp';
+import { useMemo, useRef, useState, type CSSProperties } from 'react';
+import {
+  Plus,
+  Handshake,
+  HandCoins,
+  Search,
+  Ellipsis,
+  Pencil,
+  Trash2,
+  CircleCheck,
+  Receipt,
+  X,
+  CalendarClock,
+} from '../lib/glyphs';
+import { useBooks, useToday, useWindowClass } from '../hooks/useApp';
 import { useUI } from '../store/ui';
 import { deleteTransactions, childCount } from '../store/data';
 import { confirmDelete } from '../store/history';
 import { agingBucketIndex, debtInfos, AGING_BUCKETS, type DebtInfo } from '../accounting/reports';
-import { formatDate, formatMoney, initials, normalize, relativeDay } from '../lib/format';
+import type { Transaction } from '../accounting/types';
+import { formatDate, formatMoney, formatPercent, initials, normalize, relativeDay } from '../lib/format';
 import { PALETTE } from '../lib/icons';
-import { PageHeader, PageTabs } from '../components/layout/Page';
-import { Badge, Button, EmptyState, Money, Progress, TextInput, IconTile } from '../components/ui/primitives';
+import { Badge, Button, EmptyState, Money, Progress, IconTile } from '../components/ui/primitives';
 import { Segmented } from '../components/ui/Segmented';
 import { Menu } from '../components/ui/Popover';
 import { Sheet } from '../components/ui/Modal';
 import { Tooltip } from '../components/ui/Tooltip';
+import { Ring } from '../components/charts/Charts';
 import '../styles/pages/debts.css';
 
 const hue = (s: string) => {
@@ -22,10 +34,13 @@ const hue = (s: string) => {
   return h;
 };
 
+const cssColor = (c: string): CSSProperties => ({ '--c': c } as CSSProperties);
+const cssFlex = (v: number): CSSProperties => ({ '--f': v } as CSSProperties);
+
 function Avatar({ name }: { name: string }) {
   const c = PALETTE[hue(name) % PALETTE.length].value;
   return (
-    <span className="contact-av" style={{ '--c': c } as React.CSSProperties}>
+    <span className="contact-av" style={cssColor(c)}>
       {initials(name)}
     </span>
   );
@@ -34,7 +49,7 @@ function Avatar({ name }: { name: string }) {
 function StatusBadge({ d }: { d: DebtInfo }) {
   if (d.status === 'paid') {
     if (d.writtenOff > 0.005) {
-      return d.paid <= 0.005 ? <Badge>Dihapusbukukan</Badge> : <Badge tone="pos" icon={CircleCheck}>Selesai, sebagian dihapus</Badge>;
+      return d.paid <= 0.005 ? <Badge>Dihapusbukukan</Badge> : <Badge tone="pos" icon={CircleCheck}>Selesai</Badge>;
     }
     return <Badge tone="pos" icon={CircleCheck}>Lunas</Badge>;
   }
@@ -47,39 +62,45 @@ function StatusBadge({ d }: { d: DebtInfo }) {
 export default function Debts() {
   const b = useBooks();
   const today = useToday();
+  const phone = useWindowClass() === 'compact';
   const openTx = useUI((s) => s.openTx);
   const editTx = useUI((s) => s.editTx);
   const [kind, setKind] = useState<'payable' | 'receivable'>('payable');
   const [status, setStatus] = useState<'active' | 'paid' | 'all'>('active');
   const [q, setQ] = useState('');
-  const [detail, setDetail] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [sheetId, setSheetId] = useState<string | null>(null);
+  const inspectorRef = useRef<HTMLElement>(null);
 
   const all = useMemo(() => debtInfos(b.data, today), [b, today]);
   const ofKind = useMemo(() => all.filter((d) => d.kind === kind), [all, kind]);
-  const list = ofKind.filter((d) => {
-    if (status === 'active' && d.status === 'paid') return false;
-    if (status === 'paid' && d.status !== 'paid') return false;
-    if (q && !normalize(`${d.tx.contact} ${d.tx.description} ${d.tx.ref}`).includes(normalize(q))) return false;
-    return true;
-  });
+  const list = useMemo(
+    () =>
+      ofKind.filter((d) => {
+        if (status === 'active' && d.status === 'paid') return false;
+        if (status === 'paid' && d.status !== 'paid') return false;
+        if (q && !normalize(`${d.tx.contact} ${d.tx.description} ${d.tx.ref}`).includes(normalize(q))) return false;
+        return true;
+      }),
+    [ofKind, status, q],
+  );
 
   const open = useMemo(() => ofKind.filter((d) => d.status !== 'paid'), [ofKind]);
-  const total = open.reduce((s, d) => s + d.remaining, 0);
+  const totalRemaining = open.reduce((s, d) => s + d.remaining, 0);
+  const totalPrincipal = ofKind.reduce((s, d) => s + d.tx.amount, 0);
+  const totalPaid = ofKind.reduce((s, d) => s + d.paid, 0);
+  const paidRatio = totalPrincipal > 0 ? totalPaid / totalPrincipal : 0;
   const overdue = open.filter((d) => d.status === 'overdue');
-  const soon = open.filter((d) => d.daysToDue !== null && d.daysToDue >= 0 && d.daysToDue <= 30);
-  const interest = ofKind.reduce((s, d) => s + d.interest, 0);
 
   const aging = useMemo(() => {
     const buckets = [0, 0, 0, 0, 0];
     for (const d of open) buckets[agingBucketIndex(d.daysToDue)] += d.remaining;
     return buckets;
   }, [open]);
-  const overdueOf = (k: DebtInfo['kind']) => all.filter((d) => d.kind === k && d.status === 'overdue').length;
 
   const payable = kind === 'payable';
   const word = payable ? 'hutang' : 'piutang';
-  const payLabel = payable ? 'Bayar' : 'Terima';
-  const act = (d: DebtInfo) => openTx({ type: payable ? 'payable_pay' : 'receivable_collect', parentId: d.tx.id, amount: d.remaining });
+  const act = (d: DebtInfo) => openTx({ type: d.kind === 'payable' ? 'payable_pay' : 'receivable_collect', parentId: d.tx.id, amount: d.remaining });
   const addNew = () => openTx({ type: payable ? 'payable_new' : 'receivable_new' });
 
   const remove = async (d: DebtInfo) => {
@@ -90,86 +111,113 @@ export default function Debts() {
       run: () => deleteTransactions([d.tx.id]),
       notice: 'Catatan dihapus',
     });
-    if (ok) setDetail(null);
+    if (ok) {
+      if (sheetId === d.tx.id) setSheetId(null);
+      if (selectedId === d.tx.id) setSelectedId(null);
+    }
   };
 
-  const current = all.find((d) => d.tx.id === detail) ?? null;
+  const selectedDebt = useMemo(() => {
+    if (selectedId) {
+      const hit = list.find((d) => d.tx.id === selectedId);
+      if (hit) return hit;
+    }
+    return list[0] ?? null;
+  }, [selectedId, list]);
+
+  const sheetDebt = useMemo(() => (sheetId ? all.find((d) => d.tx.id === sheetId) ?? null : null), [all, sheetId]);
+
+  const handleRowSelect = (d: DebtInfo) => {
+    setSelectedId(d.tx.id);
+    const docked = Boolean(inspectorRef.current && inspectorRef.current.offsetParent !== null);
+    if (!docked) setSheetId(d.tx.id);
+  };
 
   return (
-    <div>
-      <PageHeader
-        title="Hutang & Piutang"
-        subtitle="Buku pembantu per kontak dengan jadwal jatuh tempo"
-        primaryAction={{ label: payable ? 'Hutang baru' : 'Piutang baru', icon: Plus, onSelect: addNew }}
-        tabs={
-          <PageTabs
-            value={kind}
-            onChange={setKind}
-            ariaLabel="Jenis catatan"
-            tabs={[
-              { value: 'payable', label: 'Hutang', count: overdueOf('payable') },
-              { value: 'receivable', label: 'Piutang', count: overdueOf('receivable') },
-            ]}
-          />
-        }
-      />
+    <div className="cp-shell">
+      <h1 className="sr-only">Hutang &amp; Piutang</h1>
 
-      <div className="debt-summary">
-        <div className="card ds-main">
-          <span className="kpi-label">{kind === 'payable' ? 'Total hutang berjalan' : 'Total piutang berjalan'}</span>
-          <strong className="ds-total num money-val">{formatMoney(total)}</strong>
-          <div className="aging-bar">
-            {aging.map((v, i) =>
-              v > 0 ? (
-                <Tooltip key={i} label={`${AGING_BUCKETS[i]}: ${formatMoney(v)}`}>
-                  <span className={`aging-${i}`} style={{ '--f': v } as React.CSSProperties} />
-                </Tooltip>
-              ) : null,
-            )}
-            {total === 0 && <span className="aging-empty" />}
+      <section className="cp-center-pane">
+        <header className="cp-pane-bar">
+          <div className="cp-pane-left">
+            <span className="cp-pane-title">Hutang &amp; Piutang</span>
+            <Segmented
+              size="sm"
+              value={kind}
+              onChange={(next) => {
+                setKind(next);
+                setSelectedId(null);
+              }}
+              options={[
+                { value: 'payable', label: 'Hutang' },
+                { value: 'receivable', label: 'Piutang' },
+              ]}
+            />
           </div>
-          {total > 0 && (
-            <div className="aging-legend">
-              {AGING_BUCKETS.map((l, i) =>
-                aging[i] > 0 ? (
-                  <span key={l}>
-                    <i className={`aging-${i}`} />
-                    {l}
-                  </span>
-                ) : null,
-              )}
+          <div className="cp-pane-right">
+            <Tooltip label={payable ? 'Catat hutang' : 'Catat piutang'}>
+              <button type="button" className="cp-icon-btn" onClick={addNew} aria-label={payable ? 'Catat hutang' : 'Catat piutang'}>
+                <Plus aria-hidden />
+              </button>
+            </Tooltip>
+          </div>
+        </header>
+
+        <div className="cp-pane-body">
+          <div className="card dt-ring-card">
+            <div className="dt-ring-grid">
+              <div className="dt-ring-stat is-right">
+                <strong className={`dt-ring-num num${overdue.length > 0 ? ' neg' : ''}`}>
+                  <Money value={totalRemaining} />
+                </strong>
+                <span className="dt-ring-lbl">sisa {word}</span>
+              </div>
+
+              <div className="dt-ring-vis">
+                <Ring
+                  value={paidRatio}
+                  size={phone ? 80 : 96}
+                  stroke={10}
+                  color={payable ? 'var(--tone-payable)' : 'var(--tone-receivable)'}
+                >
+                  <strong className="num figure dt-ring-pct">{formatPercent(paidRatio, 0)}</strong>
+                </Ring>
+              </div>
+
+              <div className="dt-ring-stat">
+                <strong className="dt-ring-num num">
+                  <Money value={totalPaid} />
+                </strong>
+                <span className="dt-ring-lbl">{payable ? 'sudah dibayar' : 'sudah diterima'}</span>
+              </div>
             </div>
-          )}
-        </div>
-        {[
-          {
-            label: 'Lewat jatuh tempo',
-            value: overdue.reduce((s, d) => s + d.remaining, 0),
-            neg: overdue.length > 0,
-            sub: overdue.length ? `${overdue.length} ${word}` : 'Tidak ada',
-          },
-          {
-            label: 'Segera jatuh tempo',
-            value: soon.reduce((s, d) => s + d.remaining, 0),
-            sub: soon.length ? `${soon.length} ${word} dalam 30 hari` : 'Tidak ada dalam 30 hari',
-          },
-          {
-            label: payable ? 'Bunga dibayar' : 'Bunga diterima',
-            value: interest,
-            sub: ofKind.length ? `Dari ${ofKind.length} ${word}` : `Belum ada ${word}`,
-          },
-        ].map((k) => (
-          <div key={k.label} className="card ds-kpi">
-            <span className="kpi-label">{k.label}</span>
-            <strong className={`num money-val ${k.neg ? 'neg' : ''}`}>{formatMoney(k.value)}</strong>
-            <span className="muted">{k.sub}</span>
-          </div>
-        ))}
-      </div>
 
-      <div className="card debt-list">
-        <div className="list-toolbar">
-          <div className="lt-row">
+            {totalRemaining > 0 && (
+              <div className="dt-aging">
+                <div className="aging-bar">
+                  {aging.map((v, i) =>
+                    v > 0 ? (
+                      <Tooltip key={i} label={`${AGING_BUCKETS[i]}: ${formatMoney(v)}`}>
+                        <span className={`aging-${i}`} style={cssFlex(v)} />
+                      </Tooltip>
+                    ) : null,
+                  )}
+                </div>
+                <div className="aging-legend">
+                  {AGING_BUCKETS.map((l, i) =>
+                    aging[i] > 0 ? (
+                      <span key={l}>
+                        <i className={`aging-${i}`} />
+                        {l}
+                      </span>
+                    ) : null,
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="dt-filter-row">
             <Segmented
               size="sm"
               value={status}
@@ -180,183 +228,298 @@ export default function Debts() {
                 { value: 'all', label: 'Semua' },
               ]}
             />
-            <div className="fb-search debt-search">
-              <TextInput value={q} onChange={setQ} icon={Search} placeholder="Cari kontak atau keterangan…" clearable sunken />
+            <div className="dt-search-box">
+              <Search className="dt-search-ico" aria-hidden />
+              <input
+                type="search"
+                className="dt-search-input"
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder="Cari kontak…"
+                aria-label="Cari kontak atau keterangan"
+              />
+              {q && (
+                <button type="button" className="dt-search-clear" onClick={() => setQ('')} aria-label="Hapus pencarian">
+                  <X aria-hidden />
+                </button>
+              )}
             </div>
           </div>
-        </div>
-        {list.length === 0 ? (
-          <EmptyState
-            icon={payable ? Handshake : HandCoins}
-            title={status === 'paid' ? 'Belum ada yang lunas' : `Tidak ada ${word} berjalan`}
-            text={payable ? 'Catat pinjaman yang Anda terima atau pembelian secara kredit.' : 'Catat uang yang Anda pinjamkan atau penjualan secara kredit.'}
-            action={<Button variant="primary" icon={Plus} onClick={addNew}>{`Catat ${word}`}</Button>}
-          />
-        ) : (
-          <AnimatePresence initial={false}>
-            {list.map((d) => {
-              const pct = d.tx.amount ? (d.paid + d.writtenOff) / d.tx.amount : 0;
-              return (
-                <motion.div
-                  key={d.tx.id}
-                  layout
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  className={`debt-row st-${d.status}`}
-                >
-                  <Avatar name={d.tx.contact || '?'} />
-                  <div className="dr-main">
-                    <div className="row">
-                      <strong>
-                        <button
-                          type="button"
-                          className="stretch-trigger truncate"
-                          onClick={() => setDetail(d.tx.id)}
-                          aria-label={`${d.tx.contact || 'Tanpa nama'}, sisa ${formatMoney(d.remaining)}`}
-                        >
-                          {d.tx.contact || 'Tanpa nama'}
-                        </button>
-                      </strong>
-                      <StatusBadge d={d} />
-                    </div>
-                    <div className="muted truncate dr-sub" title={d.tx.ref}>
-                      {d.tx.description || '—'}, {formatDate(d.tx.date)}
-                    </div>
-                  </div>
-                  <div className="dr-progress">
-                    <Progress value={pct} thin label="Porsi terbayar" color={d.status === 'paid' ? 'var(--pos)' : kind === 'payable' ? 'var(--tone-payable)' : 'var(--tone-receivable)'} />
-                    <span className="muted num dr-meta">
-                      {Math.round(pct * 100)}%, {d.payments.length}× {kind === 'payable' ? 'bayar' : 'terima'}
-                    </span>
-                  </div>
-                  <div className="dr-amt">
-                    <Money value={d.remaining} className={d.status === 'overdue' ? 'neg' : ''} />
-                    <span className="muted num money-val dr-meta">
-                      dari {formatMoney(d.tx.amount)}
-                    </span>
-                  </div>
-                  <div className="dr-actions row-front">
-                    {d.status !== 'paid' && (
-                      <Button size="sm" variant="tinted" onClick={() => act(d)}>
-                        {payLabel}
-                      </Button>
-                    )}
-                    <Menu
-                      items={[
-                        { label: 'Lihat detail', icon: Eye, onSelect: () => setDetail(d.tx.id) },
-                        { label: 'Ubah', icon: Pencil, onSelect: () => editTx(d.tx) },
-                        ...(kind === 'receivable' && d.status !== 'paid'
-                          ? [{ label: 'Hapus buku sisa piutang', icon: Receipt, onSelect: () => openTx({ type: 'receivable_writeoff', parentId: d.tx.id, amount: d.remaining }) }]
-                          : []),
-                        { separator: true },
-                        { label: 'Hapus', icon: Trash2, danger: true, onSelect: () => remove(d) },
-                      ]}
-                      trigger={(p) => (
-                        <button type="button" className="tb-btn" {...p} aria-label={`Menu ${d.tx.contact ?? ''}`.trim()}>
-                          <Ellipsis />
-                        </button>
-                      )}
-                    />
-                  </div>
-                </motion.div>
-              );
-            })}
-          </AnimatePresence>
-        )}
-      </div>
 
-      <Sheet open={!!current} onClose={() => setDetail(null)} width={500} ariaLabel={current ? `Detail ${current.kind === 'payable' ? 'hutang' : 'piutang'} ${current.tx.contact ?? ''}` : undefined}>
-        {current && (() => {
-          const curPay = current.kind === 'payable';
-          const curWord = curPay ? 'hutang' : 'piutang';
-          const gridStats = [
-            { label: 'Pokok', value: current.tx.amount },
-            { label: 'Terbayar', value: current.paid },
-            { label: 'Bunga/denda', value: current.interest },
-            ...(current.writtenOff > 0 ? [{ label: 'Dihapusbukukan', value: current.writtenOff, cls: 'neg' }] : []),
-          ];
-          return (
-            <div className="debt-sheet">
-              <div className="dsh-head">
-                <Avatar name={current.tx.contact || '?'} />
-                <div className="grow">
-                  <div className="modal-title truncate">{current.tx.contact}</div>
-                  <div className="muted dsh-sub">
-                    {curPay ? 'Hutang' : 'Piutang'} {current.tx.ref}
-                  </div>
-                </div>
-                <button type="button" className="close-btn" onClick={() => setDetail(null)} aria-label="Tutup">
-                  <X />
-                </button>
-              </div>
-              <div className="dsh-body">
-                <div className="dsh-hero">
-                  <span className="muted">Sisa {curWord}</span>
-                  <strong className="num money-val">{formatMoney(current.remaining)}</strong>
-                  <Progress value={current.tx.amount ? (current.paid + current.writtenOff) / current.tx.amount : 0} label="Porsi terbayar" color={current.status === 'paid' ? 'var(--pos)' : curPay ? 'var(--tone-payable)' : 'var(--tone-receivable)'} />
-                  <div className="dsh-grid">
-                    {gridStats.map((s) => (
-                      <div key={s.label}>
-                        <span>{s.label}</span>
-                        <Money value={s.value} className={s.cls} />
+          {list.length === 0 ? (
+            <EmptyState
+              icon={payable ? Handshake : HandCoins}
+              title={status === 'paid' ? 'Belum ada yang lunas' : `Belum ada ${word} berjalan`}
+              text={payable ? 'Catat pinjaman yang Anda terima atau pembelian secara kredit.' : 'Catat uang yang Anda pinjamkan atau tagihan kepada orang lain.'}
+              action={
+                <Button variant="primary" icon={Plus} onClick={addNew}>
+                  {`Catat ${word}`}
+                </Button>
+              }
+            />
+          ) : (
+            <div className="dt-flat-rows">
+              {list.map((d) => {
+                const pct = d.tx.amount ? (d.paid + d.writtenOff) / d.tx.amount : 0;
+                const active = selectedDebt?.tx.id === d.tx.id;
+                return (
+                  <button
+                    key={d.tx.id}
+                    type="button"
+                    className={`dt-flat-row st-${d.status}${active ? ' active' : ''}`}
+                    onClick={() => handleRowSelect(d)}
+                  >
+                    <Avatar name={d.tx.contact || '?'} />
+                    <div className="dt-row-main">
+                      <div className="dt-row-top">
+                        <span className="dt-row-name truncate">{d.tx.contact || 'Tanpa nama'}</span>
+                        <StatusBadge d={d} />
                       </div>
-                    ))}
-                  </div>
-                  <div className="row dsh-badges">
-                    <StatusBadge d={current} />
-                    {current.tx.dueDate && <Badge icon={CalendarClock}>{relativeDay(current.tx.dueDate, today)}</Badge>}
-                  </div>
-                </div>
-
-                <div className="label-caps dsh-section">Riwayat</div>
-                <div className="timeline">
-                  <div className="tl-item origin">
-                    <span className="tl-dot" />
-                    <div className="grow">
-                      <strong>{current.tx.description || (curPay ? 'Hutang dicatat' : 'Piutang dicatat')}</strong>
-                      <div className="muted tl-meta">
-                        {formatDate(current.tx.date, 'long')}, {current.tx.ref}
+                      <div className="muted truncate dt-row-sub">
+                        {d.tx.description || formatDate(d.tx.date)}
+                      </div>
+                      <div className="dt-row-prog">
+                        <Progress
+                          value={pct}
+                          thin
+                          label="Porsi terbayar"
+                          color={d.status === 'paid' ? 'var(--pos)' : payable ? 'var(--tone-payable)' : 'var(--tone-receivable)'}
+                        />
                       </div>
                     </div>
-                    <Money value={current.tx.amount} />
-                  </div>
-                  {current.payments.map((p) => (
-                    <button type="button" key={p.id} className={`tl-item${p.type === 'receivable_writeoff' ? ' wo' : ''}`} onClick={() => editTx(p)}>
-                      <span className="tl-dot" />
-                      <div className="grow">
-                        <strong>{p.type === 'receivable_writeoff' ? 'Hapus buku' : curPay ? 'Pembayaran' : 'Penerimaan'}</strong>
-                        <div className="muted tl-meta">
-                          {formatDate(p.date, 'long')}
-                          {p.interest ? `, termasuk bunga ${formatMoney(p.interest)}` : `, ${p.ref}`}
-                        </div>
-                      </div>
-                      <Money value={-p.amount} className={p.type === 'receivable_writeoff' ? 'neg' : 'pos'} sign="always" />
-                    </button>
-                  ))}
-                  {current.payments.length === 0 && <div className="muted tl-empty">Belum ada pembayaran.</div>}
-                </div>
-                {current.tx.note && (
-                  <div className="note-box">
-                    <IconTile icon="pen" size="xs" color="var(--text-3)" />
-                    {current.tx.note}
-                  </div>
-                )}
-              </div>
-              <div className="modal-foot">
-                <Button variant="danger-ghost" icon={Trash2} onClick={() => remove(current)}>Hapus</Button>
-                <span className="spacer" />
-                <Button icon={Pencil} onClick={() => editTx(current.tx)}>Ubah</Button>
-                {current.status !== 'paid' && (
-                  <Button variant="primary" onClick={() => act(current)}>
-                    {curPay ? 'Bayar hutang' : 'Terima pembayaran'}
-                  </Button>
-                )}
-              </div>
+                    <div className="dt-row-amt">
+                      <Money value={d.remaining} className={d.status === 'overdue' ? 'neg' : ''} />
+                      <span className="muted num money-val dt-row-meta">
+                        dari {formatMoney(d.tx.amount, { compact: true })}
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
             </div>
-          );
-        })()}
+          )}
+        </div>
+      </section>
+
+      <aside className="cp-detail-pane" ref={inspectorRef} aria-label={`Rincian ${word}`}>
+        <DebtInspector
+          debt={selectedDebt}
+          today={today}
+          onPay={act}
+          onEdit={(t) => editTx(t)}
+          onDelete={remove}
+          onWriteoff={(d) => openTx({ type: 'receivable_writeoff', parentId: d.tx.id, amount: d.remaining })}
+        />
+      </aside>
+
+      <Sheet
+        open={!!sheetDebt}
+        onClose={() => setSheetId(null)}
+        width={480}
+        ariaLabel={sheetDebt ? `Detail ${sheetDebt.kind === 'payable' ? 'hutang' : 'piutang'} ${sheetDebt.tx.contact ?? ''}` : undefined}
+      >
+        {sheetDebt && (
+          <div className="debt-sheet">
+            <div className="dsh-head">
+              <Avatar name={sheetDebt.tx.contact || '?'} />
+              <div className="grow truncate">
+                <div className="modal-title truncate">{sheetDebt.tx.contact || 'Tanpa nama'}</div>
+                <div className="muted dsh-sub">
+                  {sheetDebt.kind === 'payable' ? 'Hutang' : 'Piutang'} · {sheetDebt.tx.ref}
+                </div>
+              </div>
+              <button type="button" className="close-btn" onClick={() => setSheetId(null)} aria-label="Tutup">
+                <X />
+              </button>
+            </div>
+            <div className="dsh-body dt-sheet-body">
+              <DebtInspector
+                debt={sheetDebt}
+                today={today}
+                inSheet
+                onPay={(d) => {
+                  setSheetId(null);
+                  act(d);
+                }}
+                onEdit={(t) => {
+                  setSheetId(null);
+                  editTx(t);
+                }}
+                onDelete={remove}
+                onWriteoff={(d) => {
+                  setSheetId(null);
+                  openTx({ type: 'receivable_writeoff', parentId: d.tx.id, amount: d.remaining });
+                }}
+              />
+            </div>
+          </div>
+        )}
       </Sheet>
     </div>
+  );
+}
+
+function DebtInspector({
+  debt,
+  today,
+  inSheet,
+  onPay,
+  onEdit,
+  onDelete,
+  onWriteoff,
+}: {
+  debt: DebtInfo | null;
+  today: string;
+  inSheet?: boolean;
+  onPay: (d: DebtInfo) => void;
+  onEdit: (t: Transaction) => void;
+  onDelete: (d: DebtInfo) => void;
+  onWriteoff: (d: DebtInfo) => void;
+}) {
+  if (!debt) {
+    return (
+      <div className="md-insp-empty">
+        <Handshake aria-hidden />
+        <span>Pilih catatan untuk melihat riwayat pembayaran.</span>
+      </div>
+    );
+  }
+  const curPay = debt.kind === 'payable';
+  const curWord = curPay ? 'hutang' : 'piutang';
+  const pct = debt.tx.amount ? (debt.paid + debt.writtenOff) / debt.tx.amount : 0;
+
+  return (
+    <>
+      {!inSheet && (
+        <div className="md-insp-head">
+          <span className="md-insp-kind">{curPay ? 'Hutang' : 'Piutang'}</span>
+          <div className="md-insp-tools">
+            <Menu
+              items={[
+                { label: 'Ubah catatan', icon: Pencil, onSelect: () => onEdit(debt.tx) },
+                ...(!curPay && debt.status !== 'paid'
+                  ? [{ label: 'Hapus buku sisa piutang', icon: Receipt, onSelect: () => onWriteoff(debt) }]
+                  : []),
+                { separator: true },
+                { label: 'Hapus', icon: Trash2, danger: true, onSelect: () => onDelete(debt) },
+              ]}
+              trigger={(p) => (
+                <button type="button" className="cp-icon-btn" {...p} aria-label="Menu catatan">
+                  <Ellipsis />
+                </button>
+              )}
+            />
+          </div>
+        </div>
+      )}
+
+      <div className="md-insp-hero">
+        <span className="md-insp-sub">{debt.tx.contact || 'Tanpa nama'} · {debt.tx.ref}</span>
+        <div className="dt-insp-row">
+          <span className="md-insp-title">Sisa {curWord}</span>
+          <strong className={`dt-insp-amt num${debt.status === 'overdue' ? ' neg' : ''}`}>
+            <Money value={debt.remaining} />
+          </strong>
+        </div>
+        <div className="dt-insp-bar">
+          <Progress
+            value={pct}
+            thin
+            label="Porsi terbayar"
+            color={debt.status === 'paid' ? 'var(--pos)' : curPay ? 'var(--tone-payable)' : 'var(--tone-receivable)'}
+          />
+        </div>
+        <div className="dt-insp-badges">
+          <StatusBadge d={debt} />
+          {debt.tx.dueDate && <Badge icon={CalendarClock}>{relativeDay(debt.tx.dueDate, today)}</Badge>}
+        </div>
+      </div>
+
+      <div className="md-props">
+        <div className="md-prop">
+          <span className="md-prop-k">Pokok</span>
+          <span className="md-prop-v num">
+            <Money value={debt.tx.amount} />
+          </span>
+        </div>
+        <div className="md-prop">
+          <span className="md-prop-k">{curPay ? 'Sudah dibayar' : 'Sudah diterima'}</span>
+          <span className="md-prop-v num">
+            <Money value={debt.paid} />
+          </span>
+        </div>
+        {debt.interest > 0 && (
+          <div className="md-prop">
+            <span className="md-prop-k">Bunga / denda</span>
+            <span className="md-prop-v num">
+              <Money value={debt.interest} />
+            </span>
+          </div>
+        )}
+        {debt.writtenOff > 0 && (
+          <div className="md-prop">
+            <span className="md-prop-k">Dihapusbukukan</span>
+            <span className="md-prop-v num neg">
+              <Money value={debt.writtenOff} />
+            </span>
+          </div>
+        )}
+        <div className="md-prop">
+          <span className="md-prop-k">Tanggal catat</span>
+          <span className="md-prop-v">{formatDate(debt.tx.date, 'long')}</span>
+        </div>
+      </div>
+
+      {debt.tx.note && (
+        <div className="md-insp-note">
+          <span className="row">
+            <IconTile icon="pen" size="xs" color="var(--text-3)" />
+            <span>{debt.tx.note}</span>
+          </span>
+        </div>
+      )}
+
+      <div className="md-insp-section">
+        <div className="md-insp-sec-head">
+          <span>Riwayat pembayaran</span>
+          <span className="num">{debt.payments.length}×</span>
+        </div>
+        <div className="timeline">
+          <div className="tl-item origin">
+            <span className="tl-dot" />
+            <div className="grow truncate">
+              <strong>{debt.tx.description || (curPay ? 'Hutang dicatat' : 'Piutang dicatat')}</strong>
+              <div className="muted tl-meta">{formatDate(debt.tx.date)}</div>
+            </div>
+            <Money value={debt.tx.amount} />
+          </div>
+          {debt.payments.map((p) => (
+            <button type="button" key={p.id} className={`tl-item${p.type === 'receivable_writeoff' ? ' wo' : ''}`} onClick={() => onEdit(p)}>
+              <span className="tl-dot" />
+              <div className="grow truncate">
+                <strong>{p.type === 'receivable_writeoff' ? 'Hapus buku' : curPay ? 'Pembayaran' : 'Penerimaan'}</strong>
+                <div className="muted tl-meta">
+                  {formatDate(p.date)}
+                  {p.interest ? ` · bunga ${formatMoney(p.interest, { compact: true })}` : ''}
+                </div>
+              </div>
+              <Money value={-p.amount} className={p.type === 'receivable_writeoff' ? 'neg' : 'pos'} sign="always" />
+            </button>
+          ))}
+          {debt.payments.length === 0 && <div className="muted tl-empty">Belum ada pembayaran.</div>}
+        </div>
+      </div>
+
+      <div className="md-insp-foot">
+        {debt.status !== 'paid' && (
+          <Button variant="primary" size="sm" onClick={() => onPay(debt)}>
+            {curPay ? 'Catat pembayaran' : 'Terima pembayaran'}
+          </Button>
+        )}
+        <Button size="sm" variant="ghost" icon={Pencil} onClick={() => onEdit(debt.tx)}>
+          Ubah
+        </Button>
+      </div>
+    </>
   );
 }

@@ -280,7 +280,6 @@ textarea:focus-visible {
 
 @media (hover: none) {
   .btn .kbd,
-  .sb-search .kbd,
   .ac-kbd-hint {
     display: none !important;
   }

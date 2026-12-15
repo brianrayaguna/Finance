@@ -1,13 +1,13 @@
 import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
-  Plus, ChevronRight, TrendingUp, TrendingDown, PiggyBank, Landmark, Handshake, HandCoins,
-  Target, Receipt, Coins, Wallet, ChartLine, Layers, CreditCard, type Glyph,
+  Plus, ChevronRight, Handshake, HandCoins,
+  Target, Receipt, Wallet, ChartLine,
 } from '../../lib/glyphs';
 import { useData } from '../../store/data';
-import { useUI } from '../../store/ui';
+import { usePrefs, useUI } from '../../store/ui';
 import { compareCode } from '../../accounting/coa';
-import { budgetSummary, budgetVsActual, categoryBreakdown, debtInfos, ratios, walletBalances, type MonthPoint } from '../../accounting/reports';
+import { budgetSummary, budgetVsActual, categoryBreakdown, dailyExpense, debtInfos, ratios, walletBalances, type MonthPoint } from '../../accounting/reports';
 import { KPI_LABEL, type KpiMetric } from '../../app/dashboardLayout';
 import { addMonths, daysBetween, formatDate, formatMoney, formatMonth, formatPercent, formatRatio, isZero, relativeDay, round2, startOfMonth } from '../../lib/format';
 import { AnimatedMoney, Badge, Button, IconTile, Money, Progress } from '../ui/primitives';
@@ -15,71 +15,109 @@ import { CashflowChart, Donut, TrendArea } from '../charts/Charts';
 import { TxRow } from '../tx/TxRow';
 import { txFlow } from '../tx/txDisplay';
 import {
-  Delta, MetricRows, Spark, WidgetShell, budgetBarColor, shortMoney, sortNewest, sumDebts, trimSeries, useDash,
+  Delta, Spark, WidgetShell, budgetBarColor, shortMoney, sortNewest, sumDebts, trimSeries, useDash,
   type DashData, type WidgetProps,
 } from './common';
 
+const NW_RANGES = [
+  { key: 3, label: '3B' },
+  { key: 6, label: '6B' },
+  { key: 12, label: '1T' },
+  { key: 0, label: 'Semua' },
+] as const;
+
 export function HeroWidget({ settings }: WidgetProps) {
-  const { series, pos, prevPos, prevFrom, compact, startMonth, isCurrent, width } = useDash();
-  const range = Number(settings.range) || 12;
-  const data = useMemo(() => trimSeries(series.slice(-range), startMonth), [series, range, startMonth]);
+  const { series, pos, prevPos, compact, startMonth, width } = useDash();
+  const [rangeKey, setRangeKey] = useState<number>(() => Number(settings.range) || 12);
+  const data = useMemo(() => {
+    const sliced = rangeKey > 0 ? series.slice(-rangeKey) : series;
+    return trimSeries(sliced, startMonth);
+  }, [series, rangeKey, startMonth]);
+  const hasHistory = useMemo(() => data.some((s) => Math.abs(s.netWorth) > 0.004), [data]);
+
   return (
-    <div className="card hero-card">
-      <div className="hero-top">
-        <div className="min-w-0">
-          <h2 className="kpi-label">
-            <PiggyBank size={15} aria-hidden /> Kekayaan bersih
-          </h2>
-          <div className={`hero-value${pos.netWorth < 0 ? ' is-neg' : ''}`}>
-            <AnimatedMoney value={pos.netWorth} />
+    <div className="card cp-card hero-card">
+      <div className="cp-head">
+        <h2 className="cp-title">Kekayaan bersih</h2>
+        <Link to="/dompet" className="cp-link">
+          Dompet <ChevronRight aria-hidden />
+        </Link>
+      </div>
+
+      {settings.split !== false ? (
+        <div className="cp-split">
+          <div className="cp-split-col">
+            <span className="cp-split-lbl">Aset</span>
+            <div className="cp-split-val">
+              <AnimatedMoney value={pos.assets} compact={compact} />
+            </div>
+            <Delta cur={pos.assets} prev={prevPos.assets} compact={compact} />
           </div>
-          <div className="hero-meta">
-            <Delta cur={pos.netWorth} prev={prevPos.netWorth} />
-            <span className="muted">
-              {isCurrent ? 'sejak akhir' : 'dibanding'} {formatMonth(prevFrom.slice(0, 7))}
-            </span>
+          <div className="cp-split-col">
+            <span className="cp-split-lbl">Hutang</span>
+            <div className="cp-split-val">
+              <AnimatedMoney value={pos.liabilities} compact={compact} />
+            </div>
+            <Delta cur={pos.liabilities} prev={prevPos.liabilities} invert compact={compact} />
           </div>
         </div>
-        {settings.split !== false && (
-          <MetricRows
-            className="hero-split"
-            labelClass="muted"
-            rows={[
-              ['Total aset', <span className="money-val num">{shortMoney(pos.assets, compact)}</span>],
-              ['Total liabilitas', <span className="money-val num">{shortMoney(pos.liabilities, compact)}</span>],
-            ]}
+      ) : (
+        <div className="cp-center">
+          <div className={`cp-big${pos.netWorth < 0 ? ' is-neg' : ''}`}>
+            <AnimatedMoney value={pos.netWorth} />
+          </div>
+          <Delta cur={pos.netWorth} prev={prevPos.netWorth} compact={compact} />
+        </div>
+      )}
+
+      {hasHistory ? (
+        <div className="cp-chart">
+          <TrendArea
+            data={data.map((s) => ({ label: s.label, full: formatMonth(s.month), nw: s.netWorth }))}
+            dataKey="nw"
+            height={width < 560 ? 104 : 132}
+            label="Kekayaan bersih"
+            color="var(--chart-nw)"
+            showAxis
           />
-        )}
-      </div>
-      <div className="hero-chart">
-        <TrendArea
-          data={data.map((s) => ({ label: s.label, full: formatMonth(s.month), nw: s.netWorth }))}
-          dataKey="nw"
-          height={width < 560 ? 96 : 136}
-          label="Kekayaan bersih"
-          color="var(--brand-lime)"
-          showAxis
-          inverse
-        />
+        </div>
+      ) : (
+        <div className="hero-chart-empty">
+          <ChartLine aria-hidden />
+          <span>Tren kekayaan bersih tampil setelah saldo atau transaksi tercatat.</span>
+        </div>
+      )}
+
+      <div className="cp-ranges" role="group" aria-label="Rentang waktu kekayaan bersih">
+        {NW_RANGES.map((r) => (
+          <button
+            key={r.key}
+            type="button"
+            className={`cp-range${rangeKey === r.key ? ' active' : ''}`}
+            aria-pressed={rangeKey === r.key}
+            onClick={() => setRangeKey(r.key)}
+          >
+            {r.label}
+          </button>
+        ))}
       </div>
     </div>
   );
 }
 
-type Tone = 'pos' | 'neg' | 'acc' | 'info' | 'warn';
 type PosKey = 'cash' | 'assets' | 'liabilities' | 'receivables';
 
-const KPI_META: Record<KpiMetric, [Glyph, Tone, string]> = {
-  income: [TrendingUp, 'pos', 'var(--chart-inc)'],
-  expense: [TrendingDown, 'neg', 'var(--chart-exp)'],
-  net: [Coins, 'acc', 'var(--chart-nw)'],
-  cash: [Landmark, 'info', 'var(--info)'],
-  savingsRate: [PiggyBank, 'pos', 'var(--chart-inc)'],
-  investments: [ChartLine, 'acc', 'var(--chart-nw)'],
-  assets: [Layers, 'info', 'var(--info)'],
-  liabilities: [CreditCard, 'neg', 'var(--chart-exp)'],
-  receivables: [HandCoins, 'info', 'var(--info)'],
-  budgetLeft: [Target, 'warn', 'var(--warn)'],
+const KPI_COLOR: Record<KpiMetric, string> = {
+  income: 'var(--chart-inc)',
+  expense: 'var(--chart-exp)',
+  net: 'var(--chart-nw)',
+  cash: 'var(--info)',
+  savingsRate: 'var(--chart-inc)',
+  investments: 'var(--chart-nw)',
+  assets: 'var(--info)',
+  liabilities: 'var(--chart-exp)',
+  receivables: 'var(--info)',
+  budgetLeft: 'var(--warn)',
 };
 
 interface KpiValue {
@@ -172,7 +210,92 @@ function kpiValue(k: KpiMetric, d: DashData, budget: { budget: number; actual: n
   }
 }
 
+function MonthlySpendingCard() {
+  const d = useDash();
+  const cur = d.series[d.series.length - 1];
+  const budget = useMemo(() => {
+    const sum = budgetSummary(budgetVsActual(d.b, d.from, d.to, d.asOf));
+    return { total: sum.totalBudget, actual: sum.totalActual };
+  }, [d.b, d.from, d.to, d.asOf]);
+
+  const paceData = useMemo(() => {
+    const map = dailyExpense(d.b, d.from, d.asOf);
+    const lastDay = Number(d.asOf.slice(8, 10));
+    const points: { label: string; full: string; spend: number }[] = [];
+    let running = 0;
+    for (let day = 1; day <= lastDay; day++) {
+      const iso = `${d.month}-${String(day).padStart(2, '0')}`;
+      running = round2(running + (map.get(iso) ?? 0));
+      points.push({ label: String(day), full: formatDate(iso, 'long'), spend: running });
+    }
+    return points;
+  }, [d.b, d.from, d.asOf, d.month]);
+
+  const hasBudget = budget.total > 0;
+  const remaining = round2(budget.total - budget.actual);
+  const overBudget = hasBudget && remaining < -0.004;
+  const hasSpend = paceData.some((p) => p.spend > 0.004);
+
+  return (
+    <div className="card cp-card">
+      <div className="cp-head">
+        <h2 className="cp-title">Pengeluaran bulan ini</h2>
+        <Link to="/transaksi" className="cp-link">
+          Transaksi <ChevronRight aria-hidden />
+        </Link>
+      </div>
+
+      <div className="cp-center">
+        {hasBudget ? (
+          <>
+            <div className={`cp-big${overBudget ? ' is-neg' : ''}`}>
+              <AnimatedMoney value={Math.abs(remaining)} compact={d.compact} />{' '}
+              <span className="cp-big-suffix">{overBudget ? 'melebihi' : 'tersisa'}</span>
+            </div>
+            <p className="cp-sub">
+              <span className="money-val num">{shortMoney(budget.total, d.compact)}</span> dianggarkan ·{' '}
+              <span className="money-val num">{shortMoney(budget.actual, d.compact)}</span> terpakai
+            </p>
+          </>
+        ) : (
+          <>
+            <div className="cp-big">
+              <AnimatedMoney value={cur.expense} compact={d.compact} />
+            </div>
+            <p className="cp-sub">
+              Pemasukan <span className="money-val num">{shortMoney(cur.income, d.compact)}</span> · Selisih{' '}
+              <span className={`money-val num${cur.net >= 0 ? ' pos' : ' neg'}`}>
+                {cur.net > 0 ? '+' : ''}
+                {shortMoney(cur.net, d.compact)}
+              </span>
+            </p>
+          </>
+        )}
+      </div>
+
+      {hasSpend ? (
+        <div className="cp-chart">
+          <TrendArea
+            data={paceData}
+            dataKey="spend"
+            height={d.width < 560 ? 114 : 148}
+            label="Akumulasi pengeluaran"
+            color={overBudget ? 'var(--neg)' : 'var(--chart-nw)'}
+            showAxis
+          />
+        </div>
+      ) : (
+        <div className="hero-chart-empty">
+          <ChartLine aria-hidden />
+          <span>Belum ada pengeluaran di {formatMonth(d.month)}.</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function KpiWidget({ layout }: WidgetProps) {
+  const mode = usePrefs((s) => s.mode);
   const d = useDash();
   const phone = d.width < 560;
   const budget = useMemo(() => {
@@ -180,20 +303,17 @@ export function KpiWidget({ layout }: WidgetProps) {
     return { budget: sum.totalBudget, actual: sum.totalActual, over: sum.overCount };
   }, [d.b, d.from, d.to, d.asOf]);
 
+  if (mode === 'simple') return <MonthlySpendingCard />;
+
   return (
     <div className="kpi-grid">
       {layout.kpi.map((k) => {
-        const [Icon, tone, color] = KPI_META[k];
+        const color = KPI_COLOR[k];
         const v = kpiValue(k, d, budget);
         const neg = v.value !== null && v.value < -0.004 && k !== 'liabilities';
         return (
           <div key={k} className="card kpi">
-            <h2 className="kpi-label">
-              <span className={`kpi-ico ${tone}`}>
-                <Icon aria-hidden />
-              </span>
-              {KPI_LABEL[k]}
-            </h2>
+            <h2 className="kpi-label">{KPI_LABEL[k]}</h2>
             <div className={`kpi-value${neg ? ' neg' : ''}`}>
               {v.value === null ? (
                 <span className="muted">—</span>
@@ -225,6 +345,7 @@ export function KpiWidget({ layout }: WidgetProps) {
 
 export function CashflowWidget({ settings }: WidgetProps) {
   const { series, startMonth } = useDash();
+  const mode = usePrefs((s) => s.mode);
   const range = Number(settings.range) || 12;
   const showNet = settings.net !== false;
   const data = useMemo(() => trimSeries(series.slice(-range), startMonth), [series, range, startMonth]);
@@ -233,10 +354,14 @@ export function CashflowWidget({ settings }: WidgetProps) {
       title="Pendapatan & beban"
       bodyClass="pt-4"
       sub={
-        <>
-          {data.length} bulan terakhir,{' '}
-          <span title="Belanja & pemasukan harian dicatat saat uang bergerak. Penyusutan, piutang, dan hutang kredit diakui secara akrual. Bunga pinjaman diakui saat dibayar.">akrual sebagian</span>
-        </>
+        mode === 'simple' ? (
+          `${data.length} bulan terakhir`
+        ) : (
+          <>
+            {data.length} bulan terakhir,{' '}
+            <span title="Belanja & pemasukan harian dicatat saat uang bergerak. Penyusutan, piutang, dan hutang kredit diakui secara akrual. Bunga pinjaman diakui saat dibayar.">akrual sebagian</span>
+          </>
+        )
       }
       actions={
         <div className="legend" aria-hidden>
@@ -493,9 +618,22 @@ export function HealthWidget() {
   const health = (['savings_rate', 'emergency_fund', 'debt_to_asset', 'current_ratio'] as const)
     .map((id) => rs.find((r) => r.id === id))
     .filter((r): r is (typeof rs)[number] => Boolean(r));
+  const hasAny = health.some((r) => r.value !== null);
 
   return (
-    <WidgetShell title="Kesehatan keuangan" sub="3 bulan terakhir" to="/laporan?r=rasio" link="Rasio">
+    <WidgetShell
+      title="Kesehatan keuangan"
+      sub="3 bulan terakhir"
+      to="/laporan?r=rasio"
+      link="Rasio"
+      empty={
+        !hasAny && {
+          icon: ChartLine,
+          title: 'Belum cukup data rasio',
+          text: 'Tingkat tabungan, dana darurat, dan rasio hutang terhitung setelah ada pemasukan dan pengeluaran.',
+        }
+      }
+    >
       <div className="health">
         {health.map((r) => (
           <div key={r.name} className={`health-item st-${r.status}`}>

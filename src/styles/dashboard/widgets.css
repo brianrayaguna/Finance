@@ -158,8 +158,42 @@ a.ins:hover {
   gap: 2px;
 }
 .tc-row {
-  gap: 11px;
-  padding: 7px 8px;
+  gap: 10px;
+  padding: 8px 8px;
+}
+.cp-tc-row {
+  display: grid;
+  grid-template-columns: 7px minmax(0, 1.35fr) max-content minmax(48px, 1fr) max-content;
+  align-items: center;
+  gap: 10px;
+}
+.cp-tc-dot {
+  width: 7px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--c, var(--accent));
+}
+.cp-tc-name {
+  font-size: var(--fs-sm);
+  font-weight: 550;
+  color: var(--text);
+}
+.cp-tc-spent {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--text);
+  text-align: right;
+  white-space: nowrap;
+}
+.cp-tc-cap {
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  color: var(--text-3);
+  text-align: right;
+  white-space: nowrap;
+}
+.cp-tc-bar {
+  min-width: 48px;
 }
 .tc-main {
   gap: var(--space-2);
@@ -169,17 +203,25 @@ a.ins:hover {
 }
 .tc-bar {
   display: block;
-  height: 5px;
+  min-height: 5px;
   border-radius: var(--radius-pill);
-  background: var(--fill);
+  background: var(--fill-2);
   overflow: hidden;
 }
 .tc-bar span {
   display: block;
-  height: 100%;
+  min-height: 5px;
   border-radius: inherit;
   background: var(--c);
   transition: clip-path 700ms var(--ease-out);
+}
+@container page (width < 460px) {
+  .cp-tc-row {
+    grid-template-columns: 7px minmax(0, 1fr) max-content max-content;
+  }
+  .cp-tc-row .cp-tc-bar {
+    display: none;
+  }
 }
 .tc-delta {
   display: inline-flex;

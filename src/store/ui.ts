@@ -19,11 +19,11 @@ export type SaveKind = 'report' | 'backup';
 export type Accent = 'forest' | 'ocean' | 'plum' | 'clay' | 'graphite';
 
 export const ACCENTS: { key: Accent; name: string; color: string; dark: string }[] = [
-  { key: 'forest', name: 'Hijau hutan', color: '#9FE870', dark: '#9FE870' },
-  { key: 'ocean', name: 'Biru samudra', color: '#95DAFF', dark: '#95DAFF' },
-  { key: 'plum', name: 'Plum', color: '#E5C0F7', dark: '#E5C0F7' },
-  { key: 'clay', name: 'Terakota', color: '#FFBB82', dark: '#FFBB82' },
-  { key: 'graphite', name: 'Grafit', color: '#0E0F0C', dark: '#F1F3EE' },
+  { key: 'forest', name: 'Hijau pinus', color: '#195B32', dark: '#82C393' },
+  { key: 'ocean', name: 'Biru samudra', color: '#005283', dark: '#6EB9F1' },
+  { key: 'plum', name: 'Plum', color: '#623B6E', dark: '#CB9ED9' },
+  { key: 'clay', name: 'Terakota', color: '#832D0F', dark: '#F59476' },
+  { key: 'graphite', name: 'Grafit', color: '#161513', dark: '#EDECE8' },
 ];
 
 const ACCENT_KEYS = ACCENTS.map((a) => a.key) as string[];
@@ -54,8 +54,10 @@ export interface PrefsState {
   reportPreset: PresetKey;
   /** Angka ringkas (rb/jt) di kartu & daftar yang sempit */
   compactNumbers: boolean;
-  /** Kartu "Mulai di sini" sudah ditutup */
+  /** Panduan awal (OnboardingModal & kartu "Mulai di sini") sudah ditutup */
   onboardingDismissed: boolean;
+  /** Pernah mengunduh cadangan lokal (untuk checklist panduan awal) */
+  backupDone: boolean;
   /** ID pengingat yang sudah diklik — disembunyikan dari strip Ringkasan */
   readReminders: string[];
 }
@@ -89,7 +91,7 @@ export function sanitizePrefs(raw: Record<string, unknown>): Partial<PrefsState>
   if (perfMode) p.perfMode = perfMode;
   const mode = pick(raw.mode, ['simple', 'accountant'] as const);
   if (mode) p.mode = mode;
-  for (const k of ['sidebarCollapsed', 'reduceMotion', 'hideAmounts', 'compactNumbers', 'onboardingDismissed'] as const) {
+  for (const k of ['sidebarCollapsed', 'reduceMotion', 'hideAmounts', 'compactNumbers', 'onboardingDismissed', 'backupDone'] as const) {
     if (typeof raw[k] === 'boolean') p[k] = raw[k];
   }
   if (raw.saveFolders && typeof raw.saveFolders === 'object') {
@@ -119,7 +121,7 @@ export const usePrefs = create<Prefs>()(
   persist(
     (set) => ({
       theme: 'system',
-      accent: 'forest',
+      accent: 'ocean',
       sidebarCollapsed: false,
       density: 'comfortable',
       reduceMotion: false,
@@ -135,6 +137,7 @@ export const usePrefs = create<Prefs>()(
       reportPreset: 'ytd',
       compactNumbers: true,
       onboardingDismissed: false,
+      backupDone: false,
       readReminders: [],
       set: (p) => set(p),
       setLayout: (fn) => set((s) => ({ dashboard: fn(s.dashboard) })),
@@ -150,7 +153,7 @@ export const usePrefs = create<Prefs>()(
       migrate: (persisted) => {
         const p = { ...(persisted as Record<string, unknown>) };
         // Warna aksen yang tidak dikenal kembali ke bawaan.
-        if (!ACCENT_KEYS.includes(String(p.accent))) p.accent = 'forest';
+        if (!ACCENT_KEYS.includes(String(p.accent))) p.accent = 'ocean';
         return sanitizePrefs(p);
       },
       // Data tersimpan selalu dibersihkan sebelum digabung dengan nilai bawaan.
@@ -197,6 +200,7 @@ interface UIState {
   palette: boolean;
   shortcuts: boolean;
   mobileNav: boolean;
+  onboardingOpen: boolean;
   /** Bulan yang dilihat di Ringkasan (YYYY-MM); null = bulan berjalan. Dipakai bersama bilah atas ponsel. */
   dashMonth: string | null;
   setDashMonth: (v: string | null) => void;
@@ -206,6 +210,8 @@ interface UIState {
   setPalette: (v: boolean) => void;
   setShortcuts: (v: boolean) => void;
   setMobileNav: (v: boolean) => void;
+  openOnboarding: () => void;
+  closeOnboarding: () => void;
 }
 
 export const useUI = create<UIState>()((set) => ({
@@ -213,6 +219,7 @@ export const useUI = create<UIState>()((set) => ({
   palette: false,
   shortcuts: false,
   mobileNav: false,
+  onboardingOpen: false,
   dashMonth: null,
   setDashMonth: (v) => set({ dashMonth: v }),
   // Membuka formulir dari laci ponsel juga menutup lacinya.
@@ -222,6 +229,8 @@ export const useUI = create<UIState>()((set) => ({
   setPalette: (v) => set(v ? { palette: true, mobileNav: false } : { palette: false }),
   setShortcuts: (v) => set({ shortcuts: v }),
   setMobileNav: (v) => set({ mobileNav: v }),
+  openOnboarding: () => set({ onboardingOpen: true, palette: false, mobileNav: false }),
+  closeOnboarding: () => set({ onboardingOpen: false }),
 }));
 
 /* ───────── Toasts ───────── */

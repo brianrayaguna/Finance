@@ -1,69 +1,87 @@
-/* Gaya halaman Hutang & Piutang: dimuat bersama halaman yang di-lazy-load. */
 @layer pages {
-
-/* ═══════════ Debts ═══════════ */
 .contact-av {
   display: grid;
   place-items: center;
-  width: 38px;
-  height: 38px;
+  width: 34px;
+  aspect-ratio: 1;
   flex: none;
   border-radius: 50%;
-  font-size: var(--fs-sm);
+  font-size: var(--fs-xs);
   font-weight: 700;
   color: color-mix(in srgb, var(--c) 58%, var(--text));
   background: color-mix(in srgb, var(--c) 15%, var(--surface));
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 22%, transparent);
-  letter-spacing: 0.02em;
 }
 :root[data-theme='dark'] .contact-av {
   color: color-mix(in srgb, var(--c) 60%, white);
   background: color-mix(in srgb, var(--c) 26%, var(--surface));
 }
-.debt-summary {
-  display: grid;
-  grid-template-columns: 1.6fr 1fr 1fr 1fr;
-  gap: var(--space-6);
-}
-.ds-main,
-.ds-kpi {
+
+.dt-ring-card {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
-  padding: 18px 20px;
+  gap: 14px;
+  padding: 20px 28px;
 }
-.ds-total {
+.dt-ring-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 24px;
+}
+.dt-ring-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.dt-ring-stat.is-right {
+  text-align: right;
+  align-items: flex-end;
+}
+.dt-ring-num {
   font-family: var(--font-num);
-  font-size: 1.875rem;
-  font-weight: 600;
-  letter-spacing: -0.024em;
+  font-size: clamp(18px, 3cqi, 24px);
+  font-weight: 700;
+  letter-spacing: -0.025em;
   line-height: 1.15;
+  color: var(--text);
+  font-variant-numeric: tabular-nums lining-nums;
 }
-.ds-kpi strong {
-  font-family: var(--font-num);
-  font-size: 1.3125rem;
-  font-weight: 600;
-  letter-spacing: -0.018em;
+.dt-ring-num.neg {
+  color: var(--neg);
 }
-.ds-kpi .muted {
+.dt-ring-lbl {
   font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+.dt-ring-vis {
+  display: grid;
+  place-items: center;
+}
+.dt-ring-pct {
+  font-size: 1.125rem;
+}
+.dt-aging {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
 }
 .aging-bar {
   display: flex;
   gap: 3px;
-  height: 9px;
-  margin-top: var(--space-2);
+  min-height: 6px;
   border-radius: var(--radius-pill);
   overflow: hidden;
 }
-/* Segmen umur (aging-0…4, aging-empty); pembungkus tooltip di antaranya tidak ikut */
 .aging-bar [class^='aging-'] {
   flex: var(--f, 1);
   display: block;
-  height: 100%;
+  min-height: 6px;
   min-width: 6px;
   border-radius: 3px;
-  transition: flex var(--dur-3) var(--ease-out);
 }
 .aging-legend {
   display: flex;
@@ -79,147 +97,179 @@
 }
 .aging-legend i {
   width: 7px;
-  height: 7px;
+  aspect-ratio: 1;
   border-radius: 2px;
 }
-.aging-bar .aging-empty {
-  flex: 1;
-  background: var(--fill-2);
+@container page (width < 520px) {
+  .dt-ring-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+    text-align: center;
+  }
+  .dt-ring-stat,
+  .dt-ring-stat.is-right {
+    align-items: center;
+    text-align: center;
+  }
+  .dt-ring-vis {
+    order: -1;
+  }
 }
-.debt-list {
-  margin-top: var(--space-7);
-  overflow: hidden;
-}
-.debt-search {
-  max-width: 340px;
-  margin-left: auto;
-}
-.debt-row {
-  position: relative;
-  display: grid;
-  grid-template-columns: 38px minmax(0, 1fr) 190px 170px auto;
+
+.dt-filter-row {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-6);
-  padding: var(--space-5) var(--space-7);
-  cursor: pointer;
-  transition: background var(--dur-1);
+  justify-content: space-between;
+  gap: 10px;
 }
-.debt-row + .debt-row {
-  border-top: 1px solid var(--line);
+.dt-search-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  width: 210px;
+  max-width: 100%;
+  padding: 0 10px;
+  border-radius: var(--radius-sm);
+  background: var(--fill);
+  box-shadow: inset 0 0 0 1px var(--line);
 }
-.debt-row.st-paid {
-  opacity: 0.72;
+.dt-search-box:focus-within {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--accent-line);
 }
-.debt-row.st-overdue {
-  background: var(--neg-soft);
+.dt-search-ico {
+  font-size: 0.85rem;
+  color: var(--text-3);
+  flex: none;
 }
-.dr-main {
+.dt-search-input {
+  flex: 1;
   min-width: 0;
+  border: 0;
+  background: transparent;
+  font-size: var(--fs-sm);
+  color: var(--text);
+  outline: none;
 }
-.dr-progress {
+.dt-search-clear {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  color: var(--text-3);
+}
+
+.dt-flat-rows {
   display: flex;
   flex-direction: column;
-  gap: 5px;
 }
-.dr-amt {
+.dt-flat-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  text-align: left;
+  transition: background-color var(--dur-1);
+}
+.dt-flat-row + .dt-flat-row::before {
+  content: '';
+  position: absolute;
+  inset: 0 12px auto;
+  border-top: 1px solid var(--line);
+}
+.dt-flat-row:hover {
+  background: var(--fill);
+}
+.dt-flat-row.active {
+  background: var(--accent-soft);
+}
+.dt-flat-row.active::before,
+.dt-flat-row.active + .dt-flat-row::before,
+.dt-flat-row:hover::before,
+.dt-flat-row:hover + .dt-flat-row::before {
+  opacity: 0;
+}
+.dt-flat-row.st-paid {
+  opacity: 0.68;
+}
+.dt-row-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.dt-row-top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.dt-row-name {
+  font-size: var(--fs-md);
+  font-weight: 600;
+  color: var(--text);
+}
+.dt-row-sub {
+  font-size: var(--fs-xs);
+}
+.dt-row-prog {
+  max-width: 200px;
+  margin-top: 2px;
+}
+.dt-row-amt {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
+  flex: none;
 }
-.dr-amt .money-val:first-child {
-  font-size: 0.9375rem;
-  font-weight: 700;
+.dt-row-amt .money-val:first-child {
+  font-size: var(--fs-md);
+  font-weight: 650;
 }
-.debt-row .dr-sub,
-.debt-sheet .dsh-sub {
-  font-size: var(--fs-sm);
-}
-.debt-row .dr-meta,
+.dt-row-meta,
 .tl-meta {
   font-size: var(--fs-xs);
 }
-.dr-actions {
+
+.dt-insp-row {
   display: flex;
-  align-items: center;
-  gap: var(--space-1);
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 4px;
 }
-/* Ukuran mengikuti lebar halaman (container `page`), bukan layar, sehingga ikut berubah saat sidebar diciutkan. */
-@container page (width < 760px) {
-  .debt-summary {
-    grid-template-columns: 1fr 1fr;
-  }
-  .ds-main {
-    grid-column: span 2;
-  }
-  .debt-row {
-    grid-template-columns: 38px minmax(0, 1fr) auto auto;
-  }
-  .dr-progress {
-    display: none;
-  }
+.dt-insp-amt {
+  font-family: var(--font-num);
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.025em;
 }
-@container page (width < 600px) {
-  /* Lencana status tidak menimpa nominal */
-  .debt-row {
-    grid-template-columns: 38px minmax(0, 1fr) auto;
-    row-gap: var(--space-3);
-    padding: var(--space-5) var(--space-6);
-  }
-  .debt-row .dr-main .row {
-    flex-wrap: wrap;
-    row-gap: var(--space-1);
-  }
-  .debt-row .dr-main .row > strong {
-    max-width: 100%;
-  }
-  .debt-row .dr-actions {
-    grid-column: 2 / -1;
-    justify-content: flex-end;
-  }
-  /* Tiga angka ringkas jadi baris label–nilai, tanpa kartu yatim */
-  .debt-summary {
-    grid-template-columns: 1fr;
-    gap: 0;
-  }
-  .ds-main {
-    grid-column: auto;
-    margin-bottom: var(--space-4);
-  }
-  /* Tiga angka ringkas digabung jadi satu kartu bergaris, bukan tiga kartu bertumpuk */
-  .ds-kpi {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas:
-      'label val'
-      'meta val';
-    align-items: center;
-    gap: 0 var(--space-5);
-    padding: var(--space-5) var(--space-7);
-    border-radius: 0;
-  }
-  .ds-main + .ds-kpi {
-    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-  }
-  .ds-kpi:last-child {
-    border-radius: 0 0 var(--radius-lg) var(--radius-lg);
-  }
-  .ds-kpi + .ds-kpi::before {
-    content: '';
-    position: absolute;
-    inset: 0 16px auto;
-    border-top: 1px solid var(--line);
-  }
-  .ds-kpi .kpi-label {
-    grid-area: label;
-  }
-  .ds-kpi strong {
-    grid-area: val;
-    font-size: 1.125rem;
-  }
-  .ds-kpi .muted {
-    grid-area: meta;
-  }
+.dt-insp-amt.neg {
+  color: var(--neg);
 }
+.dt-insp-bar {
+  margin-top: 10px;
+}
+.dt-insp-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: 10px;
+}
+.dt-sheet-body {
+  padding: 0;
+}
+.debt-sheet .dsh-sub {
+  font-size: var(--fs-xs);
+}
+
 .timeline {
   position: relative;
   display: flex;
@@ -228,7 +278,7 @@
 .timeline::before {
   content: '';
   position: absolute;
-  inset: 12px auto 12px 7px;
+  inset: 12px auto 12px 6px;
   width: 1.5px;
   background: var(--line-2);
 }
@@ -236,28 +286,19 @@
   position: relative;
   display: flex;
   align-items: center;
-  gap: var(--space-5);
-  padding: var(--space-4) var(--space-3) var(--space-4) 0;
+  gap: var(--space-4);
+  padding: 8px 6px 8px 0;
   font-size: var(--fs-sm);
   text-align: left;
   width: 100%;
-  border-radius: var(--radius);
+  border-radius: var(--radius-sm);
   transition: background var(--dur-1);
-}
-@media (hover: hover) {
-  .debt-row:hover,
-  button.tl-item:hover {
-    background: var(--fill);
-  }
-  .debt-row.st-overdue:hover {
-    background: color-mix(in srgb, var(--neg) 13%, transparent);
-  }
 }
 .tl-dot {
   position: relative;
   z-index: 1;
-  width: 16px;
-  height: 16px;
+  width: 14px;
+  aspect-ratio: 1;
   flex: none;
   border-radius: 50%;
   background: var(--surface);
@@ -269,27 +310,22 @@
 .tl-item.wo .tl-dot {
   box-shadow: inset 0 0 0 3px var(--neg);
 }
-.debt-sheet .dsh-badges {
-  flex-wrap: wrap;
-  margin-top: var(--space-1);
-}
-.debt-sheet .dsh-section {
-  margin: var(--space-8) 0 var(--space-4);
-}
 .tl-empty {
-  padding: 4px 0 0 28px;
+  padding: 4px 0 0 24px;
   font-size: var(--fs-sm);
 }
-@media print {
-  .debt-row {
-    break-inside: avoid;
+@media (hover: hover) {
+  button.tl-item:hover {
+    background: var(--fill);
   }
 }
-
-/* Fokus keyboard yang terlihat untuk baris/kartu yang dapat diklik */
-.debt-row:focus-visible,
-.debt-row:has(.stretch-trigger:focus-visible) {
-  outline: 2px solid var(--focus-border);
-  outline-offset: -2px;
+@container page (width < 520px) {
+  .dt-search-box {
+    flex: 1 1 100%;
+    width: auto;
+  }
+  .dt-row-prog {
+    display: none;
+  }
 }
 }

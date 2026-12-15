@@ -69,7 +69,7 @@ export function useFocusTrap(
   }, [active, root, initial]);
 }
 
-export function useDialogTopLayer(open: boolean) {
+export function useDialogTopLayer(open: boolean, freezeBackground = true) {
   const dlg = useRef<HTMLDialogElement>(null);
   const [present, setPresent] = useState(open);
   if (open && !present) setPresent(true);
@@ -84,7 +84,7 @@ export function useDialogTopLayer(open: boolean) {
     }
   }, [open, present]);
 
-  useFreezeBackground(open);
+  useFreezeBackground(open && freezeBackground);
 
   // Animasi keluar memakai CSS (.is-closing); setelah durasinya, dialog ditutup & dilepas dari DOM.
   useEffect(() => {
@@ -138,8 +138,10 @@ interface ModalProps {
   children: ReactNode;
   footer?: ReactNode;
   size?: "sm" | "md" | "lg" | "xl";
+  variant?: "modal" | "drawer";
   initialFocus?: string;
   headerExtra?: ReactNode;
+  customHeader?: ReactNode;
   className?: string;
   bodyClassName?: string;
   /** Nama dialog untuk pembaca layar bila tidak ada judul yang terlihat */
@@ -149,6 +151,7 @@ interface ModalProps {
   submitLabel?: string;
   footerLeft?: ReactNode;
   submitDisabled?: boolean;
+  freezeBackground?: boolean;
 }
 
 export function DialogSurface({
@@ -163,6 +166,7 @@ export function DialogSurface({
   ariaLabel,
   initialFocus,
   dismissOnBackdrop = true,
+  freezeBackground = true,
   children,
 }: {
   open: boolean;
@@ -176,11 +180,12 @@ export function DialogSurface({
   ariaLabel?: string;
   initialFocus?: string;
   dismissOnBackdrop?: boolean;
+  freezeBackground?: boolean;
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const backdropDown = useRef(false);
-  const { dlg, present, closing } = useDialogTopLayer(open);
+  const { dlg, present, closing } = useDialogTopLayer(open, freezeBackground);
   useLayer(open, onClose);
   useFocusTrap(open, ref, initialFocus);
 
@@ -229,8 +234,10 @@ export function Modal({
   children,
   footer,
   size = 'md',
+  variant = 'modal',
   initialFocus,
   headerExtra,
+  customHeader,
   className = '',
   bodyClassName = '',
   ariaLabel,
@@ -239,9 +246,10 @@ export function Modal({
   submitLabel,
   footerLeft,
   submitDisabled,
+  freezeBackground = true,
 }: ModalProps) {
   const titleId = useId();
-  const hasHead = !!(title || icon);
+  const hasHead = !!(title || icon || customHeader);
   const submitRef = useSubmitRef(() => onSubmit?.());
   const resolvedFooter =
     footer ??
@@ -260,26 +268,32 @@ export function Modal({
     <DialogSurface
       open={open}
       onClose={onClose}
-      dialogClassName="modal-dialog"
-      panelClassName={`modal ${size !== 'md' ? `modal-${size}` : ''} ${className}`}
+      dialogClassName={`modal-dialog${variant === 'drawer' ? ' is-drawer' : ''}`}
+      backdropClassName={variant === 'drawer' ? 'modal-backdrop sheet-backdrop' : 'modal-backdrop'}
+      panelClassName={`modal${variant === 'drawer' ? ' modal-drawer' : ''} ${size !== 'md' ? `modal-${size}` : ''} ${className}`}
       role={role}
       ariaLabelledBy={title ? titleId : undefined}
       ariaLabel={title ? undefined : ariaLabel}
       initialFocus={initialFocus}
       dismissOnBackdrop={role !== 'alertdialog'}
+      freezeBackground={freezeBackground}
     >
       {hasHead ? (
         <div className="modal-head">
-          {icon}
-          <div className="grow">
-            {title && (
-              <h2 className="modal-title" id={titleId}>
-                {title}
-              </h2>
-            )}
-            {subtitle && <div className="modal-sub">{subtitle}</div>}
-          </div>
-          {headerExtra}
+          {customHeader ?? (
+            <>
+              {icon}
+              <div className="grow">
+                {title && (
+                  <h2 className="modal-title" id={titleId}>
+                    {title}
+                  </h2>
+                )}
+                {subtitle && <div className="modal-sub">{subtitle}</div>}
+              </div>
+              {headerExtra}
+            </>
+          )}
           <button type="button" className="close-btn" onClick={onClose} aria-label="Tutup">
             <X />
           </button>

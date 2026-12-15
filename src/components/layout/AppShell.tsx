@@ -19,7 +19,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   const windowClass = useWindowClass();
   const drawerOpen = windowClass !== 'expanded' && mobileNav;
   const rail = sidebarRail(windowClass, collapsedPref, mobileNav);
-  const { pathname, hash } = useLocation();
+  const { pathname, search, hash } = useLocation();
+  const isSplitRoute =
+    (pathname === '/transaksi' && !search.includes('tampil=kalender')) ||
+    pathname === '/dompet' ||
+    pathname === '/anggaran' ||
+    pathname === '/hutang-piutang';
   const nav = useNavigate();
   useGlobalHotkeys();
 
@@ -76,10 +81,11 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   useLayer(mobileNav, () => setMobileNav(false));
 
+  const mode = usePrefs((s) => s.mode);
   useEffect(() => {
-    const label = navLabel(pathname);
+    const label = navLabel(pathname, mode);
     document.title = label === 'Keuanganku' ? 'Keuanganku' : `${label} – Keuanganku`;
-  }, [pathname]);
+  }, [pathname, mode]);
 
   return (
     <div className={`app${rail ? ' collapsed' : ''}${drawerOpen ? ' nav-open' : ''}`}>
@@ -96,7 +102,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           />
         )}
       </AnimatePresence>
-      <div className="main" inert={drawerOpen ? true : undefined}>
+      <div className={`main${isSplitRoute ? ' is-split-page' : ''}`} inert={drawerOpen ? true : undefined}>
         <Topbar />
         <main id="main-content" tabIndex={-1} className="page">{children}</main>
       </div>
@@ -106,7 +112,9 @@ export function AppShell({ children }: { children: ReactNode }) {
 }
 
 function TabBar({ inert }: { inert?: boolean }) {
-  const tabs = resolveTabBar(usePrefs((s) => s.nav));
+  const nav = usePrefs((s) => s.nav);
+  const mode = usePrefs((s) => s.mode);
+  const tabs = resolveTabBar(nav, mode);
   const renderTab = (t: (typeof tabs)[number], i: number) => (
     <NavLink key={`t${i}-${t.to}`} to={t.to} end={t.to === '/'} className="tab">
       {({ isActive }) => (

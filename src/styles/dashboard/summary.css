@@ -1,128 +1,197 @@
 @layer pages {
-/* ═══════════ Ringkasan ═══════════ */
-/* Grid widget & mode sesuaikan ada di dashboard.css */
+.dash-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-4);
+  margin-bottom: 16px;
+}
+@media (width < 600px) {
+  .dash-bar {
+    display: none;
+  }
+}
 
-/* Kartu utama: kekayaan bersih — blok tinta hijau hutan dengan grafik lime */
-.hero-card {
+.dash-empty {
   display: flex;
   flex-direction: column;
-  min-height: 300px;
-  padding: 28px 28px 6px;
-  overflow: hidden;
-  background: var(--brand-ink);
-  color: #f5f7f2;
-  box-shadow: none;
+  align-items: center;
+  text-align: center;
+  padding: 52px 24px;
+  gap: var(--space-3);
 }
-.hero-card .kpi-label {
-  color: rgba(245, 247, 242, 0.8);
+.dash-empty-title {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+  color: var(--text);
 }
-.hero-card .kpi-label .fi {
-  color: var(--brand-lime);
+.dash-empty-text {
+  margin: 0;
+  max-width: 440px;
+  font-size: var(--fs-md);
+  line-height: 1.55;
+  color: var(--text-3);
 }
-.hero-card .muted {
-  color: rgba(245, 247, 242, 0.72);
-}
-.hero-top {
+.dash-empty-actions {
   display: flex;
-  justify-content: space-between;
-  gap: var(--space-7);
   flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
 }
-.hero-value {
-  margin-top: var(--space-5);
-  font-family: var(--font-num);
-  font-size: clamp(32px, 6.4cqi, 52px);
-  font-weight: 700;
-  letter-spacing: -0.04em;
-  line-height: 1.02;
-  color: #ffffff;
-  font-variant-numeric: tabular-nums lining-nums;
+
+.cp-card {
+  display: flex;
+  flex-direction: column;
+  padding: 20px 22px 16px;
+  overflow: hidden;
+  background: var(--surface);
+  color: var(--text);
 }
-.hero-value.is-neg {
-  color: #ffb4ab;
-}
-.hero-meta {
+.cp-head {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: var(--space-3);
-  margin-top: var(--space-6);
+}
+.cp-title {
+  margin: 0;
+  font-size: var(--fs-md);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--text);
+}
+.cp-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
   font-size: var(--fs-sm);
+  font-weight: 500;
+  color: var(--text-3);
+  transition: color var(--dur-1) var(--ease);
 }
-.hero-card .delta.good {
-  color: var(--brand-lime);
-  background: rgba(159, 232, 112, 0.14);
+.cp-link:hover {
+  color: var(--text);
 }
-.hero-card .delta.bad {
-  color: #ffb4ab;
-  background: rgba(255, 180, 171, 0.14);
+.cp-link .fi {
+  font-size: 0.78rem;
 }
-.hero-card .delta.muted {
-  background: rgba(255, 255, 255, 0.1);
-}
-.hero-split {
+.cp-center {
   display: flex;
   flex-direction: column;
-  gap: var(--space-5);
-  min-width: 148px;
-  padding: var(--space-5) var(--space-7);
-  border-radius: var(--radius-md);
-  background: rgba(255, 255, 255, 0.07);
-  align-self: flex-start;
+  align-items: center;
+  text-align: center;
+  gap: 4px;
+  padding: 18px 0 8px;
 }
-.hero-split > div {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  font-size: var(--fs-xs);
-}
-.hero-split .money-val {
-  font-size: 0.9375rem;
+.cp-big {
+  font-family: var(--font-num);
+  font-size: clamp(24px, 4.4cqi, 32px);
   font-weight: 700;
-  color: #ffffff;
+  letter-spacing: -0.035em;
+  line-height: 1.1;
+  color: var(--text);
+  font-variant-numeric: tabular-nums lining-nums;
 }
-.hero-chart {
-  margin: auto -28px 0;
-  padding-top: 18px;
+.cp-big.is-neg {
+  color: var(--neg);
+}
+.cp-big-suffix {
+  font-weight: 600;
+}
+.cp-sub {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--text-3);
+}
+.cp-split {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-5);
+  padding: 16px 0 8px;
+  text-align: center;
+}
+.cp-split-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.cp-split-lbl {
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  color: var(--text-3);
+}
+.cp-split-val {
+  font-family: var(--font-num);
+  font-size: clamp(20px, 3.6cqi, 26px);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+  color: var(--text);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.cp-chart {
+  margin: auto -14px 0;
+  padding-top: 8px;
+}
+.cp-ranges {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding-top: 10px;
+}
+.cp-range {
+  min-height: 26px;
+  padding: 0 10px;
+  border-radius: var(--radius-sm);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--text-3);
+  transition: background-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
+}
+.cp-range:hover {
+  color: var(--text);
+  background: var(--fill);
+}
+.cp-range.active {
+  color: var(--text);
+  background: var(--fill-2);
+}
+.hero-chart-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  padding: 28px 0 16px;
+  margin-top: auto;
+  font-size: var(--fs-sm);
+  color: var(--text-3);
+  text-align: center;
+}
+.hero-chart-empty .fi {
+  font-size: var(--icon-sm);
+  color: var(--text-4);
+  flex: none;
 }
 
 .kpi {
   display: flex;
   flex-direction: column;
   padding: 18px 20px 16px;
-  min-height: 142px;
-}
-.kpi-ico {
-  display: grid;
-  place-items: center;
-  width: 26px;
-  height: 26px;
-  border-radius: var(--radius-sm);
-}
-.kpi-ico .fi {
-  font-size: var(--icon-xs);
-}
-.kpi-ico.pos {
-  color: var(--pos);
-  background: var(--pos-soft);
-}
-.kpi-ico.neg {
-  color: var(--neg);
-  background: var(--neg-soft);
-}
-.kpi-ico.acc {
-  color: var(--accent-ink);
-  background: var(--accent-soft);
-}
-.kpi-ico.info {
-  color: var(--info);
-  background: var(--info-soft);
+  min-height: 132px;
 }
 .kpi-value {
-  margin-top: var(--space-5);
+  margin-top: var(--space-4);
   font-family: var(--font-num);
-  font-size: 1.625rem;
+  font-size: 1.5625rem;
   font-weight: 600;
-  letter-spacing: -0.022em;
+  letter-spacing: -0.025em;
   line-height: 1.15;
   font-variant-numeric: tabular-nums lining-nums;
 }

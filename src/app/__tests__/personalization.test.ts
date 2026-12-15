@@ -13,9 +13,9 @@ import type { AppData, Transaction } from '../../accounting/types';
 import { todayISO } from '../../lib/format';
 
 describe('tata letak dasbor', () => {
-  it('bawaan = tata letak lengkap dengan 4 KPI dan persediaan', () => {
+  it('bawaan = tata letak bento seimbang 6 widget', () => {
     const l = defaultLayout();
-    expect(l.order).toEqual(['hero', 'kpi', 'flow', 'health', 'recent', 'finance', 'stock']);
+    expect(l.order).toEqual(['kpi', 'hero', 'recent', 'topcats', 'flow', 'upcoming']);
     expect(l.kpi).toEqual(['income', 'expense', 'net', 'cash']);
     expect(sizeOf(l, 'cashflow')).toBe('l');
     expect(sizeOf(l, 'stock')).toBe('m');
@@ -41,16 +41,11 @@ describe('tata letak dasbor', () => {
 
   it('baris selalu penuh: widget terakhir melebar bila berikutnya tidak muat', () => {
     const l = defaultLayout();
-    // hero 6 + kpi 6 | arus kas 8 + kesehatan 4 | terbaru 8 + keuangan 4 | stok 6
-    expect(packSpans(l, 1200)).toEqual([6, 6, 8, 4, 8, 4, 6]);
+    expect(packSpans(l, 1200)).toEqual([6, 6, 6, 6, 8, 4]);
     const gap = { ...l, order: ['cashflow', 'insights', 'wallets'] as WidgetId[] };
-    // 8 lalu 6 tidak muat → cashflow melebar ke 12; insights 6 + wallets 4 (baris terakhir boleh bercelah)
     expect(packSpans(gap, 1200)).toEqual([12, 6, 4]);
-    // layar sedang: hero/kpi/l penuh; finance+stock separuh
-    expect(packSpans(l, 700)).toEqual([12, 12, 12, 12, 12, 6, 6]);
-    // laptop dengan sidebar terbuka: kolom penuh seperti desktop
-    expect(packSpans(l, 944)).toEqual([6, 6, 8, 4, 8, 4, 6]);
-    // ponsel: semuanya penuh
+    expect(packSpans(l, 700)).toEqual([12, 12, 6, 6, 12, 6]);
+    expect(packSpans(l, 944)).toEqual([6, 6, 6, 6, 8, 4]);
     expect(new Set(packSpans(l, 400))).toEqual(new Set([12]));
     for (const w of [400, 700, 900, 1200]) for (const s of packSpans(presetLayout('akuntan'), w)) expect(s).toBeLessThanOrEqual(12);
   });
@@ -62,7 +57,14 @@ describe('tata letak dasbor', () => {
       settings: {},
       kpi: ['income', 'expense', 'net', 'cash'],
     };
+    const legacyV2 = {
+      order: ['hero', 'kpi', 'flow', 'health', 'recent', 'finance', 'stock'],
+      sizes: { flow: 'l', health: 's', recent: 'l', finance: 's', stock: 'm' },
+      settings: {},
+      kpi: ['income', 'expense', 'net', 'cash'],
+    };
     expect(sanitizeLayout(legacy)).toEqual(defaultLayout());
+    expect(sanitizeLayout(legacyV2)).toEqual(defaultLayout());
     // yang sudah disesuaikan pengguna tidak disentuh
     const custom = { ...legacy, sizes: { hero: 'xl' } };
     expect(sanitizeLayout(custom).order).toEqual(legacy.order);

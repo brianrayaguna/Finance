@@ -45,14 +45,14 @@ export type KpiMetric =
   | 'budgetLeft';
 
 export const KPI_LABEL: Record<KpiMetric, string> = {
-  income: 'Pendapatan',
-  expense: 'Beban',
-  net: 'Laba bersih',
-  cash: 'Kas & setara kas',
+  income: 'Pemasukan',
+  expense: 'Pengeluaran',
+  net: 'Selisih bulan ini',
+  cash: 'Total saldo',
   savingsRate: 'Tingkat tabungan',
   investments: 'Investasi',
-  assets: 'Total aset',
-  liabilities: 'Total liabilitas',
+  assets: 'Aset',
+  liabilities: 'Hutang',
   receivables: 'Piutang',
   budgetLeft: 'Sisa anggaran',
 };
@@ -100,10 +100,10 @@ export type PresetId = 'lengkap' | 'sederhana' | 'akuntan';
 
 export const PRESETS: Record<PresetId, { name: string; desc: string; order: WidgetId[]; sizes?: Partial<Record<WidgetId, WidgetSize>>; kpi: KpiMetric[] }> = {
   lengkap: {
-    name: 'Lengkap',
-    desc: 'Tata letak bawaan: posisi, arus kas & komposisi, kesehatan keuangan, transaksi, dompet-anggaran-hutang, dan persediaan',
-    order: ['hero', 'kpi', 'flow', 'health', 'recent', 'finance', 'stock'],
-    sizes: { flow: 'l', health: 's', recent: 'l', finance: 's', stock: 'm' },
+    name: 'Ringkas (Copilot)',
+    desc: 'Pengeluaran bulan ini, kekayaan bersih, transaksi terbaru, kategori teratas, arus kas, dan tagihan',
+    order: ['kpi', 'hero', 'recent', 'topcats', 'flow', 'upcoming'],
+    sizes: { recent: 'm', topcats: 'm', flow: 'l', upcoming: 's' },
     kpi: DEFAULT_KPI,
   },
   sederhana: {
@@ -115,9 +115,9 @@ export const PRESETS: Record<PresetId, { name: string; desc: string; order: Widg
   },
   akuntan: {
     name: 'Akuntan',
-    desc: 'Fokus laporan: laba, posisi, rasio, arus kas harian, dan integritas buku',
-    order: ['kpi', 'cashflow', 'health', 'dailycash', 'integrity', 'topcats', 'insights', 'composition', 'debts', 'upcoming'],
-    sizes: { kpi: 'xl', cashflow: 'l', health: 's', dailycash: 'l', integrity: 's', topcats: 'm', insights: 'm', composition: 's', debts: 's', upcoming: 's' },
+    desc: 'Fokus laporan: laba, posisi, rasio, arus kas harian, persediaan, dan integritas buku',
+    order: ['kpi', 'cashflow', 'health', 'dailycash', 'integrity', 'topcats', 'insights', 'stock', 'composition', 'debts', 'upcoming'],
+    sizes: { kpi: 'xl', cashflow: 'l', health: 's', dailycash: 'l', integrity: 's', topcats: 'm', insights: 'm', stock: 'm', composition: 's', debts: 's', upcoming: 's' },
     kpi: ['net', 'assets', 'liabilities', 'cash'],
   },
 };
@@ -134,18 +134,44 @@ export function sizeOf(l: DashLayout, id: WidgetId): WidgetSize {
   return s && WIDGET_SIZES[id].sizes.includes(s) ? s : WIDGET_SIZES[id].def;
 }
 
-/** Susunan bawaan versi sebelumnya (sembilan kartu terpisah) — pengguna yang belum mengubahnya dipindah ke susunan ringkas. */
 const LEGACY_DEFAULT_ORDER = ['hero', 'kpi', 'cashflow', 'composition', 'recent', 'wallets', 'budgets', 'debts', 'health'];
+const LEGACY_V2_ORDER = ['hero', 'kpi', 'flow', 'health', 'recent', 'finance', 'stock'];
+const LEGACY_V3_ORDER = ['hero', 'kpi', 'flow', 'health', 'recent', 'finance'];
+
+function sameDefaultKpi(kpi: unknown): boolean {
+  return !Array.isArray(kpi) || (kpi.length === DEFAULT_KPI.length && kpi.every((k, i) => k === DEFAULT_KPI[i]));
+}
 
 function isLegacyDefault(r: Partial<DashLayout>): boolean {
-  return (
-    Array.isArray(r.order) &&
+  if (!Array.isArray(r.order) || Object.keys(r.settings ?? {}).length !== 0 || !sameDefaultKpi(r.kpi)) return false;
+  if (
     r.order.length === LEGACY_DEFAULT_ORDER.length &&
     r.order.every((id, i) => id === LEGACY_DEFAULT_ORDER[i]) &&
-    Object.keys(r.sizes ?? {}).length === 0 &&
-    Object.keys(r.settings ?? {}).length === 0 &&
-    (!Array.isArray(r.kpi) ||
-      (r.kpi.length === DEFAULT_KPI.length && r.kpi.every((k, i) => k === DEFAULT_KPI[i])))
+    Object.keys(r.sizes ?? {}).length === 0
+  ) {
+    return true;
+  }
+  const sizes = r.sizes ?? {};
+  if (
+    r.order.length === LEGACY_V3_ORDER.length &&
+    r.order.every((id, i) => id === LEGACY_V3_ORDER[i]) &&
+    Object.keys(sizes).length === 4 &&
+    sizes.flow === 'l' &&
+    sizes.health === 's' &&
+    sizes.recent === 'l' &&
+    sizes.finance === 's'
+  ) {
+    return true;
+  }
+  return (
+    r.order.length === LEGACY_V2_ORDER.length &&
+    r.order.every((id, i) => id === LEGACY_V2_ORDER[i]) &&
+    Object.keys(sizes).length === 5 &&
+    sizes.flow === 'l' &&
+    sizes.health === 's' &&
+    sizes.recent === 'l' &&
+    sizes.finance === 's' &&
+    sizes.stock === 'm'
   );
 }
 

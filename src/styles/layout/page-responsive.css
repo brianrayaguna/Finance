@@ -26,45 +26,33 @@
   width: 100%;
   max-width: calc(var(--content-max) + var(--page-x) * 2);
   margin: 0 auto;
-  padding: 10px var(--page-x) 80px;
+  padding: 20px var(--page-x) 80px;
 }
 
 .page-head {
   display: flex;
-  align-items: flex-end;
-  gap: 14px 24px;
-  margin: 0 0 24px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  margin: 0 0 18px;
 }
-.ph-main {
-  flex: 1 1 320px;
-}
-.page-title {
-  font-size: 2rem;
-  line-height: 1.1;
-  font-weight: 700;
-  letter-spacing: -0.035em;
-  color: var(--text);
+.page-head.is-empty {
+  margin: 0;
 }
 .page-meta,
 .tabbar {
   display: none;
 }
-.page-sub {
-  margin-top: var(--space-2);
-  max-width: 680px;
-  font-size: var(--fs-md);
-  color: var(--text-3);
-}
-/* Aksi sejajar dengan dasar judul: toolbar (periode/filter), aksi sekunder, menu ⋯, lalu aksi utama */
 .page-actions {
   gap: var(--space-3);
   min-height: 36px;
+  margin-left: auto;
 }
 .pa-toolbar {
   gap: var(--space-3);
 }
 .page-tabs-row {
-  flex: 1 0 100%;
+  flex: 1 1 auto;
 }
 
 /* Tab halaman: satu baris yang bisa digeser; tepi memudar selama masih ada tab di luar layar */
@@ -196,12 +184,8 @@
   .sidebar {
     padding-top: var(--safe-top);
   }
-  .sb-item,
-  .sb-new .sb-item {
+  .sb-nav-item {
     min-height: 38px;
-  }
-  .sb-new-more {
-    opacity: 1;
   }
   .sb-foot {
     padding-bottom: calc(10px + var(--safe-bottom));
@@ -221,6 +205,13 @@
   .nav-scrim {
     display: none;
   }
+  .main.is-split-page > .topbar {
+    display: none;
+  }
+  .main.is-split-page > .page {
+    padding: 0;
+    max-width: none;
+  }
 }
 /* Medium: rail ikon tetap; laci penuh dibuka dari tombol di rail tanpa menggeser konten */
 @media (600px <= width < 1024px) {
@@ -239,11 +230,12 @@
   }
   .sidebar {
     transform: translateX(calc(-100% - 12px));
-    box-shadow: var(--shadow-lg);
+    box-shadow: none;
     border-right: 0;
   }
   .app.nav-open .sidebar {
     transform: none;
+    box-shadow: var(--shadow-lg);
   }
   /* Dialog terbuka: halaman di belakang dibekukan agar keyboard tidak memicu tata letak ulang tiap frame
      (lihat useFreezeBackground di components/ui/Modal.tsx). `auto` mengingat ukuran terakhir → gulir tetap. */
@@ -261,7 +253,6 @@
   .crumbs :is(li:not(.current), li + li::before),
   .crumbs-report .crumb-extra,
   .crumbs.crumbs-home,
-  .topbar :is(.tb-privacy, .tb-undo-group),
   .btn-collapse .btn-label ~ .fi,
   .dash-head .page-actions {
     display: none;
@@ -378,14 +369,14 @@
     inset: auto 0 0;
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
-    align-items: end;
-    height: calc(56px + var(--safe-bottom));
+    align-items: center;
+    height: calc(60px + var(--safe-bottom));
     padding: 0 6px var(--safe-bottom);
     background: var(--surface);
     border-top: 1px solid var(--line);
   }
   .tab {
-    height: 56px;
+    height: 58px;
     min-width: 0;
     display: flex;
     flex-direction: column;
@@ -414,7 +405,7 @@
     place-items: center;
   }
   .tab-ico {
-    width: 48px;
+    width: 44px;
     height: 26px;
     border-radius: var(--radius-pill);
     transition: background-color var(--dur-2) var(--ease), color var(--dur-2) var(--ease);
@@ -425,27 +416,26 @@
   .tab.active {
     color: var(--text);
   }
-  .tab.active .tab-ico,
-  .tab-fab {
-    color: var(--on-accent);
-    background: var(--accent);
+  .tab.active .tab-ico {
+    color: var(--accent-ink);
+    background: var(--accent-soft);
   }
   .tab-add {
-    justify-content: flex-start;
+    justify-content: center;
   }
   .tab-fab {
-    width: 44px;
-    height: 44px;
-    margin-top: -12px;
+    width: 40px;
+    height: 40px;
     border-radius: 50%;
-    box-shadow: 0 0 0 4px var(--canvas);
-    transition: transform var(--dur-2) var(--ease-spring);
+    color: var(--on-accent);
+    background: var(--accent);
+    transition: transform var(--dur-2) var(--ease-spring), background-color var(--dur-1);
   }
   .tab-add:active .tab-fab {
     transform: scale(0.92);
   }
   .tab-fab .fi {
-    font-size: 1.3125rem;
+    font-size: 1.25rem;
   }
   .toast-stack,
   .toast-stack[popover] {
@@ -463,21 +453,15 @@
   .tb-btn,
   .app:not(.collapsed) .sb-icon {
     width: 40px;
-    height: 40px;
-  }
-  .sb-new .sb-item {
-    padding-right: 42px;
-  }
-  .sb-new-more {
-    width: 34px;
-    height: 34px;
+    min-height: 40px;
   }
 }
 
 @media (forced-colors: active) {
-  .sb-item.active,
-  .sb-item.active .sb-pill,
-  .sb-acct.active,
+  .sb-nav-item.active,
+  .sb-nav-item.active .sb-pill,
+  .sb-ledger-row.active,
+  .sb-foot-row.active,
   .tab.active .tab-ico,
   .sb-icon.on,
   .tb-btn.on {
@@ -500,20 +484,20 @@
     color-scheme: light;
     --canvas: #ffffff;
     --surface: #ffffff;
-    --surface-2: #f5f5f7;
-    --surface-3: #ececef;
+    --surface-2: #f4f3ee;
+    --surface-3: #ebeae3;
     --popover: #ffffff;
-    --text: #0e0f0c;
-    --text-2: #3a3c39;
-    --text-3: #5c5e5c;
-    --line: rgba(14, 15, 12, 0.14);
-    --line-2: rgba(14, 15, 12, 0.22);
-    --line-strong: rgba(14, 15, 12, 0.36);
-    --fill: rgba(14, 15, 12, 0.04);
-    --pos: #157a3e;
-    --neg: #cb272f;
-    --warn: #8f5d09;
-    --accent-ink: #163300;
+    --text: #161513;
+    --text-2: #44423d;
+    --text-3: #68655e;
+    --line: rgba(22, 21, 19, 0.14);
+    --line-2: rgba(22, 21, 19, 0.22);
+    --line-strong: rgba(22, 21, 19, 0.36);
+    --fill: rgba(22, 21, 19, 0.04);
+    --pos: #1a7444;
+    --neg: #c4362c;
+    --warn: #9a6012;
+    --accent-ink: #195b32;
   }
   .sidebar,
   .topbar,
@@ -562,27 +546,24 @@
     border: 1px solid var(--line-2);
   }
   .hero-card {
-    border: 1.5px solid #163300 !important;
+    border: 1.5px solid #195b32 !important;
   }
   .hero-card,
   .hero-value,
   .hero-split .money-val {
-    color: #0e0f0c !important;
+    color: #161513 !important;
   }
-  .hero-card .kpi-label {
-    color: #3a3c39 !important;
-  }
-  .hero-card .kpi-label .fi {
-    color: #163300 !important;
+  .hero-card .hero-label {
+    color: #4b4943 !important;
   }
   .hero-card .muted {
-    color: #5c5e5c !important;
+    color: #6f6d66 !important;
   }
   .hero-value.is-neg {
-    color: #cb272f !important;
+    color: #b52a25 !important;
   }
   .hero-split {
-    background: #f5f5f7 !important;
+    background: #f7f6f2 !important;
     border: 1px solid var(--line-2);
   }
   .hero-card svg text {

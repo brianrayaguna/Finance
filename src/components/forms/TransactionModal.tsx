@@ -1,34 +1,66 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
-import { AnimatePresence, m as motion } from 'framer-motion';
-import { useTransformFrom } from '../../lib/motion';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import {
-  ArrowUpRight, ArrowDownLeft, ArrowLeftRight, Handshake, HandCoins,
-  Trash2, CalendarClock, Clock, Plus, CircleAlert, User, Text, Star, Check, TriangleAlert, Copy, Undo2,
+  ArrowDownLeft,
+  ArrowLeftRight,
+  ArrowUpRight,
+  CalendarClock,
+  Check,
+  ChevronDown,
+  CircleAlert,
+  Clock,
+  Copy,
+  HandCoins,
+  Handshake,
+  Plus,
+  Star,
+  Trash2,
+  TriangleAlert,
+  Undo2,
+  User,
 } from '../../lib/glyphs';
 import { TX_META, journalizeTx } from '../../accounting/engine';
 import { useBooks, useToday } from '../../hooks/useApp';
 import { isLocked } from '../../accounting/lock';
 import { debtInfos } from '../../accounting/books';
 import {
-  buildDescSuggestions, checkOverdraftWarning, draftToTx, findDuplicateTx, frequentCategories,
-  initTxDraft, lastWalletIn, txFormLayout, typeOf, validateTxDraft, walletFieldLabel,
-  type TxDraft, type TxMode, type TxSub,
+  buildDescSuggestions,
+  checkOverdraftWarning,
+  draftToTx,
+  findDuplicateTx,
+  initTxDraft,
+  lastWalletIn,
+  txFormLayout,
+  typeOf,
+  validateTxDraft,
+  walletFieldLabel,
+  type TxDraft,
+  type TxMode,
+  type TxSub,
 } from '../../accounting/txEntry';
 import type { Transaction } from '../../accounting/types';
-import { addIncomeWithStock, addTemplate, addTransaction, deleteTransactions, getData, updateTransaction, childCount } from '../../store/data';
+import {
+  addIncomeWithStock,
+  addTemplate,
+  addTransaction,
+  childCount,
+  deleteTransactions,
+  getData,
+  updateTransaction,
+} from '../../store/data';
 import { DEFAULT_LOCATION_ID, computeStock, itemQty } from '../../accounting/stock';
 import { usePrefs, useUI } from '../../store/ui';
 import { confirmDelete, notify } from '../../store/history';
-import { addDays, formatDate, formatMoney, isoFromTs, nowTime, round2, daysBetween } from '../../lib/format';
+import { addDays, daysBetween, formatDate, formatMoney, nowTime, round2 } from '../../lib/format';
 import { focusField, focusNext, useSubmitRef } from '../../lib/focus';
 import { isImeComposing } from '../../lib/layers';
 import { Modal, MODAL_EXIT_MS } from '../ui/Modal';
+import { Menu } from '../ui/Popover';
 import { Segmented } from '../ui/Segmented';
 import { AmountInput } from '../ui/AmountInput';
 import { Select } from '../ui/Select';
 import { DatePicker } from '../ui/DatePicker';
 import { AutoComplete } from '../ui/AutoComplete';
-import { Button, Field, IconTile, Switch, TextArea, TextInput } from '../ui/primitives';
+import { Button, Switch, TextArea, TextInput } from '../ui/primitives';
 import { useCategoryOptions, useContacts, useOpenDebtOptions, useWalletOptions } from './options';
 import { JournalModal } from './JournalModal';
 import { DebtMiniCard, JournalPreview, LockNote, useResetOnOpen } from './TxModalParts';
@@ -41,22 +73,68 @@ const MODES = [
   { value: 'receivable' as const, label: 'Piutang', icon: HandCoins },
 ];
 
-const mkOpts = <T extends string>(pairs: readonly (readonly [T, string])[]) => pairs.map(([value, label]) => ({ value, label }));
+const mkOpts = <T extends string>(pairs: readonly (readonly [T, string])[]) =>
+  pairs.map(([value, label]) => ({ value, label }));
 
 const DEBT_SUBS: Record<'payable' | 'receivable', { value: TxSub; label: string }[]> = {
-  payable: mkOpts([['new', 'Hutang baru'], ['pay', 'Bayar hutang']]),
-  receivable: mkOpts([['new', 'Piutang baru'], ['collect', 'Terima pembayaran'], ['writeoff', 'Hapus buku']]),
+  payable: mkOpts([
+    ['new', 'Hutang baru'],
+    ['pay', 'Bayar hutang'],
+  ]),
+  receivable: mkOpts([
+    ['new', 'Piutang baru'],
+    ['collect', 'Terima bayar'],
+    ['writeoff', 'Hapus buku'],
+  ]),
 };
 
 const DEBT_COUNTERS: Record<'payable' | 'receivable', { value: TxDraft['counter']; label: string }[]> = {
-  payable: mkOpts([['wallet', 'Uang diterima'], ['category', 'Beli secara kredit'], ['opening', 'Hutang lama']]),
-  receivable: mkOpts([['wallet', 'Uang dipinjamkan'], ['category', 'Jual/jasa kredit'], ['opening', 'Piutang lama']]),
+  payable: mkOpts([
+    ['wallet', 'Uang diterima'],
+    ['category', 'Beli kredit'],
+    ['opening', 'Hutang lama'],
+  ]),
+  receivable: mkOpts([
+    ['wallet', 'Dipinjamkan'],
+    ['category', 'Jual kredit'],
+    ['opening', 'Piutang lama'],
+  ]),
 };
 
 const REPEAT_RESET = {
-  amount: null, description: '', note: '', fee: null, interest: null,
-  parentId: '', contact: '', dueDate: '', stockItemId: '', stockQty: null,
+  amount: null,
+  description: '',
+  note: '',
+  fee: null,
+  interest: null,
+  parentId: '',
+  contact: '',
+  dueDate: '',
+  stockItemId: '',
+  stockQty: null,
 };
+
+function PropRow({
+  label,
+  error,
+  className = '',
+  children,
+}: {
+  label: string;
+  error?: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className={`tx-prop${error ? ' has-error' : ''}${className ? ` ${className}` : ''}`}>
+      <span className="tx-prop-label">{label}</span>
+      <div className="tx-prop-ctl">
+        {children}
+        {error && <span className="tx-prop-err">{error}</span>}
+      </div>
+    </div>
+  );
+}
 
 export function TransactionModalHost() {
   const st = useUI((s) => s.tx);
@@ -82,13 +160,12 @@ interface ModalProps {
 }
 
 function TransactionModal({ open, onClose, editing, defaults }: ModalProps) {
-  const tf = useTransformFrom();
   const b = useBooks();
   const today = useToday();
   const data = b.data;
   const uiMode = usePrefs((s) => s.mode);
   const [d, setD] = useState<TxDraft>(() => initTxDraft(getData(), editing, defaults));
-  const [ui, setUi] = useState(() => ({ tried: false, note: !!editing?.note, refund: false, journal: false }));
+  const [ui, setUi] = useState(() => ({ tried: false, journal: false }));
   const autoDebtAmt = useRef<number | null>(null);
   const accountTouched = useRef(!!(editing || defaults?.accountId));
   const amountRef = useRef<HTMLInputElement>(null);
@@ -96,7 +173,7 @@ function TransactionModal({ open, onClose, editing, defaults }: ModalProps) {
 
   useResetOnOpen(open, [editing, defaults], () => {
     setD(initTxDraft(getData(), editing, defaults));
-    setUi({ tried: false, note: !!editing?.note, refund: false, journal: false });
+    setUi({ tried: false, journal: false });
     autoDebtAmt.current = null;
     accountTouched.current = !!(editing || defaults?.accountId);
   });
@@ -116,7 +193,6 @@ function TransactionModal({ open, onClose, editing, defaults }: ModalProps) {
 
   const layout = txFormLayout(d);
   const cats = layout.categorySide === 'revenue' ? revenueCats : expenseCats;
-  const frequent = useMemo(() => frequentCategories(data, d.mode), [data, d.mode]);
   const descSuggestions = useMemo(() => buildDescSuggestions(data, type), [data, type]);
 
   const { debt, editingSettled, firstPayment } = useMemo(() => {
@@ -137,7 +213,8 @@ function TransactionModal({ open, onClose, editing, defaults }: ModalProps) {
   const pickDebt = (id: string) => {
     const nextAmt = debtInfos(getData(), '9999-12-31', today).find((x) => x.tx.id === id)?.remaining ?? null;
     setD((p) => {
-      const shouldFill = p.amount == null || p.amount <= 0 || (autoDebtAmt.current !== null && p.amount === autoDebtAmt.current);
+      const shouldFill =
+        p.amount == null || p.amount <= 0 || (autoDebtAmt.current !== null && p.amount === autoDebtAmt.current);
       if (shouldFill && nextAmt !== null) {
         autoDebtAmt.current = nextAmt;
         return { ...p, parentId: id, amount: nextAmt };
@@ -151,8 +228,8 @@ function TransactionModal({ open, onClose, editing, defaults }: ModalProps) {
     [d, debt, remainingForEdit, editing, editingSettled, firstPayment, lockDate, lockedEdit],
   );
   const hasErrors = Object.keys(errors).length > 0;
-  // Hutang/piutang yang sudah punya pembayaran tidak boleh berganti jenis agar pembayaran tidak yatim.
-  const lockedType = !!editing && (editing.type === 'payable_new' || editing.type === 'receivable_new') && childCount([editing.id]) > 0;
+  const lockedType =
+    !!editing && (editing.type === 'payable_new' || editing.type === 'receivable_new') && childCount([editing.id]) > 0;
   const err = (k: keyof TxDraft) => (ui.tried ? errors[k] : undefined);
 
   const stockOptions = useMemo(() => {
@@ -210,7 +287,7 @@ function TransactionModal({ open, onClose, editing, defaults }: ModalProps) {
       categoryId: isTransfer ? undefined : d.categoryId || undefined,
       description: descTrim || undefined,
     });
-    if (historyId) notify(`${template.name} disimpan ke favorit`, historyId, { detail: 'Catat ulang dari tombol Catat atau panel Favorit' });
+    if (historyId) notify(`${template.name} disimpan ke favorit`, historyId);
   };
 
   const submit = (then: 'close' | 'new') => {
@@ -315,92 +392,119 @@ function TransactionModal({ open, onClose, editing, defaults }: ModalProps) {
   const isPayable = d.mode === 'payable';
   const debtKey = isPayable ? 'payable' : 'receivable';
   const debtLabel = isPayable ? 'hutang' : 'piutang';
-  const refundLabel = d.mode === 'income' ? 'Pengembalian dana' : 'Pengembalian pendapatan';
+  const activeMode = MODES.find((m) => m.value === d.mode);
+  const canSwitchMode = d.mode !== 'opening' && !lockedType && !lockedEdit;
 
-  const catField = (label: string) => (
-    <Field label={label} error={err('categoryId')}>
-      <Select value={d.categoryId} onChange={(v) => set('categoryId', v)} options={cats} placeholder="Pilih kategori…" invalid={!!err('categoryId')} searchable advance />
-    </Field>
+  const sheetHeader = (
+    <div className="tx-sheet-head">
+      <div className="tx-sheet-head-left">
+        {canSwitchMode ? (
+          <Menu
+            placement="bottom-start"
+            minWidth={196}
+            items={MODES.map((m) => ({
+              label: m.label,
+              icon: m.icon,
+              checked: d.mode === m.value,
+              onSelect: () => switchMode(m.value),
+            }))}
+            trigger={(p) => (
+              <button type="button" className="tx-type-trigger" {...p} aria-label="Jenis transaksi">
+                <span>{activeMode?.label ?? TX_META[type].label}</span>
+                <ChevronDown aria-hidden />
+              </button>
+            )}
+          />
+        ) : (
+          <span className="tx-type-static">{TX_META[type].label}</span>
+        )}
+        {editing && <span className="tx-ref-chip">{editing.ref}</span>}
+      </div>
+
+      <div className="tx-sheet-head-right">
+        {editing && !lockedEdit && (
+          <Button variant="danger-ghost" size="sm" iconOnly icon={Trash2} onClick={remove} aria-label="Hapus transaksi" />
+        )}
+        {!lockedEdit && (
+          <Button variant="primary" size="sm" onClick={() => submitRef.run('close')}>
+            {editing ? 'Simpan' : 'Catat'}
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+
+  const sheetFooter = lockedEdit ? (
+    <>
+      <span className="spacer" />
+      <Button variant="primary" onClick={onClose}>
+        Tutup
+      </Button>
+    </>
+  ) : (
+    <div className="tx-sheet-foot">
+      <div className="tx-sheet-utils">
+        {layout.isFlow && (
+          <button
+            type="button"
+            className={`tx-util-btn${d.refund ? ' active' : ''}`}
+            onClick={() => setD((p) => ({ ...p, refund: !p.refund, categoryId: '' }))}
+            aria-pressed={d.refund}
+          >
+            <Undo2 aria-hidden />
+            <span>Pengembalian</span>
+          </button>
+        )}
+        {canFavorite && (
+          <button
+            type="button"
+            className={`tx-util-btn${favExists ? ' done' : ''}`}
+            onClick={saveFavorite}
+            disabled={favExists}
+          >
+            {favExists ? <Check aria-hidden /> : <Star aria-hidden />}
+            <span>{favExists ? 'Tersimpan' : 'Favorit'}</span>
+          </button>
+        )}
+      </div>
+      {!editing && (
+        <Button variant="ghost" size="sm" icon={Plus} onClick={() => submitRef.run('new')}>
+          Simpan &amp; baru
+        </Button>
+      )}
+    </div>
   );
 
   return (
     <Modal
       open={open}
       onClose={onClose}
-      title={editing ? `Ubah ${TX_META[editing.type].label}` : 'Catat Transaksi'}
-      subtitle={editing ? `${editing.ref}, dibuat ${formatDate(isoFromTs(editing.createdAt), 'long')}` : undefined}
+      ariaLabel={editing ? `Ubah ${TX_META[editing.type].label}` : 'Catat transaksi'}
+      customHeader={sheetHeader}
+      footer={sheetFooter}
       size="md"
+      variant="drawer"
+      className="tx-sheet"
+      bodyClassName="tx-sheet-body"
       initialFocus={editing ? '[data-field]' : 'input[data-field]'}
-      headerExtra={
-        editing && !lockedEdit ? (
-          <Button variant="danger-ghost" size="sm" icon={Trash2} onClick={remove}>
-            Hapus
-          </Button>
-        ) : null
-      }
-      footer={
-        <>
-          <span className="spacer" />
-          {lockedEdit ? (
-            <Button variant="primary" onClick={onClose}>
-              Tutup
-            </Button>
-          ) : (
-            <>
-              {!editing && (
-                <Button onClick={() => submitRef.run('new')} icon={Plus}>
-                  Simpan &amp; baru
-                </Button>
-              )}
-              <Button variant="primary" onClick={() => submitRef.run('close')}>
-                {editing ? 'Simpan perubahan' : 'Simpan'}
-              </Button>
-            </>
-          )}
-        </>
-      }
     >
       {lockedEdit && <LockNote lockDate={lockDate!} subject="transaksi" />}
       <div ref={formRef} data-form onKeyDown={onKey} className={`tx-form${lockedEdit ? ' is-locked' : ''}`} inert={lockedEdit || undefined}>
-        {d.mode !== 'opening' && !lockedType && (
-          <Segmented value={d.mode} onChange={switchMode} options={MODES} block ariaLabel="Jenis transaksi" className="tx-modes" />
-        )}
-        {lockedType && (
-          <div className="tx-locked muted">
-            <CircleAlert size={14} /> Jenis tidak dapat diubah karena {debtLabel} ini sudah memiliki pembayaran.
-          </div>
-        )}
-
-        <AnimatePresence initial={false}>
-          {layout.isDebtMode && !lockedType && (
-            <motion.div key={d.mode} initial={{ opacity: 0, transform: tf('translateY(-4px)', 'translateY(0px)') }} animate={{ opacity: 1, transform: 'translateY(0px)' }}>
-              <div className="pt-4">
-                <Segmented size="sm" value={d.sub} onChange={switchSub} options={DEBT_SUBS[debtKey]} />
-              </div>
-            </motion.div>
+        <div className="tx-receipt">
+          {lockedType && (
+            <div className="tx-locked-note">
+              <CircleAlert size={14} aria-hidden />
+              <span>Jenis terkunci karena {debtLabel} ini sudah memiliki pembayaran.</span>
+            </div>
           )}
-        </AnimatePresence>
 
-        {layout.isDebtSettle && (
-          <div className="stack-sm mt-6">
-            <Field label={isPayable ? 'Hutang yang dibayar' : 'Piutang'} error={err('parentId')}>
-              <Select
-                value={d.parentId}
-                onChange={pickDebt}
-                options={isPayable ? payables : receivables}
-                placeholder={`Pilih ${debtLabel} aktif…`}
-                invalid={!!err('parentId')}
-                emptyText={`Tidak ada ${debtLabel} aktif`}
-                searchable
-                advance
-              />
-            </Field>
-            {debt && <DebtMiniCard debt={debt} remaining={remainingForEdit} />}
-          </div>
-        )}
+          {layout.isDebtMode && !lockedType && (
+            <div className="tx-sub-bar">
+              <Segmented size="sm" value={d.sub} onChange={switchSub} options={DEBT_SUBS[debtKey]} />
+            </div>
+          )}
 
-        <div className="mt-6">
-          <Field error={err('amount')}>
+          <div className="tx-hero-amount">
             <AmountInput
               ref={amountRef}
               value={d.amount}
@@ -413,34 +517,148 @@ function TransactionModal({ open, onClose, editing, defaults }: ModalProps) {
               autoFocus={!editing && !layout.isDebtSettle}
               ariaLabel={d.mode === 'opening' ? 'Saldo awal' : 'Nominal'}
               allowNegative={d.mode === 'opening'}
+              className="tx-amount-plain"
             />
-          </Field>
-          {layout.showQuickCats && frequent.length > 0 && (
-            <div className="quick-cats">
-              {frequent.map((a) => (
-                <button
-                  key={a.id}
-                  type="button"
-                  className="chip"
-                  aria-pressed={d.categoryId === a.id}
-                  onClick={() => set('categoryId', a.id)}
-                  style={{ '--cc': a.color } as CSSProperties}
-                >
-                  <IconTile icon={a.icon} color={a.color} size="xs" round />
-                  {a.name}
-                </button>
-              ))}
-            </div>
-          )}
+            {err('amount') && <span className="tx-prop-err">{err('amount')}</span>}
+          </div>
+
+          <div className="tx-hero-desc">
+            <AutoComplete
+              value={d.description}
+              onChange={(v) => set('description', v)}
+              suggestions={descSuggestions}
+              onPick={(s) => {
+                const hit = descSuggestions.find((x) => x.value === s.value)?.tx;
+                if (hit)
+                  setD((p) => ({
+                    ...p,
+                    categoryId: p.categoryId || hit.categoryId || '',
+                    accountId: (!accountTouched.current && hit.accountId) || p.accountId || hit.accountId || '',
+                  }));
+              }}
+              placeholder={d.mode === 'income' ? 'Sumber pemasukan…' : d.mode === 'transfer' ? 'Keterangan transfer…' : 'Nama transaksi…'}
+            />
+          </div>
         </div>
 
-        <div className="tx-grid">
-          {layout.showCategory &&
-            catField(d.refund ? (d.mode === 'income' ? 'Kategori beban yang dikembalikan' : 'Kategori pendapatan yang dikembalikan') : 'Kategori')}
+        <div className="tx-props">
+          {layout.isDebtSettle && (
+            <div className="tx-prop-stack">
+              <PropRow label={isPayable ? 'Hutang' : 'Piutang'} error={err('parentId')}>
+                <Select
+                  value={d.parentId}
+                  onChange={pickDebt}
+                  options={isPayable ? payables : receivables}
+                  placeholder={`Pilih ${debtLabel} aktif…`}
+                  invalid={!!err('parentId')}
+                  emptyText={`Tidak ada ${debtLabel} aktif`}
+                  searchable
+                  advance
+                />
+              </PropRow>
+              {debt && (
+                <div className="tx-debt-preview">
+                  <DebtMiniCard debt={debt} remaining={remainingForEdit} />
+                </div>
+              )}
+            </div>
+          )}
+
+          {layout.isDebtNew && (
+            <>
+              <PropRow label={isPayable ? 'Kreditur' : 'Debitur'} error={err('contact')}>
+                <AutoComplete
+                  value={d.contact}
+                  onChange={(v) => set('contact', v)}
+                  suggestions={contacts.map((c) => ({ value: c }))}
+                  placeholder="Nama orang atau pihak"
+                  icon={User}
+                  invalid={!!err('contact')}
+                />
+              </PropRow>
+              <PropRow label="Sumber">
+                <Segmented
+                  size="sm"
+                  block
+                  value={d.counter}
+                  onChange={(v) => setD((p) => ({ ...p, counter: v, categoryId: '' }))}
+                  options={DEBT_COUNTERS[debtKey]}
+                />
+              </PropRow>
+            </>
+          )}
+
+          {layout.showCategory && (
+            <PropRow label="Kategori" error={err('categoryId')}>
+              <Select
+                value={d.categoryId}
+                onChange={(v) => set('categoryId', v)}
+                options={cats}
+                placeholder="Pilih kategori…"
+                invalid={!!err('categoryId')}
+                searchable
+                advance
+              />
+            </PropRow>
+          )}
+
+          {layout.showDebtCategory && (
+            <PropRow label="Kategori" error={err('categoryId')}>
+              <Select
+                value={d.categoryId}
+                onChange={(v) => set('categoryId', v)}
+                options={cats}
+                placeholder="Pilih kategori…"
+                invalid={!!err('categoryId')}
+                searchable
+                advance
+              />
+            </PropRow>
+          )}
+
+          {layout.showWallet && (
+            <PropRow label={walletFieldLabel(d.mode, d.sub)} error={err('accountId')}>
+              <Select
+                value={d.accountId}
+                onChange={(v) => {
+                  accountTouched.current = true;
+                  set('accountId', v);
+                }}
+                options={wallets}
+                placeholder="Pilih dompet…"
+                invalid={!!err('accountId')}
+                advance
+              />
+            </PropRow>
+          )}
+
+          {layout.showTransfer && (
+            <>
+              <PropRow label="Ke dompet" error={err('toAccountId')}>
+                <Select
+                  value={d.toAccountId}
+                  onChange={(v) => set('toAccountId', v)}
+                  options={wallets.map((w) => ({ ...w, disabled: w.value === d.accountId }))}
+                  placeholder="Pilih dompet tujuan…"
+                  invalid={!!err('toAccountId')}
+                  advance
+                />
+              </PropRow>
+              <PropRow label="Biaya admin">
+                <AmountInput variant="inline" value={d.fee} onChange={(v) => set('fee', v)} placeholder="0" ariaLabel="Biaya admin" />
+              </PropRow>
+            </>
+          )}
+
+          {layout.showInterest && (
+            <PropRow label="Bunga / denda">
+              <AmountInput variant="inline" value={d.interest} onChange={(v) => set('interest', v)} placeholder="0" ariaLabel="Bunga" />
+            </PropRow>
+          )}
 
           {layout.showStockSale && !editing && stockOptions.length > 0 && (
             <>
-              <Field label="Barang terjual (opsional)" hint="Mengurangi stok & menjurnal HPP otomatis">
+              <PropRow label="Stok terjual">
                 <Select
                   value={d.stockItemId}
                   onChange={(v) => {
@@ -456,144 +674,73 @@ function TransactionModal({ open, onClose, editing, defaults }: ModalProps) {
                   options={stockOptions}
                   searchable
                 />
-              </Field>
+              </PropRow>
               {d.stockItemId && (
-                <Field label="Qty terjual" error={err('stockQty')}>
+                <PropRow label="Qty terjual" error={err('stockQty')}>
                   <AmountInput variant="inline" prefix="" value={d.stockQty} onChange={(v) => set('stockQty', v)} invalid={!!err('stockQty')} />
-                </Field>
+                </PropRow>
               )}
             </>
           )}
 
-          {layout.isFlow && (ui.refund || d.refund) && (
-            <Field
-              label={refundLabel}
-              hint={
-                d.mode === 'income'
-                  ? 'Untuk uang belanja yang dikembalikan. Mengurangi beban, bukan menambah pendapatan.'
-                  : 'Untuk gaji atau pendapatan yang dikembalikan. Mengurangi pendapatan, bukan menambah beban.'
-              }
-            >
-              <Switch checked={d.refund} onChange={(v) => setD((p) => ({ ...p, refund: v, categoryId: '' }))} label={refundLabel} />
-            </Field>
-          )}
-
-          {layout.isDebtNew && (
-            <>
-              <Field label={isPayable ? 'Pemberi pinjaman / kreditur' : 'Peminjam / debitur'} error={err('contact')} className="span-2">
-                <AutoComplete
-                  value={d.contact}
-                  onChange={(v) => set('contact', v)}
-                  suggestions={contacts.map((c) => ({ value: c }))}
-                  placeholder="Nama orang atau perusahaan"
-                  icon={User}
-                  invalid={!!err('contact')}
+          {layout.isFlow && d.refund && (
+            <PropRow label="Pengembalian">
+              <div className="tx-refund-inline">
+                <Switch
+                  checked={d.refund}
+                  onChange={(v) => setD((p) => ({ ...p, refund: v, categoryId: '' }))}
+                  label="Pengembalian dana"
                 />
-              </Field>
-              <Field label="Sumber pencatatan" className="span-2">
-                <Segmented size="sm" block value={d.counter} onChange={(v) => setD((p) => ({ ...p, counter: v, categoryId: '' }))} options={DEBT_COUNTERS[debtKey]} />
-              </Field>
-            </>
+                <span className="muted fs-xs">
+                  {d.mode === 'income' ? 'Mengurangi beban kategori' : 'Mengurangi pendapatan kategori'}
+                </span>
+              </div>
+            </PropRow>
           )}
 
-          {layout.showDebtCategory && catField(isPayable ? 'Kategori beban' : 'Kategori pendapatan')}
-
-          {layout.showWallet && (
-            <Field label={walletFieldLabel(d.mode, d.sub)} error={err('accountId')}>
-              <Select
-                value={d.accountId}
-                onChange={(v) => {
-                  accountTouched.current = true;
-                  set('accountId', v);
-                }}
-                options={wallets}
-                placeholder="Pilih akun…"
-                invalid={!!err('accountId')}
-                advance
-              />
-            </Field>
-          )}
-
-          {layout.showTransfer && (
-            <>
-              <Field label="Ke akun" error={err('toAccountId')}>
-                <Select
-                  value={d.toAccountId}
-                  onChange={(v) => set('toAccountId', v)}
-                  options={wallets.map((w) => ({ ...w, disabled: w.value === d.accountId }))}
-                  placeholder="Pilih akun tujuan…"
-                  invalid={!!err('toAccountId')}
-                  advance
-                />
-              </Field>
-              <Field label="Biaya admin" optional>
-                <AmountInput variant="inline" value={d.fee} onChange={(v) => set('fee', v)} placeholder="0" ariaLabel="Biaya admin" />
-              </Field>
-            </>
-          )}
-
-          {layout.showInterest && (
-            <Field label={d.sub === 'pay' ? 'Bunga / denda' : 'Bunga / denda diterima'} optional>
-              <AmountInput variant="inline" value={d.interest} onChange={(v) => set('interest', v)} placeholder="0" ariaLabel="Bunga" />
-            </Field>
-          )}
-
-          <div className="tx-when span-2">
+          <PropRow label="Tanggal" error={err('date')} className="tx-when">
             <div className="tx-when-row">
-              <Field label="Tanggal" error={err('date')} className="tx-date">
+              <div className="tx-date">
                 <DatePicker value={d.date} onChange={(v) => set('date', v)} advance min={minDate} invalid={!!err('date')} />
-              </Field>
-              <Field label="Jam">
-                <TextInput
-                  type="time"
-                  value={d.time}
-                  onChange={(v) => set('time', v)}
-                  icon={Clock}
-                  wrapClassName="time-input"
-                  data-field
-                  onClick={(e) => {
-                    try {
-                      e.currentTarget.showPicker?.();
-                    } catch {
-                      /* fallback ke ketikan manual */
-                    }
-                  }}
-                />
-              </Field>
+              </div>
+              <TextInput
+                type="time"
+                value={d.time}
+                onChange={(v) => set('time', v)}
+                icon={Clock}
+                wrapClassName="time-input"
+                aria-label="Jam transaksi"
+                data-field
+                onClick={(e) => {
+                  try {
+                    e.currentTarget.showPicker?.();
+                  } catch {
+                    /* fallback ke ketikan manual */
+                  }
+                }}
+              />
             </div>
-          </div>
+          </PropRow>
 
           {layout.isDebtNew && (
-            <Field label="Jatuh tempo" optional error={err('dueDate')}>
-              <DatePicker value={d.dueDate} onChange={(v) => set('dueDate', v)} clearable placeholder="Tanpa jatuh tempo" advance invalid={!!err('dueDate')} />
-            </Field>
+            <PropRow label="Jatuh tempo" error={err('dueDate')}>
+              <DatePicker
+                value={d.dueDate}
+                onChange={(v) => set('dueDate', v)}
+                clearable
+                placeholder="Tanpa jatuh tempo"
+                advance
+                invalid={!!err('dueDate')}
+              />
+            </PropRow>
           )}
-
-          <Field label="Keterangan" optional className="span-2">
-            <AutoComplete
-              value={d.description}
-              onChange={(v) => set('description', v)}
-              suggestions={descSuggestions}
-              onPick={(s) => {
-                const hit = descSuggestions.find((x) => x.value === s.value)?.tx;
-                if (hit)
-                  setD((p) => ({
-                    ...p,
-                    categoryId: p.categoryId || hit.categoryId || '',
-                    accountId: (!accountTouched.current && hit.accountId) || p.accountId || hit.accountId || '',
-                  }));
-              }}
-              placeholder={d.mode === 'expense' ? 'Contoh: makan siang bersama tim' : d.mode === 'income' ? 'Contoh: gaji bulan ini' : 'Tambahkan keterangan'}
-              icon={Text}
-            />
-          </Field>
         </div>
 
         {balanceWarn && (
           <div className="tx-warn" role="status">
             <TriangleAlert aria-hidden />
             <span>
-              Saldo {balanceWarn.name} jadi <strong className="money-val">{formatMoney(balanceWarn.after)}</strong> setelah ini. Periksa akun atau isi saldo awal.
+              Saldo {balanceWarn.name} menjadi <strong className="money-val">{formatMoney(balanceWarn.after)}</strong>.
             </span>
           </div>
         )}
@@ -601,48 +748,34 @@ function TransactionModal({ open, onClose, editing, defaults }: ModalProps) {
           <div className="tx-warn info" role="status">
             <Copy aria-hidden />
             <span>
-              Transaksi serupa sudah ada (<strong>{duplicate.ref}</strong>
-              {duplicate.description ? `, ${duplicate.description}` : ''}). Pastikan ini bukan catatan ganda.
+              Serupa dengan <strong>{duplicate.ref}</strong>
+              {duplicate.description ? ` (${duplicate.description})` : ''}.
             </span>
           </div>
         )}
 
-        <div className="tx-extras">
-          {!ui.note ? (
-            <button type="button" className="link-btn" onClick={() => setUi((u) => ({ ...u, note: true }))}>
-              <Plus size={14} /> Tambah catatan
-            </button>
-          ) : (
-            <div className="w-full">
-              <TextArea value={d.note} onChange={(v) => set('note', v)} placeholder="Catatan pribadi, tidak tampil di laporan" rows={2} autoFocus={!editing?.note} />
-            </div>
-          )}
-          {layout.isFlow && !ui.refund && !d.refund && (
-            <button type="button" className="link-btn" onClick={() => setUi((u) => ({ ...u, refund: true }))}>
-              <Undo2 size={14} /> Pengembalian dana
-            </button>
-          )}
-          {canFavorite && (
-            <button
-              type="button"
-              className="link-btn fav-link"
-              onClick={saveFavorite}
-              disabled={favExists}
-              title={favExists ? 'Transaksi dengan isian yang sama sudah ada di favorit' : 'Simpan isian ini agar bisa dicatat ulang dengan sekali klik'}
-            >
-              {favExists ? <Check size={14} /> : <Star size={14} />}
-              {favExists ? 'Ada di favorit' : 'Simpan ke favorit'}
-            </button>
-          )}
+        <div className="tx-note-block">
+          <TextArea
+            value={d.note}
+            onChange={(v) => set('note', v)}
+            placeholder="Tambah catatan…"
+            aria-label="Catatan transaksi"
+            rows={2}
+          />
         </div>
 
-        {uiMode !== 'simple' && (
-          <JournalPreview open={ui.journal} onToggle={() => setUi((u) => ({ ...u, journal: !u.journal }))} preview={preview} accounts={data.accounts} />
+        {layout.isDebtNew && d.dueDate && d.date && d.dueDate >= d.date && (
+          <div className="tx-tenor-note">
+            <CalendarClock size={13} aria-hidden />
+            <span>
+              Tenor {daysBetween(d.date, d.dueDate)} hari, jatuh tempo {formatDate(d.dueDate, 'long')}
+            </span>
+          </div>
         )}
 
-        {layout.isDebtNew && d.dueDate && d.date && d.dueDate >= d.date && (
-          <div className="row gap-2 muted fs-xs mt-3">
-            <CalendarClock size={13} /> Tenor {daysBetween(d.date, d.dueDate)} hari, jatuh tempo {formatDate(d.dueDate, 'long')}
+        {uiMode !== 'simple' && (
+          <div className="tx-journal-wrap">
+            <JournalPreview open={ui.journal} onToggle={() => setUi((u) => ({ ...u, journal: !u.journal }))} preview={preview} accounts={data.accounts} />
           </div>
         )}
       </div>

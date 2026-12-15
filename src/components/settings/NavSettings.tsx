@@ -97,9 +97,10 @@ export function NavSettings() {
     if (!on && APP_MODULES.find((m) => m.id === id)?.routes.includes(landing)) setPrefs({ landing: '/' });
   };
 
-  const tabOptions = TAB_BAR_CANDIDATES.filter((to) => !modOff.has(to)).map((to) => ({
+  const simpleHidden = mode === 'simple' ? new Set(SIMPLE_HIDDEN) : null;
+  const tabOptions = TAB_BAR_CANDIDATES.filter((to) => !modOff.has(to) && !simpleHidden?.has(to)).map((to) => ({
     value: to,
-    label: TAB_SHORT_LABEL[to] ?? navLabel(to),
+    label: TAB_SHORT_LABEL[to] ?? navLabel(to, mode),
   }));
 
   const custom =
@@ -130,12 +131,18 @@ export function NavSettings() {
 
       <div className="navset-group" role="group" aria-label="Modul">
         <div className="label-caps">Modul</div>
-        {APP_MODULES.map((m) => (
-          <div key={m.id} className="navset-row">
-            <span className="grow navset-label">{m.label}</span>
-            <Switch checked={!disabled.has(m.id)} onChange={(on) => toggleModule(m.id, on)} label={m.label} />
-          </div>
-        ))}
+        {APP_MODULES.map((m) => {
+          const accOnly = mode === 'simple' && m.routes.every((r) => SIMPLE_HIDDEN.includes(r));
+          return (
+            <div key={m.id} className={`navset-row${accOnly ? ' off' : ''}`}>
+              <span className="grow navset-label">
+                {m.label}
+                {accOnly && <span className="navset-note">Khusus Mode Akuntan</span>}
+              </span>
+              <Switch checked={!disabled.has(m.id)} onChange={(on) => toggleModule(m.id, on)} label={m.label} />
+            </div>
+          );
+        })}
       </div>
 
       {NAV.map((sec) => {

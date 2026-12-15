@@ -1,15 +1,15 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { enter } from '../lib/motion';
-import { Plus, Search, Lock, Archive, TrendingUp, TrendingDown } from '../lib/glyphs';
+import { Plus, Search, Lock, Archive, ChevronRight } from '../lib/glyphs';
 import { useBooks, useToday } from '../hooks/useApp';
+import { usePrefs } from '../store/ui';
 import { isWallet, SUBTYPE_META, TYPE_LABEL, TYPE_ORDER, normalSide } from '../accounting/coa';
 import { activity, displayBalances } from '../accounting/reports';
 import type { Account } from '../accounting/types';
-import { formatMoney, normalize, startOfMonth, endOfMonth } from '../lib/format';
+import { formatMoney, normalize, startOfMonth, endOfMonth, round2 } from '../lib/format';
 import { rowAction } from '../lib/focus';
 import { PageHeader, PageTabs } from '../components/layout/Page';
-import { Badge, Button, IconTile, TextInput, TableWrap } from '../components/ui/primitives';
+import { Badge, Button, IconTile, Money, TextInput, TableWrap } from '../components/ui/primitives';
 import { useAccountModal } from '../components/forms/AccountModal';
 import '../styles/pages/accounts.css';
 
@@ -20,13 +20,15 @@ export default function Accounts() {
   const today = useToday();
   const nav = useNavigate();
   const modal = useAccountModal();
+  const mode = usePrefs((s) => s.mode);
+  const simple = mode === 'simple';
   const [tab, setTab] = useState<'categories' | 'coa'>('categories');
+  const activeTab = simple ? 'categories' : tab;
   const [q, setQ] = useState('');
   const [showArchived, setShowArchived] = useState(false);
 
   const monthAct = useMemo(() => activity(b, startOfMonth(today), endOfMonth(today)), [b, today]);
   const balOf = useMemo(() => displayBalances(b, today), [b, today]);
-  // Pemakaian dihitung dari jurnal (termasuk jurnal manual, biaya admin, penyusutan, bunga) — bukan hanya field transaksi.
   const usage = useMemo(() => {
     const m = new Map<string, number>();
     for (const e of b.entries) for (const id of new Set(e.lines.map((l) => l.accountId))) m.set(id, (m.get(id) ?? 0) + 1);
@@ -35,43 +37,71 @@ export default function Accounts() {
 
   const match = (a: Account) => (!q || normalize(`${a.name} ${a.code} ${SUBTYPE_META[a.subtype].label}`).includes(normalize(q))) && (showArchived || !a.archived);
 
-  const catSection = (type: 'revenue' | 'expense') => {
+  const catGroupCard = (type: 'revenue' | 'expense') => {
     const isRev = type === 'revenue';
     const list = b.accounts.filter((a) => a.type === type && match(a));
+    const total = round2(
+      list.reduce((s, a) => {
+        const x = monthAct.get(a.id);
+        return s + (x ? (isRev ? x.c - x.d : x.d - x.c) : 0);
+      }, 0),
+    );
     return (
-      <section className="cat-section">
-        <div className="wg-head">
-          <h2 className="row">
-            {isRev ? <TrendingUp size={17} className="pos" aria-hidden /> : <TrendingDown size={17} className="neg" aria-hidden />}
-            {isRev ? 'Kategori pendapatan' : 'Kategori beban'}
-            <span className="muted wg-count">{list.length}</span>
-          </h2>
-          <Button size="sm" variant="ghost" icon={Plus} onClick={() => modal.openNew('category', isRev ? 'operating_revenue' : 'operating_expense')}>
-            Tambah
-          </Button>
+      <section className="card cat-list-card">
+        <div className="cat-list-head">
+          <div className="cat-list-title">
+            <h2>{isRev ? (simple ? 'Pemasukan' : 'Pendapatan') : simple ? 'Pengeluaran' : 'Beban'}</h2>
+            <span className="cat-list-count">{list.length}</span>
+          </div>
+          <div className="cat-list-right">
+            {total > 0 && (
+              <span className={`cat-list-total num${isRev ? ' pos' : ''}`}>
+                <Money value={total} compact />
+              </span>
+            )}
+            <Button
+              size="sm"
+              variant="ghost"
+              icon={Plus}
+              onClick={() => modal.openNew('category', isRev ? 'operating_revenue' : 'operating_expense')}
+            >
+              Tambah
+            </Button>
+          </div>
         </div>
-        <div className="cat-grid">
-          {list.map((a, i) => {
-            const x = monthAct.get(a.id);
-            const v = x ? (isRev ? x.c - x.d : x.d - x.c) : 0;
-            return (
-              <button key={a.id} type="button" className={`card cat-tile${a.archived ? ' archived' : ''}`} onClick={() => modal.openEdit('category', a)} {...enter(i)}>
-                <IconTile icon={a.icon} color={a.color} />
-                <span className="col grow ct-text">
-                  <span className="ct-name clamp-2">{a.name}</span>
-                  <span className="ct-meta row">
-                    {a.system && <Lock size={10} aria-label="Akun sistem" />}
-                    <span>
-                      <span className="num">{a.code}</span>, {a.archived ? 'diarsipkan' : `${usage.get(a.id) ?? 0}× dipakai`}
+        <div className="cat-rows">
+          {list.length === 0 ? (
+            <div className="cat-empty">Tidak ada kategori yang cocok.</div>
+          ) : (
+            list.map((a) => {
+              const x = monthAct.get(a.id);
+              const v = x ? (isRev ? x.c - x.d : x.d - x.c) : 0;
+              return (
+                <button
+                  key={a.id}
+                  type="button"
+                  className={`cat-row${a.archived ? ' archived' : ''}`}
+                  onClick={() => modal.openEdit('category', a)}
+                >
+                  <IconTile icon={a.icon} color={a.color} size="sm" />
+                  <span className="cat-row-main">
+                    <span className="cat-row-name truncate">{a.name}</span>
+                    <span className="cat-row-meta">
+                      {a.system && <Lock size={10} aria-label="Kategori sistem" />}
+                      <span>
+                        {!simple && <><span className="num">{a.code}</span> · </>}
+                        {a.archived ? 'Diarsipkan' : `${usage.get(a.id) ?? 0}× dipakai`}
+                      </span>
                     </span>
                   </span>
-                </span>
-                <span className="col ct-right" title="Realisasi bulan ini">
-                  <span className={`num money-val ct-val${v ? '' : ' muted'}`}>{v ? formatMoney(v, { compact: true }) : '–'}</span>
-                </span>
-              </button>
-            );
-          })}
+                  <span className={`cat-row-val num money-val${v ? '' : ' muted'}`} title="Bulan ini">
+                    {v ? formatMoney(v, { compact: true }) : '–'}
+                  </span>
+                  <ChevronRight className="cat-row-chev" aria-hidden />
+                </button>
+              );
+            })
+          )}
         </div>
       </section>
     );
@@ -80,36 +110,37 @@ export default function Accounts() {
   return (
     <div>
       <PageHeader
-        title="Bagan Akun & Kategori"
-        subtitle="Struktur akun buku besar — kategori adalah akun pendapatan dan beban"
-        // Kategori ditambah lewat tombol "Tambah" di tiap kelompok (pendapatan/beban), jadi tidak diulang di sini.
-        primaryAction={tab === 'coa' ? { label: 'Akun baru', icon: Plus, onSelect: () => modal.openNew('account') } : undefined}
+        title={simple ? 'Kategori' : 'Bagan Akun & Kategori'}
+        primaryAction={activeTab === 'coa' ? { label: 'Akun baru', icon: Plus, onSelect: () => modal.openNew('account') } : undefined}
         tabs={
-          <PageTabs
-            value={tab}
-            onChange={setTab}
-            ariaLabel="Tampilan akun"
-            tabs={[
-              { value: 'categories', label: 'Kategori' },
-              { value: 'coa', label: 'Bagan akun lengkap' },
-            ]}
-          />
+          simple ? undefined : (
+            <PageTabs
+              value={activeTab}
+              onChange={setTab}
+              ariaLabel="Tampilan akun"
+              tabs={[
+                { value: 'categories', label: 'Kategori' },
+                { value: 'coa', label: 'Bagan akun lengkap' },
+              ]}
+            />
+          )
         }
       />
+
       <div className="acc-toolbar">
         <div className="acc-search">
-          <TextInput value={q} onChange={setQ} icon={Search} placeholder="Cari nama atau kode akun…" clearable sunken />
+          <TextInput value={q} onChange={setQ} icon={Search} placeholder={simple ? 'Cari kategori…' : 'Cari nama atau kode akun…'} clearable sunken />
         </div>
-        <button type="button" className="chip" aria-pressed={showArchived} onClick={() => setShowArchived((v) => !v)} title="Tampilkan akun & kategori yang diarsipkan">
+        <button type="button" className="chip" aria-pressed={showArchived} onClick={() => setShowArchived((v) => !v)} title="Tampilkan yang diarsipkan">
           <Archive /> Arsip
         </button>
       </div>
 
-      {tab === 'categories' ? (
-        <>
-          {catSection('expense')}
-          {catSection('revenue')}
-        </>
+      {activeTab === 'categories' ? (
+        <div className="cat-columns">
+          {catGroupCard('expense')}
+          {catGroupCard('revenue')}
+        </div>
       ) : (
         <div className="card">
           <TableWrap label="Bagan akun">

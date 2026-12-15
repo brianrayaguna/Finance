@@ -132,8 +132,8 @@ export const defaultNavPrefs = (): NavPrefs => ({
   disabledModules: [],
 });
 
-/** Halaman pembukuan teknis yang disembunyikan pada Mode Sederhana */
-export const SIMPLE_HIDDEN = ['/jurnal', '/buku-besar', '/neraca-saldo'];
+/** Halaman pembukuan & bisnis yang disembunyikan pada Mode Sederhana */
+export const SIMPLE_HIDDEN = ['/jurnal', '/buku-besar', '/neraca-saldo', '/aset', '/persediaan'];
 
 /** Kelompok sidebar di luar NAV yang juga dapat dilipat */
 export const SIDEBAR_GROUPS = ['favorit', 'rekening'];
@@ -188,18 +188,25 @@ export function orderedItems(sec: NavSection, prefs: NavPrefs): NavItem[] {
   return [...sec.items].sort((a, b) => rank(a.to) - rank(b.to));
 }
 
+export function navItemLabel(it: NavItem, mode: UiMode = 'accountant'): string {
+  return mode === 'simple' && it.to === '/akun' ? 'Kategori' : it.label;
+}
+
 /** Model sidebar: favorit + kelompok, dengan item tersembunyi/mode/modul sudah disaring. */
 export function buildNav(prefs: NavPrefs, mode: UiMode) {
   const modOff = disabledRoutes(prefs.disabledModules ?? []);
   const hidden = new Set([...prefs.hidden, ...(mode === 'simple' ? SIMPLE_HIDDEN : []), ...modOff]);
   const pinned = prefs.pinned.filter((to) => !hidden.has(to));
   const pinnedSet = new Set(pinned);
-  const byRoute = new Map(NAV.flatMap((s) => s.items.map((i) => [i.to, i] as const)));
+  const adapt = (it: NavItem): NavItem => (mode === 'simple' && it.to === '/akun' ? { ...it, label: 'Kategori' } : it);
+  const byRoute = new Map(NAV.flatMap((s) => s.items.map((i) => [i.to, adapt(i)] as const)));
   return {
     favorites: pinned.map((to) => byRoute.get(to)).filter((x): x is NavItem => !!x),
     sections: NAV.map((sec) => ({
       ...sec,
-      items: orderedItems(sec, prefs).filter((i) => !hidden.has(i.to) && !pinnedSet.has(i.to)),
+      items: orderedItems(sec, prefs)
+        .filter((i) => !hidden.has(i.to) && !pinnedSet.has(i.to))
+        .map(adapt),
     })).filter((sec) => sec.items.length > 0),
   };
 }
@@ -217,13 +224,15 @@ export function disabledWidgetIds(modules: AppModule[]): Set<string> {
   return out;
 }
 
-/** Empat item tab bawah setelah filter modul dinonaktifkan (fallback ke default bila slot kosong). */
-export function resolveTabBar(prefs: NavPrefs): NavItem[] {
+/** Empat item tab bawah setelah filter modul & mode (fallback ke default bila slot kosong). */
+export function resolveTabBar(prefs: NavPrefs, mode: UiMode = 'accountant'): NavItem[] {
   const modOff = disabledRoutes(prefs.disabledModules ?? []);
+  const simpleOff = mode === 'simple' ? new Set(SIMPLE_HIDDEN) : null;
+  const blocked = (r: string) => modOff.has(r) || !!simpleOff?.has(r);
   const byRoute = new Map([...NAV.flatMap((s) => s.items), ...NAV_FOOT].map((i) => [i.to, i] as const));
   const slots = (prefs.tabBar?.length === 4 ? prefs.tabBar : DEFAULT_TAB_BAR).map((to, i) => {
-    const route = modOff.has(to) ? DEFAULT_TAB_BAR[i] : to;
-    const safe = modOff.has(route) ? ('/' as TabBarRoute) : route;
+    const route = blocked(to) ? DEFAULT_TAB_BAR[i] : to;
+    const safe = blocked(route) ? ('/' as TabBarRoute) : route;
     const item = byRoute.get(safe);
     return item ? { ...item, label: TAB_SHORT_LABEL[safe] ?? item.label } : { to: '/', label: 'Ringkasan', icon: LayoutGrid };
   });
@@ -236,8 +245,9 @@ function find(pathname: string): NavItem | undefined {
   return ALL_NAV.filter((n) => n.to !== '/' && pathname.startsWith(n.to)).sort((a, b) => b.to.length - a.to.length)[0];
 }
 
-export function navLabel(pathname: string): string {
-  return find(pathname)?.label ?? 'Keuanganku';
+export function navLabel(pathname: string, mode: UiMode = 'accountant'): string {
+  const it = find(pathname);
+  return it ? navItemLabel(it, mode) : 'Keuanganku';
 }
 
 /** Nama kelompok navigasi untuk halaman aktif (mis. "Keuangan") */

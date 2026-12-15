@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, m as motion } from 'framer-motion';
 import { useTransformFrom } from '../lib/motion';
-import { SlidePill } from '../components/ui/SlidePill';
 import {
   FileSpreadsheet,
   Printer,
@@ -93,37 +92,24 @@ export default function Reports() {
       />
 
       <div className="reports-layout">
-        <nav className="card report-nav no-print" data-pill-root>
-          {REPORTS.map((r) => (
-            <button key={r.key} type="button" className={`rn-item${r.key === key ? ' active' : ''}`} onClick={() => select(r.key)}>
-              {r.key === key && <SlidePill group="rn-pill" className="rn-pill" />}
-              <r.icon />
-              <span className="col grow">
-                <span className="rn-label">{r.label}</span>
-                <span className="rn-desc truncate">{r.desc}</span>
-              </span>
-            </button>
-          ))}
-        </nav>
-
         <section className="report-main">
           {(meta.compare || checks.length > 0) && (
             <div className="report-controls card no-print">
               {meta.compare && (
                 <label className="row compare-toggle">
                   <Switch checked={compare} onChange={setCompare} label="Bandingkan periode" />
-                  <span>Bandingkan dengan periode sebelumnya</span>
+                  <span>Bandingkan periode sebelumnya</span>
                 </label>
               )}
               <span className="spacer" />
               {checks.length === 0 ? null : checks.every((c) => c.ok) ? (
                 <Badge tone="pos" icon={CircleCheck}>
-                  Semua uji keseimbangan lolos
+                  Seimbang
                 </Badge>
               ) : (
                 <Link to="/pengaturan/data#integritas" className="badge-link">
                   <Badge tone="neg" icon={TriangleAlert}>
-                    {checks.filter((c) => !c.ok).length} uji keseimbangan gagal. Periksa integritas buku di Pengaturan.
+                    {checks.filter((c) => !c.ok).length} uji keseimbangan gagal — periksa di Pengaturan
                   </Badge>
                 </Link>
               )}

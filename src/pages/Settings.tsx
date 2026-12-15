@@ -27,7 +27,7 @@ import {
   type ThemeMode,
 } from '../store/ui';
 import { SETTINGS_SECTIONS } from '../app/settings';
-import { disabledRoutes, navLabel } from '../app/nav';
+import { SIMPLE_HIDDEN, disabledRoutes, navLabel } from '../app/nav';
 import { APP_VERSION, downloadBackup, parseBackupText } from '../app/backup';
 import { describePeriod } from '../components/ui/PeriodPicker';
 import { DatePicker } from '../components/ui/DatePicker';
@@ -51,6 +51,7 @@ export default function Settings() {
   const data = useData((s) => s.data);
   const prefs = usePrefs();
   const setShortcuts = useUI((s) => s.setShortcuts);
+  const openOnboarding = useUI((s) => s.openOnboarding);
   const isDark = useIsDark();
   const [name, setName] = useState(profile.name);
   const [entity, setEntity] = useState(profile.entityName);
@@ -275,8 +276,8 @@ export default function Settings() {
               title="Mode aplikasi"
               desc={
                 prefs.mode === 'simple'
-                  ? 'Sederhana: Jurnal Umum, Buku Besar, Neraca Saldo, dan pratinjau jurnal disembunyikan. Pembukuan tetap berpasangan dan semua laporan tersedia.'
-                  : 'Akuntan: seluruh halaman pembukuan (jurnal, buku besar, neraca saldo) dan pratinjau jurnal ditampilkan.'
+                  ? 'Sederhana: Jurnal Umum, Buku Besar, Neraca Saldo, Aset Tetap, Persediaan, dan pratinjau jurnal disembunyikan. Pembukuan tetap berpasangan dan semua laporan tersedia.'
+                  : 'Akuntan: seluruh halaman pembukuan (jurnal, buku besar, neraca saldo, aset tetap, persediaan) dan pratinjau jurnal ditampilkan.'
               }
               value={prefs.mode}
               onChange={(mode) => prefs.set({ mode })}
@@ -355,9 +356,11 @@ export default function Settings() {
                   compact
                   value={prefs.landing}
                   onChange={(landing) => prefs.set({ landing })}
-                  options={LANDING_OPTIONS.filter((to) => !disabledRoutes(prefs.nav.disabledModules ?? []).has(to)).map((to) => ({
+                  options={LANDING_OPTIONS.filter(
+                    (to) => !disabledRoutes(prefs.nav.disabledModules ?? []).has(to) && !(prefs.mode === 'simple' && SIMPLE_HIDDEN.includes(to)),
+                  ).map((to) => ({
                     value: to,
-                    label: navLabel(to),
+                    label: navLabel(to, prefs.mode),
                   }))}
                   ariaLabel="Halaman pembuka"
                 />
@@ -377,6 +380,16 @@ export default function Settings() {
             <Row title="Pintasan keyboard" desc="Daftar tombol untuk bekerja lebih cepat dengan keyboard" className="set-row-keys">
               <Button icon={Keyboard} onClick={() => setShortcuts(true)}>
                 Lihat pintasan
+              </Button>
+            </Row>
+            <Row title="Panduan awal" desc="Buka kembali pengaturan nama buku, mode aplikasi, dan dompet pertama">
+              <Button
+                onClick={() => {
+                  prefs.set({ onboardingDismissed: false });
+                  openOnboarding();
+                }}
+              >
+                Ulangi panduan awal
               </Button>
             </Row>
           </SectionCard>

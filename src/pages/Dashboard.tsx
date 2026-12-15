@@ -1,54 +1,23 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, LayoutGroup } from 'framer-motion';
-import { ChevronRight, LayoutDashboard, Plus, RotateCcw } from '../lib/glyphs';
+import { FlaskConical, LayoutDashboard, Plus, RotateCcw, Wallet } from '../lib/glyphs';
 import { useBooks, useToday } from '../hooks/useApp';
-import { useReminders } from '../hooks/useReminders';
-import { useData } from '../store/data';
-import { confirm, markReminderRead, toast, usePrefs, useUI } from '../store/ui';
+import { replaceData, useData } from '../store/data';
+import { buildSampleData } from '../store/sample';
+import { confirm, toast, usePrefs, useUI } from '../store/ui';
 import { monthlySeries, periodFlow, positionAt } from '../accounting/reports';
-import { addMonths, endOfMonth, formatDate, startOfMonth } from '../lib/format';
+import { addMonths, endOfMonth, startOfMonth } from '../lib/format';
 import { useLayer } from '../lib/layers';
 import { defaultLayout, moveWidget, packSpans, presetLayout, sizeOf, PRESETS, type DashLayout, type PresetId, type WidgetId } from '../app/dashboardLayout';
 import { disabledWidgetIds } from '../app/nav';
-import { PageHeader } from '../components/layout/Page';
-import { Button, EmptyState, IconTile } from '../components/ui/primitives';
-import { MonthSwitcher } from '../components/ui/MonthSwitcher';
+import { Button, EmptyState } from '../components/ui/primitives';
 import { DashCtx, type DashData } from '../components/dashboard/common';
 import { WIDGETS, widgetSettings } from '../components/dashboard/registry';
 import { EditBar, GallerySheet, WidgetFrame, useWidgetDrag } from '../components/dashboard/Customize';
+import { GettingStartedCard } from '../components/onboarding/GettingStartedCard';
 
 const sameLayout = (a: DashLayout, b: DashLayout) => JSON.stringify(a) === JSON.stringify(b);
-
-/** Hal yang butuh tindakan sekarang: jatuh tempo, anggaran terlampaui, masalah integritas. */
-function AttentionStrip() {
-  const { unreadItems } = useReminders();
-  if (unreadItems.length === 0) return null;
-  const shown = [...unreadItems].sort((a, b) => Number(b.tone === 'neg') - Number(a.tone === 'neg')).slice(0, 3);
-  const rest = unreadItems.length - shown.length;
-  return (
-    <section className="attention" aria-label="Perlu perhatian">
-      <ul className="attention-list">
-        {shown.map((r) => (
-          <li key={r.id}>
-            <Link to={r.to} className={`attention-item tone-${r.tone}`} onClick={() => markReminderRead(r.id)}>
-              <IconTile icon={r.icon} color={r.tone === 'neg' ? 'var(--neg)' : 'var(--warn)'} size="sm" />
-              <span className="attention-text">
-                <span className="attention-title">{r.title}</span>
-                <span className="attention-detail">
-                  {r.when ? `${r.when.charAt(0).toUpperCase()}${r.when.slice(1)}, ` : ''}
-                  {r.detail}
-                </span>
-              </span>
-              <ChevronRight aria-hidden />
-            </Link>
-          </li>
-        ))}
-      </ul>
-      {rest > 0 && <p className="attention-more">+{rest} pengingat lain di lonceng bilah atas</p>}
-    </section>
-  );
-}
 
 /** Lebar isi elemen, diperbarui saat ukurannya berubah (sidebar diciutkan, jendela diubah). */
 function useWidth<T extends HTMLElement>() {
@@ -66,18 +35,23 @@ function useWidth<T extends HTMLElement>() {
 }
 
 export default function Dashboard() {
+  const navigate = useNavigate();
   const b = useBooks();
   const today = useToday();
   const profile = useData((s) => s.data.profile);
   const saved = usePrefs((s) => s.dashboard);
   const setLayout = usePrefs((s) => s.setLayout);
   const compact = usePrefs((s) => s.compactNumbers);
+  const uiMode = usePrefs((s) => s.mode);
   const disabledMods = usePrefs((s) => s.nav.disabledModules);
-  const offWidgets = useMemo(() => disabledWidgetIds(disabledMods ?? []), [disabledMods]);
+  const offWidgets = useMemo(() => {
+    const s = disabledWidgetIds(disabledMods ?? []);
+    if (uiMode === 'simple') s.add('stock');
+    return s;
+  }, [disabledMods, uiMode]);
+  const openTx = useUI((s) => s.openTx);
   const dashMonth = useUI((s) => s.dashMonth);
-  const setDashMonth = useUI((s) => s.setDashMonth);
   const month = dashMonth ?? today.slice(0, 7);
-  const setMonth = (m: string) => setDashMonth(m === today.slice(0, 7) ? null : m);
   const [draft, setDraft] = useState<DashLayout | null>(null);
   const [gallery, setGallery] = useState(false);
   const [announce, setAnnounce] = useState('');
@@ -220,77 +194,97 @@ export default function Dashboard() {
     window.setTimeout(() => document.querySelector(`[data-widget="${id}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 120);
   };
 
-  const entity = profile.entityName?.trim() || 'Keuangan pribadi';
   const dirty = !!draft && !sameLayout(draft, saved);
+  const isEmptyBook = b.data.transactions.length === 0;
+
+  const loadSample = () => {
+    usePrefs.getState().set({ onboardingDismissed: true });
+    replaceData(buildSampleData({ ...profile, onboarded: true }), 'Muat data contoh');
+    toast('Data contoh dimuat', { tone: 'success' });
+  };
 
   return (
     <div className={`dash${editing ? ' editing' : ''}`} ref={dashRef}>
-      <PageHeader
-        className="dash-head"
-        title="Ringkasan"
-        subtitle={`${entity}, posisi per ${formatDate(asOf, 'long')}`}
-        toolbar={<MonthSwitcher value={month} onChange={setMonth} />}
-      />
+      <h1 className="sr-only">Ringkasan</h1>
 
       <AnimatePresence>{editing && <EditBar dirty={dirty} onGallery={() => setGallery(true)} onCancel={cancel} onDone={done} />}</AnimatePresence>
 
-      {!editing && <AttentionStrip />}
+      {!editing && <GettingStartedCard />}
 
-      <DashCtx.Provider value={ctx}>
-        {visibleOrder.length === 0 ? (
-          <div className="card">
-            <EmptyState
-              icon={LayoutDashboard}
-              title="Dasbor kosong"
-              text="Semua panel disembunyikan. Tambahkan panel yang Anda perlukan atau kembalikan tata letak bawaan."
-              action={
-                <div className="row justify-center">
-                  <Button
-                    variant="primary"
-                    icon={Plus}
-                    onClick={() => {
-                      if (!editing) startEdit();
-                      setGallery(true);
-                    }}
-                  >
-                    Tambah panel
-                  </Button>
-                  <Button icon={RotateCcw} onClick={() => (editing ? reset() : setLayout(() => defaultLayout()))}>
-                    Tata letak bawaan
-                  </Button>
-                </div>
-              }
-            />
+      {isEmptyBook && !editing ? (
+        <section className="card dash-empty" aria-label="Mulai mencatat">
+          <h2 className="dash-empty-title">Belum ada transaksi</h2>
+          <p className="dash-empty-text">
+            Catat transaksi pertama atau masukkan saldo awal dompet agar tren pengeluaran dan kekayaan bersih tampil di sini.
+          </p>
+          <div className="dash-empty-actions">
+            <Button variant="primary" icon={Plus} onClick={() => openTx({ type: 'expense' })}>
+              Catat transaksi
+            </Button>
+            <Button icon={Wallet} onClick={() => navigate('/dompet')}>
+              Atur dompet
+            </Button>
+            <Button variant="ghost" icon={FlaskConical} onClick={loadSample}>
+              Muat data contoh
+            </Button>
           </div>
-        ) : (
-          <LayoutGroup>
-            {/* Widget masuk bergiliran lewat CSS ([data-enter] di WidgetFrame), bukan variants framer. */}
-            <div className="dash-grid" key={month}>
-              {visibleOrder.map((id, i) => {
-                const W = WIDGETS[id].Component;
-                return (
-                  <WidgetFrame
-                    key={id}
-                    id={id}
-                    layout={layout}
-                    editing={editing}
-                    dragging={dragId === id}
-                    span={spans[i]}
-                    index={i}
-                    count={visibleOrder.length}
-                    onGrip={(e) => start(id, e)}
-                    update={update}
-                    onStep={stepTo}
-                    onHide={hide}
-                  >
-                    <W settings={widgetSettings(id, layout.settings[id])} size={sizeOf(layout, id)} layout={layout} />
-                  </WidgetFrame>
-                );
-              })}
+        </section>
+      ) : (
+        <DashCtx.Provider value={ctx}>
+          {visibleOrder.length === 0 ? (
+            <div className="card">
+              <EmptyState
+                icon={LayoutDashboard}
+                title="Dasbor kosong"
+                text="Semua panel disembunyikan. Tambahkan panel yang Anda perlukan atau kembalikan tata letak bawaan."
+                action={
+                  <div className="row justify-center">
+                    <Button
+                      variant="primary"
+                      icon={Plus}
+                      onClick={() => {
+                        if (!editing) startEdit();
+                        setGallery(true);
+                      }}
+                    >
+                      Tambah panel
+                    </Button>
+                    <Button icon={RotateCcw} onClick={() => (editing ? reset() : setLayout(() => defaultLayout()))}>
+                      Tata letak bawaan
+                    </Button>
+                  </div>
+                }
+              />
             </div>
-          </LayoutGroup>
-        )}
-      </DashCtx.Provider>
+          ) : (
+            <LayoutGroup>
+              <div className="dash-grid" key={month}>
+                {visibleOrder.map((id, i) => {
+                  const W = WIDGETS[id].Component;
+                  return (
+                    <WidgetFrame
+                      key={id}
+                      id={id}
+                      layout={layout}
+                      editing={editing}
+                      dragging={dragId === id}
+                      span={spans[i]}
+                      index={i}
+                      count={visibleOrder.length}
+                      onGrip={(e) => start(id, e)}
+                      update={update}
+                      onStep={stepTo}
+                      onHide={hide}
+                    >
+                      <W settings={widgetSettings(id, layout.settings[id])} size={sizeOf(layout, id)} layout={layout} />
+                    </WidgetFrame>
+                  );
+                })}
+              </div>
+            </LayoutGroup>
+          )}
+        </DashCtx.Provider>
+      )}
 
       <div className="sr-only" aria-live="polite">
         {announce}

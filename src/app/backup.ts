@@ -102,9 +102,14 @@ export function buildEmergencyBackupPayload(
 
 const jsonBlob = (v: unknown) => new Blob([JSON.stringify(v, null, 2)], { type: 'application/json' });
 
-export function downloadBackup(adapter?: FileDeliveryAdapter) {
+export async function downloadBackup(adapter?: FileDeliveryAdapter) {
   const payload = buildBackupPayload(getData(), usePrefs.getState());
-  return saveFile({ kind: 'backup', name: `keuanganku-cadangan-${todayISO()}.json`, mime: 'application/json', blob: jsonBlob(payload) }, adapter);
+  const saved = await saveFile(
+    { kind: 'backup', name: `keuanganku-cadangan-${todayISO()}.json`, mime: 'application/json', blob: jsonBlob(payload) },
+    adapter,
+  );
+  if (saved) usePrefs.getState().set({ backupDone: true });
+  return saved;
 }
 
 export async function exportEmergencyBackup(opts: {

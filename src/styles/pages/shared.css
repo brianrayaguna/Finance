@@ -121,7 +121,6 @@
   /* Sel menjadi wadah: nominal dibatasi 12% lebar selnya (cqi), cukup untuk "−Rp 999.999.999" utuh
      berapa pun ukuran huruf. */
   container-type: inline-size;
-  animation: rise-in 460ms var(--ease-out) both;
 }
 .sum-strip > div > span:first-child {
   font-size: var(--fs-sm);
@@ -151,25 +150,6 @@
 @container page (width <= 700px) {
   .sum-strip {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-.sum-strip > div:nth-child(2) {
-  animation-delay: 45ms;
-}
-.sum-strip > div:nth-child(3) {
-  animation-delay: 90ms;
-}
-.sum-strip > div:nth-child(4) {
-  animation-delay: 135ms;
-}
-@keyframes rise-in {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
   }
 }
 
@@ -647,5 +627,332 @@
     min-width: 44px;
     min-height: 44px;
   }
+}
+
+/* ═══════════ True 3-Pane Full-Bleed Copilot Workspace ═══════════ */
+.cp-shell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 100%;
+  align-items: start;
+}
+.cp-center-pane {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.cp-detail-pane {
+  display: none;
+  min-width: 0;
+}
+.cp-pane-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: var(--topbar-h);
+  padding: 6px 0;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+.cp-pane-left {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.cp-pane-right {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-left: auto;
+  flex-wrap: wrap;
+}
+.cp-pane-title {
+  display: none;
+  margin: 0;
+  font-size: var(--fs-md);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--text);
+  white-space: nowrap;
+}
+.cp-pane-body {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.cp-icon-btn {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  min-height: 32px;
+  border-radius: var(--radius-sm);
+  color: var(--text-2);
+  transition: background-color var(--dur-1), color var(--dur-1);
+  flex: none;
+}
+.cp-icon-btn .fi {
+  font-size: var(--icon-sm);
+}
+.cp-icon-btn:hover {
+  background: var(--fill-2);
+  color: var(--text);
+}
+.cp-icon-btn.on {
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+}
+@media (width >= 1024px) {
+  .cp-pane-bar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    margin-bottom: 0;
+    padding: 0 24px;
+    background: var(--canvas);
+    flex-wrap: nowrap;
+  }
+  .cp-pane-title {
+    display: block;
+  }
+  .cp-pane-body {
+    padding: 20px 24px 64px;
+  }
+}
+@container page (width >= 820px) {
+  .cp-shell {
+    grid-template-columns: minmax(0, 1fr) 360px;
+    min-height: 100dvh;
+  }
+  .cp-detail-pane {
+    display: flex;
+    flex-direction: column;
+    position: sticky;
+    top: 0;
+    height: 100dvh;
+    overflow-y: auto;
+    background: var(--surface);
+    border-left: 1px solid var(--line);
+  }
+  .cp-detail-pane .cp-pane-bar {
+    background: var(--surface);
+    padding: 0 20px;
+  }
+}
+@container page (width >= 1080px) {
+  .cp-shell {
+    grid-template-columns: minmax(0, 1fr) 390px;
+  }
+}
+
+/* Copilot pastel category pill */
+.cp-cat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 22px;
+  max-width: 164px;
+  padding: 2px 9px;
+  border-radius: var(--radius-pill);
+  font-size: 0.6875rem;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--c, var(--text-2)) 78%, var(--text));
+  background: color-mix(in srgb, var(--c, var(--text-3)) 13%, transparent);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+:root[data-theme='dark'] .cp-cat-pill {
+  color: color-mix(in srgb, var(--c, var(--text-2)) 68%, white);
+  background: color-mix(in srgb, var(--c, var(--text-3)) 22%, transparent);
+}
+.cp-cat-dot {
+  width: 6px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--c, var(--text-3));
+  flex: none;
+}
+
+/* Copilot flat section group directly on canvas */
+.cp-flat-group {
+  display: flex;
+  flex-direction: column;
+}
+.cp-flat-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 6px 8px 8px;
+  font-size: var(--fs-xs);
+  font-weight: 650;
+  color: var(--text-3);
+  text-align: left;
+}
+.cp-flat-head:hover {
+  color: var(--text);
+}
+
+/* Copilot Inspector Sections (flush right pane) */
+.md-insp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: var(--topbar-h);
+  padding: 0 20px;
+  border-bottom: 1px solid var(--line);
+  flex: none;
+}
+.md-insp-id {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.md-insp-kind {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--text);
+}
+.md-insp-sub {
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+.md-insp-tools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+.md-insp-hero {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 20px 22px 18px;
+  border-bottom: 1px solid var(--line);
+}
+.md-insp-title {
+  font-size: 1.0625rem;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.md-insp-amount {
+  font-family: var(--font-num);
+  font-size: 1.75rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.md-insp-amount.pos {
+  color: var(--pos);
+}
+.md-insp-amount.neg {
+  color: var(--neg);
+}
+.md-insp-meta {
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+.md-props {
+  display: flex;
+  flex-direction: column;
+  padding: 6px 22px;
+}
+.md-prop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: 11px 0;
+  font-size: var(--fs-sm);
+  border-bottom: 1px solid var(--line);
+}
+.md-prop:last-child {
+  border-bottom: 0;
+}
+.md-prop-k {
+  color: var(--text-3);
+  flex: none;
+}
+.md-prop-v {
+  color: var(--text);
+  font-weight: 500;
+  text-align: right;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.md-prop-dot {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.md-dot {
+  width: 7px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--c, var(--accent));
+  flex: none;
+}
+.md-insp-note {
+  margin: 4px 22px 16px;
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.md-insp-section {
+  padding: 16px 22px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.md-insp-sec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--text-3);
+}
+.md-insp-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: 14px 20px;
+  margin-top: auto;
+  border-top: 1px solid var(--line);
+}
+.md-insp-foot > .btn {
+  flex: 1 1 auto;
+}
+.md-insp-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: var(--space-2);
+  flex: 1;
+  padding: 48px 24px;
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+}
+.md-insp-empty .fi {
+  font-size: 1.5rem;
+  color: var(--text-4);
 }
 }

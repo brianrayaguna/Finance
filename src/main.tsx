@@ -19,6 +19,7 @@ import './styles/pages/shared.css';
 import './styles/dashboard/summary.css';
 import './styles/dashboard/core.css';
 import './styles/dashboard/widgets.css';
+import './styles/pages/onboarding.css';
 import './styles/utilities.css';
 
 /**

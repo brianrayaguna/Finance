@@ -1,97 +1,234 @@
-/* Gaya halaman Transaksi: dimuat bersama halaman yang di-lazy-load. */
 @layer pages {
-.sum-strip .sum-hint {
-  margin-left: var(--space-1);
+.cp-search-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  width: 196px;
+  max-width: 100%;
+  padding: 0 10px;
+  border-radius: var(--radius-sm);
+  background: var(--fill);
+  box-shadow: inset 0 0 0 1px var(--line);
+  transition: background-color var(--dur-1), box-shadow var(--dur-1);
+}
+.cp-search-box:focus-within {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--accent-line);
+}
+.cp-search-ico {
+  font-size: 0.85rem;
+  color: var(--text-3);
+  flex: none;
+}
+.cp-search-input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  font-size: var(--fs-sm);
+  color: var(--text);
+  outline: none;
+}
+.cp-search-input::placeholder {
+  color: var(--text-4);
+}
+.cp-search-clear {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  color: var(--text-3);
+  flex: none;
+}
+.cp-search-clear:hover {
+  color: var(--text);
+  background: var(--fill-2);
+}
+
+.tx-filter-pop {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px 16px;
+}
+.tx-fp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: var(--fs-sm);
+}
+.tx-fp-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.tx-fp-lbl {
   font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--text-3);
+}
+.tx-fp-field .select-trigger.compact,
+.tx-fp-field .period-trigger {
+  width: 100%;
+}
+
+.tx-pane-body {
+  gap: 14px;
+}
+.tx-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+.tx-filter-bar strong {
+  color: var(--text);
+  font-weight: 600;
+}
+.tx-filter-bar strong.pos {
+  color: var(--pos);
+}
+.tx-fb-sep {
+  color: var(--text-4);
+}
+.tx-fb-reset {
+  margin-left: auto;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--accent-ink);
+}
+.tx-fb-reset:hover {
+  text-decoration: underline;
+}
+
+.cp-tx-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.cp-tx-day {
+  display: flex;
+  flex-direction: column;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 260px;
+}
+.cp-tx-day-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 4px 10px 7px;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--text-3);
+  border-bottom: 1px solid var(--line);
+}
+.cp-tx-dnet {
   font-weight: 500;
   color: var(--text-3);
 }
-.lt-filters {
+.cp-tx-dnet.pos {
+  color: var(--pos);
+}
+.cp-tx-rows {
+  display: flex;
+  flex-direction: column;
+  padding-top: 2px;
+}
+.cp-tx-row {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: var(--space-3);
-  margin-left: auto;
-  flex-wrap: wrap;
+  gap: 10px;
+  min-height: 40px;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background-color var(--dur-1);
 }
-.lt-filters .select-trigger.compact {
-  width: 100%;
+.cp-tx-row:hover {
+  background: var(--fill);
 }
-.active-filters {
+.cp-tx-row.active,
+.cp-tx-row.selected {
+  background: var(--accent-soft);
+}
+.cp-tx-check {
   display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  flex-wrap: wrap;
+  flex: none;
+  opacity: 0.45;
+  transition: opacity var(--dur-1);
+}
+.cp-tx-row:hover .cp-tx-check,
+.cp-tx-row.selected .cp-tx-check,
+.cp-tx-row.active .cp-tx-check,
+.select-mode .cp-tx-check {
+  opacity: 1;
+}
+.cp-tx-main {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+}
+.cp-tx-title {
   font-size: var(--fs-sm);
+  font-weight: 550;
+  color: var(--text);
+  text-align: left;
+  max-width: 100%;
+}
+.cp-tx-wal {
+  font-size: var(--fs-xs);
   color: var(--text-3);
+  flex-shrink: 1;
+}
+.cp-tx-pill {
+  flex: none;
+}
+.cp-tx-amt {
+  min-width: 104px;
+  text-align: right;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--text);
+  flex: none;
+  white-space: nowrap;
+}
+.cp-tx-amt.pos {
+  color: var(--pos);
+}
+.tx-insp-headline {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 2px;
+}
+.tx-insp-amt {
+  font-family: var(--font-num);
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  white-space: nowrap;
+  flex: none;
+}
+.tx-insp-amt.pos {
+  color: var(--pos);
 }
 
-/* ═══════════ Daftar transaksi ═══════════ */
-.tx-card {
-  overflow: clip;
-}
-.tx-head {
-  display: flex;
-  align-items: center;
-  gap: var(--space-5);
-  min-height: 40px;
-  padding: 0 var(--space-7);
-  font-size: var(--fs-xs);
-  font-weight: 700;
-  letter-spacing: -0.003em;
-  color: var(--text-3);
-  background: var(--surface-2);
-  border-bottom: 1px solid var(--line);
-}
-.tx-head .check {
-  margin-right: 48px;
-}
-.tx-ref-h,
-.tx-amt-h {
-  width: 150px;
-}
-.tx-count,
-.tx-select-toggle,
-.ddate-short {
+.tx-select-toggle {
   display: none;
-}
-.tx-amt-h {
-  text-align: right;
-}
-.tx-day-head {
-  position: sticky;
-  top: var(--topbar-total);
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-height: 36px;
-  padding: 0 var(--space-7);
-  font-size: var(--fs-sm);
-  /* Latar solid: blur di header sticky dihitung ulang tiap frame saat menggulir (mahal di HP lambat)
-     padahal latar 94% opak membuatnya hampir tak terlihat. */
-  background: var(--surface-2);
-  border-bottom: 1px solid var(--line);
-}
-/* Grup tanggal di luar layar tidak di-layout/di-paint sampai mendekati viewport. */
-.tx-day {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 320px;
-}
-.tx-day:not(:first-of-type) .tx-day-head {
-  border-top: 1px solid var(--line);
-}
-.dname {
-  font-weight: 700;
-}
-.ddate {
-  color: var(--text-3);
-}
-.dnet {
-  font-weight: 600;
-  color: var(--text-2);
-}
-.dnet.pos {
-  color: var(--pos);
 }
 .bulk-bar {
   position: fixed;
@@ -116,102 +253,41 @@
   color: var(--text-3);
   margin-left: var(--space-1);
 }
-/* Filter jenis Transaksi di ponsel: ikon saja, enam tombol sama lebar — muat tanpa digeser. */
-@container page (width < 600px) {
-  .tx-ref-h {
-    display: none;
-  }
-  .tx-amt-h {
+
+@container page (width < 560px) {
+  .cp-search-box {
+    flex: 1 1 140px;
     width: auto;
   }
-  .list-toolbar .seg.tx-type-seg {
-    display: flex;
-    width: 100%;
-    overflow: visible;
-    mask-image: none;
+  .cp-tx-main {
+    flex-direction: column;
+    gap: 1px;
   }
-  .tx-type-seg .seg-item {
-    flex: 1 1 0;
-    min-width: 0;
-    padding: 0;
-  }
-  .tx-type-seg .seg-item .fi {
-    font-size: 1.0625rem;
-  }
-  .tx-type-seg .seg-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-}
-@container page (width < 520px) {
-  .lt-filters {
-    width: 100%;
-    margin-left: 0;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-  }
-  .lt-filters > div {
-    width: auto;
-    min-width: 0;
-  }
-  .lt-filters > .btn {
-    grid-column: span 2;
-  }
-  /* Daftar transaksi: label kolom tak perlu di tampilan kartu; jumlah + tombol "Pilih" menggantikannya */
-  .tx-head {
-    gap: var(--space-4);
-    min-height: 44px;
-    padding: 0 var(--space-5);
-  }
-  .sum-strip .sum-hint,
-  .tx-head .grow,
-  .tx-head .tx-ref-h,
-  .tx-head .tx-amt-h,
-  .tx-card:not(.select-mode) .tx-head .check,
-  .tx-card:not(.select-mode) .tx-check,
-  .tx-day-head .dname,
-  .tx-day-head .ddate {
+  .cp-tx-pill {
     display: none;
   }
-  .tx-head .check {
-    margin-right: 0;
+  .cp-tx-amt {
+    min-width: 0;
   }
-  .tx-count {
-    display: block;
-    flex: 1;
-    font-size: var(--fs-sm);
-    font-weight: 600;
-    color: var(--text-2);
-    font-variant-numeric: tabular-nums;
+  .tx-all-check,
+  .cp-shell:not(.select-mode) .cp-tx-check {
+    display: none;
   }
   .tx-select-toggle {
     display: inline-flex;
     align-items: center;
-    min-height: 32px;
-    padding: 0 var(--space-5);
+    min-height: 30px;
+    padding: 0 12px;
     border-radius: var(--radius-pill);
-    font-size: var(--fs-sm);
+    font-size: var(--fs-xs);
     font-weight: 600;
     color: var(--accent-ink);
     background: var(--accent-soft);
   }
-  /* Kepala grup tanggal satu baris: cukup "Sen, 16 Nov" */
-  .ddate-short {
-    display: inline;
-    font-weight: 700;
-    white-space: nowrap;
-  }
 }
-
-/* Potongan kecil halaman */
-.lt-date {
-  width: 176px;
-}
-.lt-select {
-  width: 188px;
+.cp-tx-row:focus-visible,
+.cp-tx-row:has(.stretch-trigger:focus-visible) {
+  outline: 2px solid var(--focus-border);
+  outline-offset: -2px;
 }
 }

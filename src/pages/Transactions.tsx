@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, m as motion } from 'framer-motion';
@@ -10,34 +10,34 @@ import {
   Copy,
   Pencil,
   CalendarPlus,
+  CalendarDays,
   X,
   Inbox,
   FilterX,
+  SlidersHorizontal,
   NotebookPen,
   LayoutGrid,
   ArrowDownLeft,
   ArrowUpRight,
   ArrowLeftRight,
   Handshake,
+  Receipt,
 } from '../lib/glyphs';
 import { useBooks, useToday } from '../hooks/useApp';
-import { useUI } from '../store/ui';
+import { usePrefs, useUI } from '../store/ui';
 import { canDuplicateTransaction, deleteTransactions, duplicateTransaction, childCount, SYS } from '../store/data';
 import { confirmDelete, notify } from '../store/history';
 import { matchesDebtPaymentBudget } from '../accounting/budgets';
-import type { Transaction, TxType } from '../accounting/types';
-import { formatDate, formatMoney, normalize, endOfMonth, DAYS, DAYS_SHORT, MONTHS_SHORT, parseISO, round2, isZero } from '../lib/format';
+import type { Account, Transaction, TxType } from '../accounting/types';
+import { addDays, formatDate, formatMoney, normalize, endOfMonth, DAYS, parseISO, round2, isZero } from '../lib/format';
 import { isImeComposing, isTypingTarget, layerCount } from '../lib/layers';
-import { PageHeader } from '../components/layout/Page';
-import { Button, Checkbox, EmptyState, TextInput, Money } from '../components/ui/primitives';
+import { Button, Checkbox, EmptyState, Money } from '../components/ui/primitives';
 import { Segmented } from '../components/ui/Segmented';
 import { Select } from '../components/ui/Select';
-import { resolveBounds } from '../accounting/periods';
 import { PeriodPicker, resolvePreset, type PeriodValue } from '../components/ui/PeriodPicker';
-import { useContextMenu } from '../components/ui/Popover';
-import { TxRow } from '../components/tx/TxRow';
-import { cashDelta, txFlow } from '../components/tx/txDisplay';
-import { TxViewSwitch } from '../components/tx/TxViewSwitch';
+import { Popover, useContextMenu } from '../components/ui/Popover';
+import { Tooltip } from '../components/ui/Tooltip';
+import { cashDelta, txFlow, txView } from '../components/tx/txDisplay';
 import { useCategoryOptions, useWalletOptions } from '../components/forms/options';
 import '../styles/pages/transactions.css';
 
@@ -53,21 +53,30 @@ const KIND_TYPES: Record<Kind, TxType[] | null> = {
 };
 
 const KIND_OPTIONS = [
-  // Di ponsel hanya ikon (label tetap terbaca pembaca layar & muncul sebagai tooltip).
   { value: 'all' as Kind, label: 'Semua', icon: LayoutGrid, title: 'Semua' },
   { value: 'in' as Kind, label: 'Masuk', icon: ArrowDownLeft, title: 'Pemasukan' },
   { value: 'out' as Kind, label: 'Keluar', icon: ArrowUpRight, title: 'Pengeluaran' },
   { value: 'transfer' as Kind, label: 'Transfer', icon: ArrowLeftRight, title: 'Transfer' },
-  { value: 'debt' as Kind, label: 'Hutang/Piutang', icon: Handshake, title: 'Hutang & piutang' },
+  { value: 'debt' as Kind, label: 'Hutang', icon: Handshake, title: 'Hutang & piutang' },
   { value: 'journal' as Kind, label: 'Jurnal', icon: NotebookPen, title: 'Jurnal' },
 ];
 
 const PAGE = 120;
 
+const colorVar = (c?: string): CSSProperties | undefined => (c ? ({ '--c': c } as CSSProperties) : undefined);
+
+function dayGroupLabel(iso: string, today: string): string {
+  if (iso === today) return 'Hari ini';
+  if (iso === addDays(today, -1)) return 'Kemarin';
+  const dt = parseISO(iso);
+  return `${DAYS[dt.getDay()]}, ${formatDate(iso, 'long')}`;
+}
+
 export default function Transactions() {
   const tf = useTransformFrom();
   const b = useBooks();
   const today = useToday();
+  const simple = usePrefs((s) => s.mode) === 'simple';
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const openTx = useUI((s) => s.openTx);
@@ -91,15 +100,16 @@ export default function Transactions() {
   const [parentFilter, setParentFilter] = useState(params.get('induk') ?? '');
   const [limit, setLimit] = useState(PAGE);
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  // Ponsel: kotak centang baris disembunyikan sampai pengguna menekan "Pilih".
   const [selectMode, setSelectMode] = useState(false);
+  const [filterOpen, setFilterOpen] = useState(false);
   const [focusId, setFocusId] = useState<string | null>(null);
   const anchorIdx = useRef<number | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
+  const filterBtnRef = useRef<HTMLButtonElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const inspectorRef = useRef<HTMLElement>(null);
   const ctx = useContextMenu();
 
-  // Tautan masuk (rekening di bilah sisi, wawasan dasbor, rincian anggaran): ?akun, ?kategori, ?jenis, ?induk, ?bulan.
   useEffect(() => {
     const akun = params.get('akun') ?? '';
     const transient = ['kategori', 'jenis', 'induk', 'bulan'] as const;
@@ -124,7 +134,6 @@ export default function Transactions() {
       );
   }, [params]);
 
-  // Filter akun tercermin di URL sehingga sidebar menyorot rekening yang sedang dilihat.
   useEffect(() => {
     if ((params.get('akun') ?? '') === account) return;
     setParams(
@@ -192,27 +201,15 @@ export default function Transactions() {
 
   const visible = filtered.slice(0, limit);
 
-  useEffect(() => {
-    if (anchorIdx.current !== null && anchorIdx.current >= visible.length) {
-      anchorIdx.current = null;
-    }
-  }, [visible.length]);
-
   const summary = useMemo(() => {
     let inc = 0;
     let exp = 0;
-    let spend = 0;
-    let spendN = 0;
     for (const t of filtered) {
       const f = txFlow(t, b.acc);
       inc += f.inc;
       exp += f.exp;
-      if (t.type === 'expense' && b.acc.get(t.categoryId ?? '')?.type !== 'revenue') {
-        spend += t.amount;
-        spendN++;
-      }
     }
-    return { inc: round2(inc), exp: round2(exp), net: round2(inc - exp), avg: spendN ? Math.round(spend / spendN) : 0 };
+    return { inc: round2(inc), exp: round2(exp), net: round2(inc - exp) };
   }, [filtered, b.acc]);
 
   const groups = useMemo(() => {
@@ -226,7 +223,27 @@ export default function Transactions() {
     return out;
   }, [visible]);
 
-  const hasFilter = !!(q || kind !== 'all' || account || category || debtPayFilter || parentFilter || period.preset !== 'this_month');
+  const inspected = useMemo(() => {
+    if (focusId) {
+      const hit = filtered.find((t) => t.id === focusId);
+      if (hit) return hit;
+    }
+    return visible[0] ?? null;
+  }, [focusId, filtered, visible]);
+
+  const kindOptions = useMemo(
+    () => (simple && kind !== 'journal' ? KIND_OPTIONS.filter((o) => o.value !== 'journal') : KIND_OPTIONS),
+    [simple, kind],
+  );
+
+  const activeFilterCount =
+    (kind !== 'all' ? 1 : 0) +
+    (account ? 1 : 0) +
+    (category ? 1 : 0) +
+    (debtPayFilter ? 1 : 0) +
+    (period.preset !== 'this_month' ? 1 : 0);
+  const hasFilter = activeFilterCount > 0 || !!q;
+
   const clearFilters = () => {
     setQ('');
     setKind('all');
@@ -289,14 +306,12 @@ export default function Transactions() {
     { label: selected.size > 1 && selected.has(t.id) ? `Hapus ${selected.size} transaksi` : 'Hapus', icon: Trash2, kbd: '⌫', danger: true, onSelect: () => removeIds(selected.size > 1 && selected.has(t.id) ? [...selected] : [t.id]) },
   ];
 
-  // Keyboard
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (isImeComposing(e) || layerCount() > 0) return;
       if (isTypingTarget(e.target)) {
-        if (e.key === 'Escape' && e.target === searchRef.current) {
-          searchRef.current?.blur();
-        } else if (e.key === 'ArrowDown' && e.target === searchRef.current && visible.length) {
+        if (e.key === 'Escape' && e.target === searchRef.current) searchRef.current?.blur();
+        else if (e.key === 'ArrowDown' && e.target === searchRef.current && visible.length) {
           e.preventDefault();
           searchRef.current?.blur();
           setFocusId(visible[0].id);
@@ -349,17 +364,19 @@ export default function Transactions() {
     return () => window.removeEventListener('keydown', onKey);
   }, [visible, focusId, selected, editTx, toggle]);
 
-  useEffect(() => {
-    if (!focusId) return;
-    const el = listRef.current?.querySelector<HTMLElement>(`[data-id="${focusId}"]`);
-    el?.scrollIntoView({ block: 'nearest' });
-    // Saat navigasi keyboard, fokus DOM ikut pindah agar Enter membuka baris yang sama dengan sorotan.
-    const target = el?.querySelector<HTMLElement>('[data-tx-open]') ?? el;
-    const act = document.activeElement as HTMLElement | null;
-    if (target && act && act !== target && (act.classList.contains('tx-row') || act.hasAttribute('data-tx-open'))) {
-      target.focus({ preventScroll: true });
-    }
-  }, [focusId]);
+  const handleRowOpen = useCallback(
+    (x: Transaction) => {
+      const docked = Boolean(inspectorRef.current && inspectorRef.current.offsetParent !== null);
+      if (docked) {
+        if (focusId === x.id) editTx(x);
+        else setFocusId(x.id);
+      } else {
+        setFocusId(x.id);
+        editTx(x);
+      }
+    },
+    [focusId, editTx],
+  );
 
   const selTotal = useMemo(() => [...selected].reduce((s, id) => s + (txById.get(id)?.amount ?? 0), 0), [selected, txById]);
   const allSel = visible.length > 0 && visible.every((t) => selected.has(t.id));
@@ -367,113 +384,22 @@ export default function Transactions() {
   const inSelect = selectMode || selected.size > 0;
 
   const catOptions = useMemo(() => [{ value: '', label: 'Semua kategori' }, ...expCats, ...revCats], [expCats, revCats]);
-  const accOptions = useMemo(() => [{ value: '', label: 'Semua akun' }, ...walletOpts.map((w) => ({ ...w, sub: undefined }))], [walletOpts]);
+  const accOptions = useMemo(() => [{ value: '', label: 'Semua dompet' }, ...walletOpts.map((w) => ({ ...w, sub: undefined }))], [walletOpts]);
 
-  const bounds = resolveBounds(period, filtered, today);
   return (
-    <div>
-      <PageHeader
-        title="Transaksi"
-        subtitle={`${filtered.length.toLocaleString('id-ID')} transaksi, ${formatDate(bounds.from)} – ${formatDate(bounds.to)}`}
-        toolbar={
-          <>
-            <TxViewSwitch value="daftar" />
-            <PeriodPicker value={period} onChange={setPeriod} fyStartMonth={b.fyStartMonth} />
-          </>
-        }
-      />
+    <div className={`cp-shell${inSelect ? ' select-mode' : ''}`} ref={listRef}>
+      <h1 className="sr-only">Transaksi</h1>
 
-      <div className="sum-strip">
-        <div>
-          <span>Pemasukan</span>
-          <Money value={summary.inc} className="pos" />
-        </div>
-        <div>
-          <span title="Hanya transaksi yang dicatat. Penyusutan dan jurnal penyesuaian tidak termasuk — lihat Beban di Ringkasan atau Laporan Laba Rugi.">
-            Pengeluaran <small className="sum-hint">tanpa penyusutan</small>
-          </span>
-          <Money value={summary.exp} />
-        </div>
-        <div>
-          <span>Selisih</span>
-          <Money value={summary.net} tone="auto" sign="always" />
-        </div>
-        <div>
-          <span>Rata-rata pengeluaran</span>
-          <Money value={summary.avg} />
-        </div>
-      </div>
-
-      <div className={`card tx-card${inSelect ? ' select-mode' : ''}`} ref={listRef}>
-        <div className="list-toolbar">
-          <div className="lt-row">
-            <div className="fb-search">
-              <TextInput ref={searchRef} value={q} onChange={setQ} icon={Search} placeholder="Cari keterangan, kategori, nominal, nomor bukti…" clearable sunken />
-            </div>
-          </div>
-          <div className="lt-row">
-            <Segmented size="sm" className="tx-type-seg" value={kind} onChange={setKind} options={KIND_OPTIONS} />
-            <div className="lt-filters">
-              <div className="lt-date">
-                <Select compact value={account} onChange={setAccount} options={accOptions} placeholder="Semua akun" width={260} />
-              </div>
-              <div className="lt-select">
-                <Select compact value={category} onChange={setCategory} options={catOptions} placeholder="Semua kategori" searchable width={280} />
-              </div>
-              {hasFilter && (
-                <Button size="sm" variant="ghost" icon={FilterX} onClick={clearFilters}>
-                  Atur ulang
-                </Button>
-              )}
-            </div>
-          </div>
-          {debtPayFilter && (
-            <div className="active-filters">
-              <span>Filter aktif:</span>
-              <button
-                type="button"
-                className="chip active"
-                aria-pressed={true}
-                onClick={() => {
-                  setDebtPayFilter(false);
-                  setParentFilter('');
-                }}
-              >
-                <span>
-                  {parentFilter
-                    ? `Pembayaran hutang: ${txById.get(parentFilter)?.contact || 'Hutang'}`
-                    : 'Semua pembayaran hutang'}
-                </span>
-                <X size={13} />
-              </button>
-            </div>
-          )}
-        </div>
-        {filtered.length === 0 ? (
-          <EmptyState
-            icon={hasFilter ? FilterX : Inbox}
-            title={hasFilter ? 'Tidak ada transaksi yang cocok' : 'Belum ada transaksi'}
-            text={hasFilter ? 'Coba ubah kata kunci atau rentang waktu.' : 'Transaksi yang Anda catat akan muncul di sini, dikelompokkan per hari.'}
-            action={
-              hasFilter ? (
-                <Button onClick={clearFilters} icon={FilterX}>
-                  Atur ulang filter
-                </Button>
-              ) : (
-                <Button variant="primary" icon={Plus} onClick={() => openTx()}>
-                  Catat transaksi
-                </Button>
-              )
-            }
-          />
-        ) : (
-          <>
-            <div className="tx-head">
-              <Checkbox checked={allSel} mixed={someSel} onChange={() => setSelected(allSel ? new Set() : new Set(visible.map((t) => t.id)))} label="Pilih semua" />
-              <span className="grow">Keterangan</span>
-              <span className="tx-ref-h">No. Bukti</span>
-              <span className="tx-amt-h">Nominal</span>
-              <span className="tx-count">{filtered.length.toLocaleString('id-ID')} transaksi</span>
+      <section className="cp-center-pane">
+        <header className="cp-pane-bar">
+          <div className="cp-pane-left">
+            {visible.length > 0 && (
+              <span className="tx-all-check">
+                <Checkbox checked={allSel} mixed={someSel} onChange={() => setSelected(allSel ? new Set() : new Set(visible.map((t) => t.id)))} label="Pilih semua" />
+              </span>
+            )}
+            <span className="cp-pane-title">Transaksi</span>
+            {visible.length > 0 && (
               <button
                 type="button"
                 className="tx-select-toggle"
@@ -487,82 +413,411 @@ export default function Transactions() {
               >
                 {inSelect ? 'Selesai' : 'Pilih'}
               </button>
-            </div>
-            {groups.map((g) => {
-              const dt = parseISO(g.date);
-              return (
-              <section key={g.date} className="tx-day">
-                <header className="tx-day-head">
-                  <span className="dname">{DAYS[dt.getDay()]}</span>
-                  <span className="ddate">{formatDate(g.date, 'long')}</span>
-                  {/* Ponsel: "Sen, 16 Nov" agar kepala grup muat satu baris */}
-                  <span className="ddate-short" aria-hidden>
-                    {DAYS_SHORT[dt.getDay()]}, {dt.getDate()} {MONTHS_SHORT[dt.getMonth()]}
-                    {g.date.slice(0, 4) !== today.slice(0, 4) ? ` ${g.date.slice(0, 4)}` : ''}
-                  </span>
-                  {g.date === today && <span className="badge badge-accent">Hari ini</span>}
-                  <span className="spacer" />
-                  <span className={`num money-val dnet ${g.net > 0 ? 'pos' : ''}`}>{isZero(g.net) ? '' : formatMoney(g.net, { sign: 'always' })}</span>
-                </header>
-                {g.items.map((t) => (
-                  <TxRow
-                    key={t.id}
-                    tx={t}
-                    acc={b.acc}
-                    parent={t.parentId ? txById.get(t.parentId) : undefined}
-                    selectable
-                    selected={selected.has(t.id)}
-                    focused={focusId === t.id}
-                    onToggle={toggle}
-                    onOpen={(x) => {
-                      setFocusId(x.id);
-                      editTx(x);
-                    }}
-                    onFocusRow={setFocusId}
-                    onContext={(e, x) => {
-                      setFocusId(x.id);
-                      ctx.open(e, menuFor(x));
-                    }}
-                  />
-                ))}
-              </section>
-              );
-            })}
-            {filtered.length > limit && (
-              <div className="load-more">
-                <Button onClick={() => setLimit((l) => l + PAGE)}>
-                  Tampilkan {Math.min(PAGE, filtered.length - limit)} lagi ({(filtered.length - limit).toLocaleString('id-ID')} tersisa)
-                </Button>
-              </div>
             )}
-          </>
-        )}
-      </div>
+          </div>
+
+          <div className="cp-pane-right">
+            <Tooltip label="Catat transaksi (N)">
+              <button type="button" className="cp-icon-btn" onClick={() => openTx()} aria-label="Catat transaksi">
+                <Plus aria-hidden />
+              </button>
+            </Tooltip>
+            <Tooltip label="Tampilan kalender">
+              <button type="button" className="cp-icon-btn" onClick={() => navigate('/transaksi?tampil=kalender')} aria-label="Kalender transaksi">
+                <CalendarDays aria-hidden />
+              </button>
+            </Tooltip>
+            <div className="cp-search-box">
+              <Search className="cp-search-ico" aria-hidden />
+              <input
+                ref={searchRef}
+                type="search"
+                className="cp-search-input"
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder="Cari…"
+                aria-label="Cari transaksi"
+              />
+              {q && (
+                <button type="button" className="cp-search-clear" onClick={() => setQ('')} aria-label="Hapus pencarian">
+                  <X aria-hidden />
+                </button>
+              )}
+            </div>
+            <Tooltip label="Filter transaksi">
+              <button
+                ref={filterBtnRef}
+                type="button"
+                className={`cp-icon-btn${activeFilterCount > 0 || filterOpen ? ' on' : ''}`}
+                onClick={() => setFilterOpen((v) => !v)}
+                aria-label="Filter transaksi"
+                aria-expanded={filterOpen}
+              >
+                <SlidersHorizontal aria-hidden />
+              </button>
+            </Tooltip>
+          </div>
+        </header>
+
+        <Popover open={filterOpen} onClose={() => setFilterOpen(false)} anchor={filterBtnRef} placement="bottom-end" width={340} ariaLabel="Filter transaksi">
+          <div className="tx-filter-pop">
+            <div className="tx-fp-head">
+              <strong>Filter</strong>
+              {hasFilter && (
+                <Button size="sm" variant="ghost" icon={FilterX} onClick={clearFilters}>
+                  Atur ulang
+                </Button>
+              )}
+            </div>
+            <div className="tx-fp-field">
+              <span className="tx-fp-lbl">Periode</span>
+              <PeriodPicker value={period} onChange={setPeriod} fyStartMonth={b.fyStartMonth} />
+            </div>
+            <div className="tx-fp-field">
+              <span className="tx-fp-lbl">Jenis</span>
+              <Segmented size="sm" value={kind} onChange={setKind} options={kindOptions} />
+            </div>
+            <div className="tx-fp-field">
+              <span className="tx-fp-lbl">Dompet</span>
+              <Select compact value={account} onChange={setAccount} options={accOptions} placeholder="Semua dompet" width={300} />
+            </div>
+            <div className="tx-fp-field">
+              <span className="tx-fp-lbl">Kategori</span>
+              <Select compact value={category} onChange={setCategory} options={catOptions} placeholder="Semua kategori" searchable width={300} />
+            </div>
+          </div>
+        </Popover>
+
+        <div className="cp-pane-body tx-pane-body">
+          {(hasFilter || debtPayFilter) && (
+            <div className="tx-filter-bar">
+              <span>
+                <strong>{filtered.length.toLocaleString('id-ID')}</strong> transaksi
+              </span>
+              <span className="tx-fb-sep" aria-hidden>·</span>
+              <span>
+                Keluar <strong><Money value={summary.exp} /></strong>
+              </span>
+              <span className="tx-fb-sep" aria-hidden>·</span>
+              <span>
+                Masuk <strong className="pos"><Money value={summary.inc} /></strong>
+              </span>
+              {debtPayFilter && (
+                <button
+                  type="button"
+                  className="chip active"
+                  onClick={() => {
+                    setDebtPayFilter(false);
+                    setParentFilter('');
+                  }}
+                >
+                  <span>{parentFilter ? `Hutang: ${txById.get(parentFilter)?.contact || 'Hutang'}` : 'Pembayaran hutang'}</span>
+                  <X size={12} />
+                </button>
+              )}
+              <button type="button" className="tx-fb-reset" onClick={clearFilters}>
+                Atur ulang
+              </button>
+            </div>
+          )}
+
+          {filtered.length === 0 ? (
+            <EmptyState
+              icon={hasFilter ? FilterX : Inbox}
+              title={hasFilter ? 'Tidak ada transaksi yang cocok' : 'Belum ada transaksi'}
+              text={hasFilter ? 'Ubah kata kunci atau filter untuk melihat catatan lain.' : 'Catat transaksi pertama Anda untuk melihat riwayat harian di sini.'}
+              action={
+                hasFilter ? (
+                  <Button onClick={clearFilters} icon={FilterX}>
+                    Atur ulang filter
+                  </Button>
+                ) : (
+                  <Button variant="primary" icon={Plus} onClick={() => openTx()}>
+                    Catat transaksi
+                  </Button>
+                )
+              }
+            />
+          ) : (
+            <div className="cp-tx-groups">
+              {groups.map((g) => (
+                <section key={g.date} className="cp-tx-day">
+                  <header className="cp-tx-day-head">
+                    <span>{dayGroupLabel(g.date, today)}</span>
+                    {!isZero(g.net) && (
+                      <span className={`num money-val cp-tx-dnet${g.net > 0 ? ' pos' : ''}`}>
+                        {formatMoney(g.net, { sign: 'always' })}
+                      </span>
+                    )}
+                  </header>
+                  <div className="cp-tx-rows">
+                    {g.items.map((t) => {
+                      const parent = t.parentId ? txById.get(t.parentId) : undefined;
+                      const v = txView(t, b.acc, parent);
+                      const cat = t.categoryId ? b.acc.get(t.categoryId) : undefined;
+                      const wal = t.accountId ? b.acc.get(t.accountId) : undefined;
+                      const toWal = t.toAccountId ? b.acc.get(t.toAccountId) : undefined;
+                      const walletMeta = t.type === 'transfer' ? `${wal?.name ?? ''} → ${toWal?.name ?? ''}`.trim() : wal?.name ?? '';
+                      const pillLabel = cat?.name ?? v.kind;
+                      const pillColor = cat?.color ?? v.color;
+                      const isSel = selected.has(t.id);
+                      const isFocused = inspected?.id === t.id;
+                      const prefix = v.sign > 0 ? '+' : v.sign < 0 ? '−' : '';
+
+                      return (
+                        <div
+                          key={t.id}
+                          className={`cp-tx-row${isSel ? ' selected' : ''}${isFocused ? ' active' : ''}`}
+                          data-id={t.id}
+                          onContextMenu={(e) => {
+                            setFocusId(t.id);
+                            ctx.open(e, menuFor(t));
+                          }}
+                          onMouseDown={() => setFocusId(t.id)}
+                        >
+                          <span className="cp-tx-check row-front">
+                            <Checkbox checked={isSel} onChange={(_, e) => toggle(t.id, e)} label="Pilih transaksi" />
+                          </span>
+                          <div className="cp-tx-main">
+                            <button
+                              type="button"
+                              className="stretch-trigger cp-tx-title truncate"
+                              data-tx-open={t.id}
+                              aria-label={`${v.title}, ${prefix}${formatMoney(v.amount)}, ${formatDate(t.date, 'long')}`}
+                              onClick={() => handleRowOpen(t)}
+                              onFocus={() => setFocusId(t.id)}
+                            >
+                              {v.title}
+                            </button>
+                            {walletMeta && <span className="cp-tx-wal truncate">{walletMeta}</span>}
+                          </div>
+                          <span className="cp-cat-pill cp-tx-pill" style={colorVar(pillColor)}>
+                            <span className="cp-cat-dot" aria-hidden />
+                            <span className="truncate">{pillLabel}</span>
+                          </span>
+                          <span className={`cp-tx-amt num money-val${v.sign > 0 ? ' pos' : ''}`}>
+                            {prefix}
+                            {formatMoney(v.amount)}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </section>
+              ))}
+
+              {filtered.length > limit && (
+                <div className="load-more">
+                  <Button onClick={() => setLimit((l) => l + PAGE)}>
+                    Tampilkan {Math.min(PAGE, filtered.length - limit)} lagi ({(filtered.length - limit).toLocaleString('id-ID')} tersisa)
+                  </Button>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </section>
+
+      <aside className="cp-detail-pane" ref={inspectorRef} aria-label="Rincian transaksi">
+        <TxInspector
+          tx={inspected}
+          acc={b.acc}
+          parent={inspected?.parentId ? txById.get(inspected.parentId) : undefined}
+          simple={simple}
+          onEdit={(t) => editTx(t)}
+          onDuplicate={(t) => duplicate(t)}
+          onDelete={(t) => void removeIds([t.id])}
+          onJournal={(t) => navigate(`/jurnal?cari=${encodeURIComponent(t.ref)}`)}
+        />
+      </aside>
+
       {ctx.node}
 
       {createPortal(
-      <AnimatePresence>
-        {selected.size > 0 && (
-          <motion.div
-            className="bulk-bar"
-            initial={{ opacity: 0, transform: tf('translate(-50%, 24px)', 'translate(-50%, 0px)') }}
-            animate={{ opacity: 1, transform: 'translate(-50%, 0px)', transition: { type: 'spring', stiffness: 420, damping: 32 } }}
-            exit={{ opacity: 0, transform: tf('translate(-50%, 16px)', 'translate(-50%, 0px)') }}
-          >
-            <span className="bb-count">{selected.size} dipilih</span>
-            <span className="bb-total num money-val">{formatMoney(selTotal)}</span>
-            <span className="tb-sep" />
-            <Button size="sm" variant="danger-ghost" icon={Trash2} onClick={() => removeIds([...selected])}>
-              Hapus
-            </Button>
-            <button type="button" className="tb-btn" onClick={() => setSelected(new Set())} aria-label="Batalkan pilihan" title={`Batalkan (esc)`}>
-              <X />
-            </button>
-          </motion.div>
-        )}
-      </AnimatePresence>,
-      document.body,
+        <AnimatePresence>
+          {selected.size > 0 && (
+            <motion.div
+              className="bulk-bar"
+              initial={{ opacity: 0, transform: tf('translate(-50%, 24px)', 'translate(-50%, 0px)') }}
+              animate={{ opacity: 1, transform: 'translate(-50%, 0px)', transition: { type: 'spring', stiffness: 420, damping: 32 } }}
+              exit={{ opacity: 0, transform: tf('translate(-50%, 16px)', 'translate(-50%, 0px)') }}
+            >
+              <span className="bb-count">{selected.size} dipilih</span>
+              <span className="bb-total num money-val">{formatMoney(selTotal)}</span>
+              <span className="tb-sep" />
+              <Button size="sm" variant="danger-ghost" icon={Trash2} onClick={() => removeIds([...selected])}>
+                Hapus
+              </Button>
+              <button type="button" className="tb-btn" onClick={() => setSelected(new Set())} aria-label="Batalkan pilihan" title="Batalkan (esc)">
+                <X />
+              </button>
+            </motion.div>
+          )}
+        </AnimatePresence>,
+        document.body,
       )}
     </div>
+  );
+}
+
+function TxInspector({
+  tx,
+  acc,
+  parent,
+  simple,
+  onEdit,
+  onDuplicate,
+  onDelete,
+  onJournal,
+}: {
+  tx: Transaction | null;
+  acc: Map<string, Account>;
+  parent?: Transaction;
+  simple: boolean;
+  onEdit: (t: Transaction) => void;
+  onDuplicate: (t: Transaction) => void;
+  onDelete: (t: Transaction) => void;
+  onJournal: (t: Transaction) => void;
+}) {
+  if (!tx) {
+    return (
+      <div className="md-insp-empty">
+        <Receipt aria-hidden />
+        <span>Pilih transaksi untuk melihat rincian.</span>
+      </div>
+    );
+  }
+  const v = txView(tx, acc, parent);
+  const cat = tx.categoryId ? acc.get(tx.categoryId) : undefined;
+  const wal = tx.accountId ? acc.get(tx.accountId) : undefined;
+  const toWal = tx.toAccountId ? acc.get(tx.toAccountId) : undefined;
+  const contact = tx.contact || parent?.contact;
+  const prefix = v.sign > 0 ? '+' : v.sign < 0 ? '−' : '';
+  const canDup = canDuplicateTransaction(tx);
+
+  return (
+    <>
+      <div className="md-insp-head">
+        <span className="md-insp-kind">{v.kind}</span>
+        <div className="md-insp-tools">
+          <Tooltip label="Ubah">
+            <button type="button" className="cp-icon-btn" onClick={() => onEdit(tx)} aria-label="Ubah transaksi">
+              <Pencil aria-hidden />
+            </button>
+          </Tooltip>
+          {canDup && (
+            <Tooltip label="Duplikat (D)">
+              <button type="button" className="cp-icon-btn" onClick={() => onDuplicate(tx)} aria-label="Duplikat">
+                <Copy aria-hidden />
+              </button>
+            </Tooltip>
+          )}
+          <Tooltip label="Hapus">
+            <button type="button" className="cp-icon-btn" onClick={() => onDelete(tx)} aria-label="Hapus transaksi">
+              <Trash2 aria-hidden />
+            </button>
+          </Tooltip>
+        </div>
+      </div>
+
+      <div className="md-insp-hero">
+        <span className="md-insp-sub">
+          {formatDate(tx.date, 'long')}
+          {tx.time ? ` · ${tx.time}` : ''}
+        </span>
+        <div className="tx-insp-headline">
+          <div className="md-insp-title">{v.title}</div>
+          <div className={`tx-insp-amt num money-val${v.sign > 0 ? ' pos' : ''}`}>
+            {prefix}
+            {formatMoney(v.amount)}
+          </div>
+        </div>
+        {wal && (
+          <span className="md-insp-meta">
+            {tx.type === 'transfer' && toWal ? `${wal.name} → ${toWal.name}` : wal.name}
+          </span>
+        )}
+      </div>
+
+      <div className="md-props">
+        <div className="md-prop">
+          <span className="md-prop-k">Kategori</span>
+          <span className="md-prop-v">
+            <span className="cp-cat-pill" style={colorVar(cat?.color ?? v.color)}>
+              <span className="cp-cat-dot" aria-hidden />
+              {cat?.name ?? v.kind}
+            </span>
+          </span>
+        </div>
+        {tx.type === 'transfer' ? (
+          <>
+            {wal && (
+              <div className="md-prop">
+                <span className="md-prop-k">Dari</span>
+                <span className="md-prop-v">{wal.name}</span>
+              </div>
+            )}
+            {toWal && (
+              <div className="md-prop">
+                <span className="md-prop-k">Ke</span>
+                <span className="md-prop-v">{toWal.name}</span>
+              </div>
+            )}
+          </>
+        ) : (
+          wal && (
+            <div className="md-prop">
+              <span className="md-prop-k">Dompet</span>
+              <span className="md-prop-v">{wal.name}</span>
+            </div>
+          )
+        )}
+        {contact && (
+          <div className="md-prop">
+            <span className="md-prop-k">Kontak</span>
+            <span className="md-prop-v">{contact}</span>
+          </div>
+        )}
+        {tx.dueDate && (
+          <div className="md-prop">
+            <span className="md-prop-k">Jatuh tempo</span>
+            <span className="md-prop-v">{formatDate(tx.dueDate, 'long')}</span>
+          </div>
+        )}
+        {(tx.fee ?? 0) > 0 && (
+          <div className="md-prop">
+            <span className="md-prop-k">Biaya admin</span>
+            <span className="md-prop-v num">
+              <Money value={tx.fee ?? 0} />
+            </span>
+          </div>
+        )}
+        {(tx.interest ?? 0) > 0 && (
+          <div className="md-prop">
+            <span className="md-prop-k">Bunga</span>
+            <span className="md-prop-v num">
+              <Money value={tx.interest ?? 0} />
+            </span>
+          </div>
+        )}
+        <div className="md-prop">
+          <span className="md-prop-k">No. bukti</span>
+          <span className="md-prop-v code">{tx.ref}</span>
+        </div>
+      </div>
+
+      {tx.note && <div className="md-insp-note">{tx.note}</div>}
+
+      <div className="md-insp-foot">
+        <Button size="sm" icon={Pencil} onClick={() => onEdit(tx)}>
+          Ubah transaksi
+        </Button>
+        {!simple && (
+          <Button size="sm" variant="ghost" icon={NotebookPen} onClick={() => onJournal(tx)}>
+            Jurnal
+          </Button>
+        )}
+      </div>
+    </>
   );
 }

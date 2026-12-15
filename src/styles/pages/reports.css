@@ -1,85 +1,16 @@
-/* Gaya halaman Laporan: dimuat bersama halaman yang di-lazy-load. */
 @layer pages {
-
-/* ═══════════ Reports ═══════════ */
 .reports-layout {
-  display: grid;
-  grid-template-columns: 250px minmax(0, 1fr);
-  gap: var(--space-6);
-  align-items: start;
-}
-.report-nav {
-  position: sticky;
-  top: calc(var(--topbar-total) + 16px);
-  padding: var(--space-2);
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.rn-item {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius);
-  text-align: left;
-  isolation: isolate;
-  transition: background var(--dur-1);
-}
-.rn-item:hover:not(.active) {
-  background: var(--fill);
-}
-.rn-item > .fi {
-  font-size: var(--icon-sm);
-  flex: none;
-  color: var(--text-3);
-}
-.rn-item.active > .fi {
-  color: var(--accent-ink);
-}
-.rn-pill {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: inherit;
-  background: var(--accent-soft);
-  box-shadow: inset 0 0 0 1px var(--accent-line);
-}
-.rn-label {
-  font-size: var(--fs-md);
-  font-weight: 600;
-}
-.rn-desc {
-  font-size: var(--fs-xs);
-  color: var(--text-3);
+  display: block;
 }
 .report-main {
   min-width: 0;
-}
-/* Daftar laporan tampil sebagai kolom kiri bila halaman cukup lebar, dan sebagai tab
-   di kepala halaman bila tidak. Ukurannya mengikuti lebar halaman, bukan layar,
-   sehingga ikut berubah saat sidebar diciutkan. */
-.reports-page .page-tabs-row {
-  display: none;
-}
-@container page (width < 800px) {
-  .reports-layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .report-nav {
-    display: none;
-  }
-  .reports-page .page-tabs-row {
-    display: block;
-  }
 }
 .report-controls {
   display: flex;
   align-items: center;
   gap: var(--space-5);
-  padding: var(--space-4) var(--space-5);
-  margin-bottom: var(--space-6);
+  padding: 10px 16px;
+  margin-bottom: 16px;
   flex-wrap: wrap;
 }
 .compare-toggle {
@@ -90,44 +21,34 @@
 }
 .paper {
   position: relative;
-  padding: 42px 48px 30px;
+  padding: 36px 40px 28px;
   border-radius: var(--radius-lg);
-  background: var(--popover);
-  box-shadow: var(--shadow-md);
-}
-.paper::before {
-  content: '';
-  position: absolute;
-  inset: 0 48px auto;
-  height: 3px;
-  border-radius: 0 0 3px 3px;
-  background: var(--accent);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-sm);
 }
 .paper.wide {
-  padding: 32px 28px 24px;
-}
-.paper.wide::before {
-  inset-inline: 28px;
+  padding: 28px 24px 22px;
 }
 .paper-head {
   text-align: center;
-  margin-bottom: 26px;
+  margin-bottom: 24px;
 }
 .ph-entity {
   font-size: var(--fs-xs);
   font-weight: 700;
-  letter-spacing: -0.003em;
-  color: var(--text-2);
+  letter-spacing: 0.02em;
+  color: var(--text-3);
 }
 .ph-title {
-  margin-top: var(--space-2);
-  font-size: 1.6875rem;
-  font-weight: 600;
-  letter-spacing: -0.02em;
+  margin-top: var(--space-1);
+  font-size: 1.5rem;
+  font-weight: 650;
+  letter-spacing: -0.025em;
 }
 .ph-period {
   margin-top: var(--space-1);
-  font-size: var(--fs-md);
+  font-size: var(--fs-sm);
   color: var(--text-2);
 }
 .ph-unit {
@@ -169,10 +90,8 @@
   color: var(--text-3);
 }
 .stmt td {
-  padding: 5px 12px;
-  height: 30px;
+  padding: 6px 12px;
 }
-/* Label baris laporan menjorok sesuai kedalaman akun (--indent dari ReportView) */
 .stmt td.st-label {
   padding-left: calc(12px + var(--indent, 0) * 18px);
 }
@@ -207,7 +126,7 @@
   z-index: 1;
   min-width: 200px;
   white-space: nowrap;
-  background: var(--popover);
+  background: var(--surface);
   box-shadow: 1px 0 0 var(--line);
 }
 .stmt.cols-10 .k-grandtotal td.st-label {
@@ -232,7 +151,7 @@
   padding-top: var(--space-6);
   font-size: var(--fs-xs);
   font-weight: 700;
-  letter-spacing: 0.07em;
+  letter-spacing: 0.06em;
   color: var(--text);
 }
 .stmt .k-group td {
@@ -272,8 +191,7 @@
   font-size: var(--fs-sm);
 }
 .stmt .k-blank td {
-  height: 10px;
-  padding: 0;
+  padding: 5px 0;
 }
 .stmt td.derived {
   color: var(--text-2);
@@ -377,7 +295,7 @@
   display: grid;
   place-items: center;
   width: 44px;
-  height: 44px;
+  aspect-ratio: 1;
   border-radius: var(--radius-md);
   color: var(--brand-lime);
   background: var(--brand-ink);
@@ -389,8 +307,6 @@
   gap: var(--space-4);
   flex-wrap: wrap;
 }
-/* Kolom grup menyesuaikan lebar dialog: empat kolom di layar lebar, dua di ponsel,
-   satu bila huruf diperbesar. */
 .pack-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
@@ -413,17 +329,11 @@
   cursor: pointer;
 }
 @media screen {
-@container page (width < 600px) {
+  @container page (width < 600px) {
     .paper,
     .paper.wide {
       padding: 18px 12px 16px;
     }
-    .paper::before,
-    .paper.wide::before {
-      inset-inline: 12px;
-    }
-    /* Kop kertas: jenis laporan sudah tampil di tab aktif & nama buku di profil —
-       di layar ponsel cukup satu baris periode. Kop lengkap tetap ada saat dicetak. */
     .paper-head {
       margin-bottom: var(--space-5);
       text-align: left;
@@ -432,12 +342,11 @@
     .ph-unit {
       display: none;
     }
-    /* Judul kop & kepala tabel 1-kolom hanya untuk pembaca layar di ponsel */
     .ph-title,
     .stmt.cols-1 thead {
       position: absolute;
       width: 1px;
-      height: 1px;
+      min-height: 1px;
       overflow: hidden;
       clip-path: inset(50%);
       white-space: nowrap;
@@ -446,7 +355,6 @@
       margin-top: 0;
       font-size: var(--fs-sm);
     }
-    /* Tabel laporan muat di 320–375px: tanpa lebar minimum desktop, nominal tak terpotong */
     .stmt {
       font-size: var(--fs-sm);
     }
@@ -455,7 +363,6 @@
       padding-inline: var(--space-2);
     }
     .stmt td {
-      height: auto;
       padding-block: var(--space-2);
     }
     .stmt .st-label,
@@ -468,7 +375,6 @@
       min-width: 0;
       padding-inline: var(--space-4) var(--space-1);
     }
-    /* Kode akun di baris sendiri, kecil, agar tidak patah "6–/1120" */
     .st-code {
       display: block;
       margin: 0 0 1px;
@@ -480,7 +386,7 @@
       gap: var(--space-3) var(--space-4);
       padding: var(--space-3) var(--space-4);
     }
-}
+  }
 }
 @media print {
   .reports-page > .page-head {
@@ -498,11 +404,9 @@
   .paper,
   .paper.wide {
     box-shadow: none;
+    border: 0;
     border-radius: 0;
     padding: 0;
-  }
-  .paper::before {
-    display: none;
   }
   .stmt.cols-10 {
     font-size: 0.625rem;
@@ -510,7 +414,6 @@
   .stmt.cols-10 th,
   .stmt.cols-10 td {
     padding: 4px 5px;
-    height: auto;
   }
   .stmt.cols-10 .st-label {
     min-width: 120px;
@@ -525,7 +428,6 @@
   }
 }
 @container page (width < 760px) {
-  /* Laporan: angka tidak terpotong di layar sempit */
   .stmt {
     font-size: var(--fs-sm);
   }
@@ -545,7 +447,6 @@
   }
 }
 
-/* Badge uji keseimbangan gagal: tautan ke Pengaturan › Data & cadangan */
 .badge-link {
   display: inline-flex;
   max-width: 100%;

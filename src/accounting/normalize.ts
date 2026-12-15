@@ -59,7 +59,7 @@ const PO_STATUS = new Set<string>(['draft', 'ordered', 'partial', 'received', 'c
 export function emptyData(): AppData {
   return {
     version: 1,
-    profile: { name: '', entityName: '', fiscalYearStartMonth: 1, onboarded: true, createdAt: Date.now() },
+    profile: { name: '', entityName: '', fiscalYearStartMonth: 1, onboarded: false, createdAt: Date.now() },
     accounts: defaultAccounts(),
     transactions: [],
     budgets: [],
@@ -251,7 +251,7 @@ export function normalizeData(input: AppData): AppData {
     entityName: optStr(p.entityName) ?? '',
     fiscalYearStartMonth: fy >= 1 && fy <= 12 ? fy : 1,
     createdAt: num(p.createdAt, now),
-    onboarded: true,
+    onboarded: typeof p.onboarded === 'boolean' ? p.onboarded : true,
   };
   if (!isDate(profile.lockDate)) delete profile.lockDate;
   const seq: Record<string, number> = {};

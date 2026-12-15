@@ -21,7 +21,7 @@ import type {
   TxTemplate,
 } from '../accounting/types';
 import { formatDate, todayISO, uid } from '../lib/format';
-import { toast } from './ui';
+import { toast, usePrefs } from './ui';
 import { deferStorage } from './deferred';
 import { createSafeJsonStorage } from './storage';
 
@@ -273,4 +273,8 @@ export const receivePurchaseOrder = (
 
 export const updateProfile = (patch: Partial<Profile>, label = 'Ubah profil') => commit(label, (s) => book.updateProfileIn(s, patch));
 export const replaceData = (data: AppData, label: string) => commit(label, () => data, { force: true });
-export const resetAll = () => commit('Atur ulang data', emptyData, { force: true });
+export const resetAll = () => {
+  const id = commit('Atur ulang data', emptyData, { force: true });
+  usePrefs.getState().set({ onboardingDismissed: false, backupDone: false });
+  return id;
+};

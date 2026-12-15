@@ -1,9 +1,7 @@
 import { useMemo, type CSSProperties } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
-  ArrowDownRight,
   ArrowLeftRight,
-  ArrowUpRight,
   CalendarClock,
   ChevronRight,
   CircleAlert,
@@ -21,7 +19,7 @@ import {
 import { useUI, usePrefs } from '../../store/ui';
 import { useData, deleteTemplate } from '../../store/data';
 import { notify } from '../../store/history';
-import { cashSeries, categoryBreakdown, dailyExpense, debtInfos } from '../../accounting/reports';
+import { budgetVsActual, cashSeries, categoryBreakdown, dailyExpense, debtInfos } from '../../accounting/reports';
 import { buildInsights, type InsightTone } from '../../accounting/insights';
 import { checkIntegrity } from '../../accounting/integrity';
 import { computeStock, inventoryValue, lowStockItems } from '../../accounting/stock';
@@ -79,60 +77,48 @@ export function UpcomingWidget({ settings }: WidgetProps) {
 }
 
 export function TopCatsWidget({ settings }: WidgetProps) {
-  const { b, from, asOf, prevFrom, prevEnd, isCurrent, month, compact } = useDash();
+  const { b, from, to, asOf, month, compact } = useDash();
   const nav = useNavigate();
   const count = Number(settings.count) || 5;
   const cur = useMemo(() => categoryBreakdown(b, from, asOf, 'expense'), [b, from, asOf]);
-  const prev = useMemo(() => new Map(categoryBreakdown(b, prevFrom, prevEnd, 'expense').list.map((c) => [c.account.id, c.value])), [b, prevFrom, prevEnd]);
+  const budgets = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const l of budgetVsActual(b, from, to, asOf)) {
+      if (l.kind === 'expense') m.set(l.categoryId, l.budget);
+    }
+    return m;
+  }, [b, from, to, asOf]);
   const top = cur.list.slice(0, count);
   const max = top[0]?.value ?? 0;
   return (
     <WidgetShell
       title="Kategori teratas"
-      sub={`${formatMonth(month)}, dibanding ${isCurrent ? 'periode sama' : 'bulan'} sebelumnya`}
-      to="/laporan?r=laba-rugi"
-      link="Rinci"
-      empty={top.length === 0 && { icon: Star, title: 'Belum ada pengeluaran', text: 'Kategori dengan beban terbesar akan tampil di sini.' }}
+      to="/anggaran"
+      link="Lihat semua"
+      empty={top.length === 0 && { icon: Star, title: 'Belum ada pengeluaran', text: 'Kategori pengeluaran terbesar akan tampil di sini.' }}
     >
       <div className="topcats">
         {top.map((c) => {
-          const p = prev.get(c.account.id) ?? 0;
-          const diff = c.value - p;
-          const up = diff > 0;
-          const flat = !isZero(p) && Math.abs(diff) / p < 0.005;
+          const bgt = budgets.get(c.account.id) ?? 0;
+          const pct = bgt > 0 ? Math.min(1, c.value / bgt) : max ? c.value / max : 0;
+          const over = bgt > 0 && c.value > bgt;
+          const barTone = over ? 'var(--neg)' : 'var(--pos)';
+          const dotStyle = { '--c': c.account.color } as CSSProperties;
+          const fillStyle = { clipPath: `inset(0 ${Math.max(0, 100 - pct * 100)}% 0 0 round 999px)`, '--c': barTone } as CSSProperties;
           return (
-            <button key={c.account.id} type="button" className="tc-row" onClick={() => nav(`/transaksi?kategori=${c.account.id}&bulan=${month}`)}>
-              <IconTile icon={c.account.icon} color={c.account.color} size="sm" />
-              <span className="tc-main">
-                <span className="tc-top">
-                  <span className="truncate grow">{c.account.name}</span>
-                  <span className="money-val num">{shortMoney(c.value, compact)}</span>
-                </span>
-                <span className="tc-bar" aria-hidden>
-                  <span style={{ clipPath: `inset(0 ${100 - (max ? (c.value / max) * 100 : 0)}% 0 0 round 999px)`, '--c': c.account.color } as CSSProperties} />
-                </span>
+            <button key={c.account.id} type="button" className="tc-row cp-tc-row" onClick={() => nav(`/transaksi?kategori=${c.account.id}&bulan=${month}`)}>
+              <span className="cp-tc-dot" style={dotStyle} aria-hidden />
+              <span className="cp-tc-name truncate">{c.account.name}</span>
+              <span className="cp-tc-spent money-val num">{shortMoney(c.value, compact)}</span>
+              <span className="tc-bar cp-tc-bar" aria-hidden>
+                <span style={fillStyle} />
               </span>
-              <span
-                className={`tc-delta ${isZero(p) || flat ? 'new' : up ? 'bad' : 'good'}`}
-                title={isZero(p) ? 'Tidak ada pada periode pembanding' : flat ? 'Sama dengan periode pembanding' : `${up ? 'Naik' : 'Turun'} ${formatMoney(Math.abs(diff))}`}
-              >
-                {isZero(p) ? (
-                  'Baru'
-                ) : flat ? (
-                  'Tetap'
-                ) : (
-                  <>
-                    {up ? <ArrowUpRight aria-hidden /> : <ArrowDownRight aria-hidden />}
-                    {formatPercent(Math.abs(diff) / p, 0)}
-                  </>
-                )}
+              <span className="cp-tc-cap money-val num">
+                {bgt > 0 ? shortMoney(bgt, compact) : formatPercent(c.share, 0)}
               </span>
             </button>
           );
         })}
-        <div className="tc-foot muted">
-          {formatPercent(top.reduce((s, c) => s + c.share, 0), 0)} dari total beban <span className="money-val">{shortMoney(cur.total, compact)}</span>
-        </div>
       </div>
     </WidgetShell>
   );

@@ -7,7 +7,7 @@ import { actionMenuItem, splitPageActions, type PageAction } from './pageActions
 
 export type { PageAction } from './pageActions';
 
-export function PageHeader({ title, subtitle, meta, className, toolbar, primaryAction, secondaryActions = [], tabs }: {
+export function PageHeader({ title, meta, className, toolbar, primaryAction, secondaryActions = [], tabs }: {
   title: ReactNode;
   subtitle?: ReactNode;
   meta?: ReactNode;
@@ -19,12 +19,11 @@ export function PageHeader({ title, subtitle, meta, className, toolbar, primaryA
 }) {
   const { inline, overflow } = splitPageActions(secondaryActions, useWindowClass());
   const hasActions = Boolean(toolbar || primaryAction || secondaryActions.length);
+  const hasBar = Boolean(hasActions || tabs || meta);
   return (
-    <header className={className ? `page-head ${className}` : 'page-head'}>
-      <div className="ph-main">
-        <h1 className="page-title">{title}</h1>
-        {subtitle && <p className="page-sub">{subtitle}</p>}
-      </div>
+    <header className={className ? `page-head${hasBar ? '' : ' is-empty'} ${className}` : `page-head${hasBar ? '' : ' is-empty'}`}>
+      <h1 className="sr-only">{title}</h1>
+      {tabs && <div className="page-tabs-row no-print">{tabs}</div>}
       {meta && <p className="page-meta" aria-hidden>{meta}</p>}
       {hasActions && (
         <div className="page-actions no-print">
@@ -44,7 +43,6 @@ export function PageHeader({ title, subtitle, meta, className, toolbar, primaryA
           {primaryAction && <ActionButton action={primaryAction} variant="primary" collapse />}
         </div>
       )}
-      {tabs && <div className="page-tabs-row no-print">{tabs}</div>}
     </header>
   );
 }

@@ -1,31 +1,23 @@
-import { useRef, useState } from 'react';
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { AnimatePresence, m as motion } from 'framer-motion';
-import { useTransformFrom } from '../../lib/motion';
-import { Search, Undo2, Redo2, Bell, BellOff, ChevronRight, ChevronLeft, Eye, EyeOff } from '../../lib/glyphs';
-import { ALL_NAV, navLabel, navSection } from '../../app/nav';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
+import { Search, ChevronLeft } from '../../lib/glyphs';
+import { ALL_NAV, navLabel } from '../../app/nav';
 import { REPORTS } from '../../app/reports';
 import { SETTINGS_SECTIONS } from '../../app/settings';
-import { markReminderRead, usePrefs, useUI } from '../../store/ui';
+import { usePrefs, useUI } from '../../store/ui';
 import { useData } from '../../store/data';
-import { undo, redo } from '../../store/history';
 import { useScrolled, useToday } from '../../hooks/useApp';
 import { MonthSwitcher } from '../ui/MonthSwitcher';
-import { useReminders } from '../../hooks/useReminders';
 import { Tooltip } from '../ui/Tooltip';
-import { Popover } from '../ui/Popover';
-import { IconTile } from '../ui/primitives';
 import { LogoMark } from '../brand/Logo';
 
 export function Topbar() {
-  const tf = useTransformFrom();
   const scrolled = useScrolled(8);
   const mobileNav = useUI((s) => s.mobileNav);
   const { setPalette, setMobileNav } = useUI.getState();
-  const nextLabel = useData((s) => s.past[s.past.length - 1]?.label);
-  const redoLabel = useData((s) => s.future[0]?.label);
-  const canUndo = nextLabel !== undefined;
-  const canRedo = redoLabel !== undefined;
+  const { pathname } = useLocation();
+  const cur = useToday().slice(0, 7);
+  const dashMonth = useUI((s) => s.dashMonth);
+  const isHome = pathname === '/';
 
   return (
     <header className={`topbar no-print${scrolled ? ' scrolled' : ''}`}>
@@ -37,54 +29,18 @@ export function Topbar() {
       </div>
 
       <div className="tb-right">
-        <AnimatePresence initial={false}>
-          {(canUndo || canRedo) && (
-            <motion.div
-              className="tb-cluster tb-undo-group"
-              initial={{ opacity: 0, transform: tf('scale(0.92)', 'scale(1)') }}
-              animate={{ opacity: 1, transform: 'scale(1)' }}
-              exit={{ opacity: 0, transform: tf('scale(0.92)', 'scale(1)') }}
-              transition={{ duration: 0.16 }}
-            >
-              <Tooltip label={canUndo ? `Urungkan: ${nextLabel}` : 'Urungkan'}>
-                <button type="button" className="tb-btn" onClick={undo} disabled={!canUndo} aria-label="Urungkan">
-                  <Undo2 aria-hidden />
-                </button>
-              </Tooltip>
-              <Tooltip label={canRedo ? `Ulangi: ${redoLabel}` : 'Ulangi'}>
-                <button type="button" className="tb-btn" onClick={redo} disabled={!canRedo} aria-label="Ulangi">
-                  <Redo2 aria-hidden />
-                </button>
-              </Tooltip>
-            </motion.div>
-          )}
-        </AnimatePresence>
+        {isHome && (
+          <span className="tb-desk-month">
+            <MonthSwitcher compact value={dashMonth ?? cur} onChange={(m) => useUI.getState().setDashMonth(m === cur ? null : m)} />
+          </span>
+        )}
         <Tooltip label="Cari">
           <button type="button" className="tb-btn tb-search-icon" onClick={() => setPalette(true)} aria-label="Cari transaksi, akun, atau menu">
             <Search aria-hidden />
           </button>
         </Tooltip>
-        <PrivacyToggle />
-        <ReminderBell />
       </div>
     </header>
-  );
-}
-
-function PrivacyToggle() {
-  const hideAmounts = usePrefs((s) => s.hideAmounts);
-  return (
-    <Tooltip label={hideAmounts ? 'Tampilkan nominal' : 'Sembunyikan nominal'}>
-      <button
-        type="button"
-        className={`tb-btn tb-privacy${hideAmounts ? ' on' : ''}`}
-        onClick={() => usePrefs.getState().set({ hideAmounts: !hideAmounts })}
-        aria-pressed={hideAmounts}
-        aria-label="Sembunyikan nominal"
-      >
-        {hideAmounts ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
-      </button>
-    </Tooltip>
   );
 }
 
@@ -92,8 +48,8 @@ function Breadcrumb() {
   const { pathname } = useLocation();
   const [params] = useSearchParams();
   const accounts = useData((s) => s.data.accounts);
-  const section = navSection(pathname);
-  const page = navLabel(pathname);
+  const mode = usePrefs((s) => s.mode);
+  const page = navLabel(pathname, mode);
   const isReport = pathname.startsWith('/laporan');
   const isSub = pathname.startsWith('/pengaturan/');
   const extra = isReport
@@ -118,7 +74,6 @@ function Breadcrumb() {
       )}
       <nav className={crumbClass} aria-label="Lokasi halaman">
         <ol>
-          {section && <li className="crumb-sec">{section}</li>}
           <li className={extra ? 'crumb-page' : 'crumb-page current'} aria-current={extra ? undefined : 'page'}>
             {extra ? (
               <Link to={pageRoot} aria-label={isSub ? `Kembali ke ${page}` : undefined}>
@@ -132,73 +87,6 @@ function Breadcrumb() {
           {extra && <li className="crumb-extra current" aria-current="page">{extra}</li>}
         </ol>
       </nav>
-    </>
-  );
-}
-
-function ReminderBell() {
-  const { items } = useReminders();
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLButtonElement>(null);
-  const nav = useNavigate();
-  const urgent = items.some((i) => i.tone === 'neg');
-
-  return (
-    <>
-      <Tooltip label={items.length ? `${items.length} pengingat` : 'Pengingat'}>
-        <button
-          type="button"
-          ref={ref}
-          className={`tb-btn tb-bell${open ? ' on' : ''}`}
-          onClick={() => setOpen((v) => !v)}
-          aria-label={items.length ? `Pengingat, ${items.length} perlu perhatian` : 'Pengingat'}
-          aria-expanded={open}
-          aria-haspopup="dialog"
-        >
-          <Bell aria-hidden />
-          {items.length > 0 && <span className={`tb-count${urgent ? ' neg' : ''}`}>{items.length > 9 ? '9+' : items.length}</span>}
-        </button>
-      </Tooltip>
-      <Popover open={open} onClose={() => setOpen(false)} anchor={ref} placement="bottom-end" width={348} ariaLabel="Pengingat" autoFocus>
-        <div className="rem">
-          <div className="rem-head">
-            <strong>Pengingat</strong>
-            <span className="muted">{items.length ? `${items.length} perlu perhatian` : 'Semua beres'}</span>
-          </div>
-          {items.length === 0 ? (
-            <div className="rem-empty">
-              <BellOff />
-              <span>Tidak ada tagihan jatuh tempo, anggaran terlampaui, atau masalah buku.</span>
-            </div>
-          ) : (
-            <div className="rem-list">
-              {items.map((r) => (
-                <button
-                  type="button"
-                  key={r.id}
-                  className="rem-item"
-                  data-tone={r.tone}
-                  onClick={() => {
-                    markReminderRead(r.id);
-                    setOpen(false);
-                    nav(r.to);
-                  }}
-                >
-                  <IconTile icon={r.icon} color={r.tone === 'neg' ? 'var(--neg)' : 'var(--warn)'} size="sm" />
-                  <span className="grow">
-                    <strong className="truncate">{r.title}</strong>
-                    <span className="muted">
-                      {r.detail}
-                      {r.when && <>, <span className="rem-when">{r.when}</span></>}
-                    </span>
-                  </span>
-                  <ChevronRight className="rem-chev" />
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-      </Popover>
     </>
   );
 }

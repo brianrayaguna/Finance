@@ -3,6 +3,7 @@ import { BrowserRouter, Route, Routes, useLocation, useSearchParams, Navigate } 
 import { LazyMotion, MotionConfig } from 'framer-motion';
 import { AppShell } from './components/layout/AppShell';
 import { TransactionModalHost } from './components/forms/TransactionModal';
+import { OnboardingModal } from './components/onboarding/OnboardingModal';
 import { NativeBack } from './app/NativeBack';
 import { CommandPalette } from './components/command/CommandPalette';
 import { ShortcutsDialog } from './components/command/ShortcutsDialog';
@@ -97,6 +98,7 @@ export default function App() {
               <AnimatedRoutes />
             </AppShell>
             <TransactionModalHost />
+            <OnboardingModal />
             <CommandPalette />
             <ShortcutsDialog />
             <ConfirmHost />
