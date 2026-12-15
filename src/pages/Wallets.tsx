@@ -44,6 +44,15 @@ export default function Wallets() {
   const [recon, setRecon] = useState<Account | null>(null);
 
   const list = useMemo(() => walletBalances(b, today), [b, today]);
+  const seriesById = useMemo(() => {
+    const m = new Map<string, number[]>();
+    for (const w of list) {
+      const liab = w.account.subtype === 'credit_card';
+      const raw = accountBalanceSeries(b, w.account.id, 30, today);
+      m.set(w.account.id, liab ? raw.map((v) => -v) : raw);
+    }
+    return m;
+  }, [b, list, today]);
   const monthCounts = useMemo(() => {
     const m = new Map<string, number>();
     const from = startOfMonth(today);
@@ -64,10 +73,9 @@ export default function Wallets() {
   const card = (w: (typeof list)[number], i: number) => {
     const a = w.account;
     const liab = a.subtype === 'credit_card';
-    // Kartu kredit: tampilkan jumlah terutang sebagai angka positif (bukan "tagihan −Rp…").
     const shown = liab ? Math.abs(w.balance) : w.balance;
     const overpaid = liab && w.balance < 0;
-    const series = accountBalanceSeries(b, a.id, 30, today).map((v) => (liab ? -v : v));
+    const series = seriesById.get(a.id) ?? [];
     const trend = series.length > 1 ? series[series.length - 1] - series[0] : 0;
     return (
       <div

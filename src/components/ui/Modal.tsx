@@ -96,7 +96,7 @@ export function useDialogTopLayer(open: boolean) {
         else d.removeAttribute("open");
       }
       setPresent(false);
-    }, EXIT_MS);
+    }, MODAL_EXIT_MS);
     return () => window.clearTimeout(t);
   }, [open, present]);
 
@@ -126,9 +126,8 @@ function useFreezeBackground(open: boolean) {
   }, [open]);
 }
 
-/** Durasi animasi masuk/keluar dialog — samakan dengan ui.css (modal-in, modal-out, sheet-up, …). */
+export const MODAL_EXIT_MS = 200;
 const ENTER_MS = 300;
-const EXIT_MS = 200;
 
 interface ModalProps {
   open: boolean;

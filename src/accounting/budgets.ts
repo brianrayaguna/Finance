@@ -15,7 +15,7 @@ import type {
   JournalEntry,
   Transaction,
 } from './types';
-import { activity, debtInfos, type Books, type DebtInfo } from './books';
+import { activity, debtInfos, entryRange, type Books, type DebtInfo } from './books';
 
 export type BudgetStatusCode = 'safe' | 'warn' | 'over';
 
@@ -212,10 +212,9 @@ function debtPaymentEntryContribution(
 
 function sumDebtActual(b: Books, txById: Map<string, Transaction>, from: string, actualTo: string, debtId?: string): number {
   let total = 0;
-  for (const e of b.entries) {
-    if (e.date < from) continue;
-    if (e.date > actualTo) break;
-    const c = debtPaymentEntryContribution(b, e, txById, debtId);
+  const [start, end] = entryRange(b, from, actualTo);
+  for (let i = start; i < end; i++) {
+    const c = debtPaymentEntryContribution(b, b.entries[i], txById, debtId);
     if (c) total += c.amount;
   }
   return round2(total);
@@ -228,7 +227,13 @@ export function matchesDebtPaymentBudget(b: Books, tx: Transaction, debtId?: str
   return debtPaymentEntryContribution(b, entry, b.txById, debtId) !== null;
 }
 
+const budgetVsActualCache = new WeakMap<Books, Map<string, BudgetLine[]>>();
+
 export function budgetVsActual(b: Books, from: string, to: string, actualTo = to): BudgetLine[] {
+  let byRange = budgetVsActualCache.get(b);
+  const cacheKey = `${from}\0${to}\0${actualTo}`;
+  const hit = byRange?.get(cacheKey);
+  if (hit) return hit;
   const budgets = b.data.budgets;
   const singleMonth = from.slice(0, 7) === to.slice(0, 7) ? from.slice(0, 7) : null;
   const act = activity(b, from, actualTo);
@@ -344,7 +349,10 @@ export function budgetVsActual(b: Books, from: string, to: string, actualTo = to
     });
   }
 
-  return lines.sort((x, y) => y.used - x.used);
+  const sorted = lines.sort((x, y) => y.used - x.used);
+  if (!byRange) budgetVsActualCache.set(b, (byRange = new Map()));
+  byRange.set(cacheKey, sorted);
+  return sorted;
 }
 
 /** Ringkasan total anggaran tanpa hitung ganda antara agregat hutang & per-hutang, dan mengecualikan hutang lunas tak aktif. */
@@ -427,9 +435,9 @@ function expenseEntrySubtitle(b: Books, e: JournalEntry, tx: Transaction | undef
 /** Rincian entri penyusun realisasi anggaran dalam [from, actualTo] yang jumlahnya sama persis dengan `line.actual`. */
 export function budgetBreakdown(b: Books, line: BudgetLine, from: string, actualTo: string): BudgetBreakdownItem[] {
   const items: BudgetBreakdownItem[] = [];
-  for (const e of b.entries) {
-    if (e.date < from) continue;
-    if (e.date > actualTo) break;
+  const [start, end] = entryRange(b, from, actualTo);
+  for (let i = start; i < end; i++) {
+    const e = b.entries[i];
     const tx = e.txId ? b.txById.get(e.txId) : undefined;
     const base = { id: e.id, date: e.date, ref: e.ref, tx, source: e.source, sort: e.sort };
 

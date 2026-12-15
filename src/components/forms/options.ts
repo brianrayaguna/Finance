@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { SUBTYPE_META, TYPE_LABEL, TYPE_ORDER, WALLET_SUBTYPES, sortAccounts } from '../../accounting/coa';
+import { SUBTYPE_META, TYPE_LABEL, TYPE_ORDER, WALLET_SUBTYPES, compareCode, sortAccounts } from '../../accounting/coa';
 import { walletBalances, debtInfos } from '../../accounting/reports';
 import type { Account, StockFunding } from '../../accounting/types';
 import { useBooks, useToday } from '../../hooks/useApp';
@@ -61,9 +61,8 @@ export function useAccountOptions(filter?: (a: Account) => boolean, keepIds?: (s
   return useMemo(() => {
     const kept = keptSet(keep);
     return accounts
-      // akun arsip tetap ditampilkan bila sudah dipakai jurnal yang sedang diubah
       .filter((a) => (!a.archived || kept.has(a.id)) && (!filter || filter(a)))
-      .sort((x, y) => TYPE_ORDER.indexOf(x.type) - TYPE_ORDER.indexOf(y.type) || x.code.localeCompare(y.code, 'en', { numeric: true }))
+      .sort((x, y) => TYPE_ORDER.indexOf(x.type) - TYPE_ORDER.indexOf(y.type) || compareCode(x.code, y.code))
       .map((a) => ({
         ...accountOption(a, TYPE_LABEL[a.type]),
         sub: a.code,

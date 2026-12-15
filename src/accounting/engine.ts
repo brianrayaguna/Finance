@@ -493,6 +493,28 @@ export interface DC {
   c: number;
 }
 
+export function lowerBoundDate(entries: readonly JournalEntry[], date: string): number {
+  let lo = 0;
+  let hi = entries.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (entries[mid].date < date) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
+export function upperBoundDate(entries: readonly JournalEntry[], date: string): number {
+  let lo = 0;
+  let hi = entries.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (entries[mid].date <= date) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
 export function sumByAccount(
   entries: JournalEntry[],
   opts: { from?: string; to?: string; exclude?: (e: JournalEntry) => boolean } = {},

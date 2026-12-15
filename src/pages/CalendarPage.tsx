@@ -28,9 +28,11 @@ import { TxViewSwitch } from '../components/tx/TxViewSwitch';
 import { txFlow } from '../components/tx/txDisplay';
 import '../styles/pages/calendar.css';
 
-/** Nominal sangat ringkas untuk sel kalender ponsel: "540", "33rb", "1,1jt". */
+const nfTight0 = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 });
+const nfTight1 = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 1 });
+
 function tightNumber(n: number): string {
-  if (n >= 1e6) return `${new Intl.NumberFormat('id-ID', { maximumFractionDigits: n >= 1e7 ? 0 : 1 }).format(n / 1e6)}jt`;
+  if (n >= 1e6) return `${(n >= 1e7 ? nfTight0 : nfTight1).format(n / 1e6)}jt`;
   if (n >= 1e3) return `${Math.round(n / 1e3)}rb`;
   return String(Math.round(n));
 }

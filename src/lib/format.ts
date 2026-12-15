@@ -31,8 +31,12 @@ export const round2 = (n: number): number => {
   if (!Number.isFinite(n)) return 0;
   const abs = Math.abs(n);
   if (abs < 1e-6) return 0;
-  const r = abs < 1e15 ? Number(`${Math.round(Number(`${abs}e2`))}e-2`) : abs;
-  return Math.sign(n) * r || 0; // normalisasi −0 → 0
+  if (abs >= 1e15) return n;
+  if (Number.isInteger(abs)) return n || 0;
+  const x = abs * 100;
+  const frac = x - Math.floor(x);
+  const r = Math.abs(frac - 0.5) > 1e-6 ? Math.round(x) / 100 : Number(`${Math.round(Number(`${abs}e2`))}e-2`);
+  return Math.sign(n) * r || 0;
 };
 
 export const isZero = (n: number) => Math.abs(n) < 0.005;
@@ -117,6 +121,9 @@ export function toISO(d: Date): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 export function parseISO(s: string): Date {
+  if (s.length === 10 && s.charCodeAt(4) === 45 && s.charCodeAt(7) === 45) {
+    return new Date(Number(s.slice(0, 4)), Number(s.slice(5, 7)) - 1, Number(s.slice(8, 10)));
+  }
   const [y, m, d] = s.split('-').map(Number);
   return new Date(y, (m || 1) - 1, d || 1);
 }

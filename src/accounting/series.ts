@@ -3,7 +3,18 @@
  */
 import { addDays, addMonths, daysBetween, endOfMonth, formatMonth, isZero, monthsBetween, round2, todayISO } from '../lib/format';
 import { isWallet, normalSide, SYS } from './coa';
-import { activity, bal, balancesAt, positionAt, type Books } from './books';
+import {
+  activity,
+  bal,
+  balancesAt,
+  cashTotal,
+  entriesForAccount,
+  entryRange,
+  positionAt,
+  positionFromMap,
+  type Books,
+} from './books';
+import { lowerBoundDate, type DC } from './engine';
 import type { Period } from './periods';
 import type { AccountSubtype } from './types';
 
@@ -96,8 +107,9 @@ export function ratios(b: Books, p: Period): Ratio[] {
 
   let debtService = 0;
   const debtSubtypes = new Set<AccountSubtype>(['payable', 'loan', 'long_term_liability']);
-  for (const e of b.entries) {
-    if (e.date < p.from || e.date > p.to) continue;
+  const [dsStart, dsEnd] = entryRange(b, p.from, p.to);
+  for (let i = dsStart; i < dsEnd; i++) {
+    const e = b.entries[i];
     let cashOut = 0;
     let debtPaid = 0;
     for (const l of e.lines) {
@@ -162,16 +174,44 @@ export function monthlySeries(b: Books, endMonth: string, count: number, today =
   const out: MonthPoint[] = [];
   const endDate = endOfMonth(endMonth + '-01');
   const months = monthsBetween(addMonths(endMonth + '-01', -(count - 1)), endDate).slice(-count);
+  if (!months.length) return out;
+  const firstFrom = months[0] + '-01';
+  const initBal = balancesAt(b, addDays(firstFrom, -1));
+  const running = new Map<string, DC>();
+  for (const [k, v] of initBal) running.set(k, { d: v.d, c: v.c });
+  const entries = b.entries;
+  let ei = lowerBoundDate(entries, firstFrom);
   for (const m of months) {
     const from = m + '-01';
     const monthEnd = endOfMonth(from);
     const to = monthEnd > today ? today : monthEnd;
-    const flow = periodFlow(b, from, to);
-    const pos = positionAt(b, to);
+    let income = 0;
+    let expense = 0;
+    if (from <= to) {
+      while (ei < entries.length && entries[ei].date <= to) {
+        const e = entries[ei++];
+        for (const l of e.lines) {
+          let x = running.get(l.accountId);
+          if (!x) running.set(l.accountId, (x = { d: 0, c: 0 }));
+          x.d += l.debit;
+          x.c += l.credit;
+          const acc = b.acc.get(l.accountId);
+          if (acc) {
+            if (acc.type === 'revenue') income += l.credit - l.debit;
+            else if (acc.type === 'expense') expense += l.debit - l.credit;
+          }
+        }
+      }
+    }
+    const pos = positionFromMap(b, running);
+    const rInc = round2(income);
+    const rExp = round2(expense);
     out.push({
       month: m,
       label: formatMonth(m, true).replace(/ \d{4}$/, ''),
-      ...flow,
+      income: rInc,
+      expense: rExp,
+      net: round2(income - expense),
       partial: monthEnd > today,
       netWorth: pos.netWorth,
       cash: pos.cash,
@@ -214,25 +254,18 @@ export interface CashDay {
   outflow: number;
 }
 
-function dailyFlows(b: Books, from: string, to: string, entryDelta: (lines: Books['entries'][number]['lines']) => number) {
-  let before = 0;
-  const flows = new Map<string, number>();
-  for (const e of b.entries) {
-    if (e.date > to) break;
-    const d = entryDelta(e.lines);
-    if (isZero(d)) continue;
-    if (e.date < from) before += d;
-    else flows.set(e.date, (flows.get(e.date) ?? 0) + d);
-  }
-  return { before, flows };
-}
-
 /** Saldo kas harian beserta arus masuk/keluar per hari (transfer antar dompet saling hapus). */
 export function cashSeries(b: Books, days: number, to = todayISO()): CashDay[] {
   const from = addDays(to, -days + 1);
-  const { before, flows } = dailyFlows(b, from, to, (lines) =>
-    lines.reduce((s, l) => s + (b.cashIds.has(l.accountId) ? l.debit - l.credit : 0), 0),
-  );
+  const before = cashTotal(b, addDays(from, -1));
+  const flows = new Map<string, number>();
+  const [start, end] = entryRange(b, from, to);
+  for (let i = start; i < end; i++) {
+    const e = b.entries[i];
+    let d = 0;
+    for (const l of e.lines) if (b.cashIds.has(l.accountId)) d += l.debit - l.credit;
+    if (!isZero(d)) flows.set(e.date, (flows.get(e.date) ?? 0) + d);
+  }
   let run = before;
   const out: CashDay[] = [];
   for (let i = 0; i < days; i++) {
@@ -247,9 +280,9 @@ export function cashSeries(b: Books, days: number, to = todayISO()): CashDay[] {
 /** Total beban per tanggal (basis akrual) dalam rentang — untuk peta panas kalender. */
 export function dailyExpense(b: Books, from: string, to: string): Map<string, number> {
   const out = new Map<string, number>();
-  for (const e of b.entries) {
-    if (e.date < from) continue;
-    if (e.date > to) break;
+  const [start, end] = entryRange(b, from, to);
+  for (let i = start; i < end; i++) {
+    const e = b.entries[i];
     let v = 0;
     for (const l of e.lines) if (b.acc.get(l.accountId)?.type === 'expense') v += l.debit - l.credit;
     if (!isZero(v)) out.set(e.date, round2((out.get(e.date) ?? 0) + v));
@@ -262,12 +295,21 @@ export function accountBalanceSeries(b: Books, accountId: string, days: number, 
   if (!a) return [];
   const from = addDays(to, -days + 1);
   const debitNormal = normalSide(a) === 'debit';
-  const { before, flows } = dailyFlows(b, from, to, (lines) =>
-    lines.reduce((s, l) => s + (l.accountId === accountId ? (debitNormal ? l.debit - l.credit : l.credit - l.debit) : 0), 0),
-  );
+  const before = bal(a, balancesAt(b, addDays(from, -1)));
+  const flows = new Map<string, number>();
+  const accEntries = entriesForAccount(b, accountId);
+  let i = lowerBoundDate(accEntries, from);
+  while (i < accEntries.length && accEntries[i].date <= to) {
+    const e = accEntries[i++];
+    let d = 0;
+    for (const l of e.lines) {
+      if (l.accountId === accountId) d += debitNormal ? l.debit - l.credit : l.credit - l.debit;
+    }
+    if (!isZero(d)) flows.set(e.date, (flows.get(e.date) ?? 0) + d);
+  }
   let run = before;
-  return Array.from({ length: days }, (_, i) => {
-    run += flows.get(addDays(from, i)) ?? 0;
+  return Array.from({ length: days }, (_, k) => {
+    run += flows.get(addDays(from, k)) ?? 0;
     return round2(run);
   });
 }

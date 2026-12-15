@@ -4,13 +4,13 @@
  * Perubahan Ekuitas, Neraca Saldo, Neraca Lajur, Jurnal Penutup, Rasio, Umur Hutang/Piutang, Anggaran.
  */
 import { addDays, fiscalYearStart, formatDate, isZero, periodLabel, round2 } from '../lib/format';
-import { isPL, normalSide } from './coa';
-import { sumByAccount, type DC } from './engine';
+import { compareCode, isPL, normalSide } from './coa';
+import { lowerBoundDate, type DC } from './engine';
 import { cashFlowStatement, periodColumns, periodSubtitle, reportRow as row, sumRows, valueColumns } from './cashFlow';
-import { activity, bal, balancesAt, debtInfos, netIncome, positionAt, retainedTarget, type Books } from './books';
+import { activity, bal, balancesAt, debtInfos, entriesForAccount, entryRange, netIncome, positionAt, retainedTarget, type Books } from './books';
 import { budgetSummary, budgetVsActual, type DebtBudgetLine, type ExpenseBudgetLine } from './budgets';
 import { makeDates, makePeriods, type Period } from './periods';
-import type { Account, AccountSubtype, AppData, JournalEntry, Report, ReportRow } from './types';
+import type { Account, AccountSubtype, AppData, Report, ReportRow } from './types';
 
 export * from './books';
 export * from './budgets';
@@ -24,7 +24,7 @@ const nonZero = (vals: (number | null)[]) => vals.some((v) => v !== null && !isZ
 const addVec = (a: number[], b: number[]) => a.map((v, i) => v + b[i]);
 const subVec = (a: number[], b: number[]) => a.map((v, i) => v - b[i]);
 const splitDC = (v: number): [number, number] => (v > 0 ? [v, 0] : [0, -v]);
-const byCode = (x: { code?: string }, y: { code?: string }) => (x.code ?? '').localeCompare(y.code ?? '', 'en', { numeric: true });
+const byCode = (x: { code?: string }, y: { code?: string }) => compareCode(x.code ?? '', y.code ?? '');
 const accRowsFrom = (accounts: Account[], sub: AccountSubtype[], valOf: (a: Account) => number[], indent: number) =>
   accounts
     .filter((a) => sub.includes(a.subtype))
@@ -326,11 +326,26 @@ export function trialBalance(b: Books, to: string, _entityName?: string): Report
 /* ───────── NERACA LAJUR (KERTAS KERJA) ───────── */
 
 export function worksheet(b: Books, p: Period, _entityName: string): Report {
-  const isAdj = (e: JournalEntry) => !!e.adjusting && e.date >= p.from && e.date <= p.to;
   const priorEnd = addDays(p.from, -1);
-  const mUnadj = sumByAccount(b.entries, { to: p.to, exclude: isAdj });
-  const mPrior = sumByAccount(b.entries, { to: priorEnd });
-  const mAdj = sumByAccount(b.entries.filter(isAdj));
+  const mPrior = balancesAt(b, priorEnd);
+  const mAdj = new Map<string, DC>();
+  const [adjStart, adjEnd] = entryRange(b, p.from, p.to);
+  for (let i = adjStart; i < adjEnd; i++) {
+    const e = b.entries[i];
+    if (!e.adjusting) continue;
+    for (const l of e.lines) {
+      let x = mAdj.get(l.accountId);
+      if (!x) mAdj.set(l.accountId, (x = { d: 0, c: 0 }));
+      x.d += l.debit;
+      x.c += l.credit;
+    }
+  }
+  const mTo = balancesAt(b, p.to);
+  const mUnadj = new Map<string, DC>();
+  for (const [id, x] of mTo) {
+    const ad = mAdj.get(id);
+    mUnadj.set(id, ad ? { d: x.d - ad.d, c: x.c - ad.c } : x);
+  }
   const priorNI = netIncome(b, undefined, priorEnd);
   const reTarget = retainedTarget(b);
   const closedUnadj = virtualClosingNet(b, mUnadj, mPrior, priorNI, reTarget);
@@ -473,20 +488,22 @@ export function ledger(b: Books, accountId: string, from: string, to: string): L
   const a = b.acc.get(accountId);
   if (!a) return null;
   const debitNormal = normalSide(a) === 'debit';
-  const openFrom = isPL(a) ? fiscalYearStart(from, b.fyStartMonth) : undefined;
-  let opening = 0;
+  const prevDay = addDays(from, -1);
+  const opening = isPL(a)
+    ? (() => {
+        const openFrom = fiscalYearStart(from, b.fyStartMonth);
+        return openFrom <= prevDay ? bal(a, activity(b, openFrom, prevDay)) : 0;
+      })()
+    : bal(a, balancesAt(b, prevDay));
   const rows: LedgerRow[] = [];
   let td = 0;
   let tc = 0;
-  for (const e of b.entries) {
-    if (e.date > to) break;
+  const accEntries = entriesForAccount(b, accountId);
+  let i = lowerBoundDate(accEntries, from);
+  while (i < accEntries.length && accEntries[i].date <= to) {
+    const e = accEntries[i++];
     for (const l of e.lines) {
       if (l.accountId !== accountId) continue;
-      const delta = debitNormal ? l.debit - l.credit : l.credit - l.debit;
-      if (e.date < from) {
-        if (!openFrom || e.date >= openFrom) opening += delta;
-        continue;
-      }
       td += l.debit;
       tc += l.credit;
       const others = e.lines.filter((x) => x.accountId !== accountId).map((x) => b.acc.get(x.accountId)?.name ?? '');
@@ -504,12 +521,12 @@ export function ledger(b: Books, accountId: string, from: string, to: string): L
       });
     }
   }
-  let run = round2(opening);
+  let run = opening;
   for (const r of rows) {
     run = round2(run + (debitNormal ? r.debit - r.credit : r.credit - r.debit));
     r.balance = run;
   }
-  return { account: a, opening: round2(opening), rows, totalDebit: round2(td), totalCredit: round2(tc), closing: run };
+  return { account: a, opening, rows, totalDebit: round2(td), totalCredit: round2(tc), closing: run };
 }
 
 /* ───────── ANALISIS UMUR HUTANG & PIUTANG ───────── */
@@ -560,7 +577,7 @@ export function budgetReport(b: Books, p: Period, _entityName?: string): Report 
     .sort((x, y) => byCode(x.account, y.account));
   const debtLines = allLines
     .filter((l): l is DebtBudgetLine => l.kind === 'debt' && l.activeInPeriod)
-    .sort((x, y) => x.sortCode.localeCompare(y.sortCode, 'en', { numeric: true }));
+    .sort((x, y) => compareCode(x.sortCode, y.sortCode));
 
   const budgeted = new Set(expLines.map((l) => l.account.id));
   const act = activity(b, p.from, p.to);

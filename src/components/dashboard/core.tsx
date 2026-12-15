@@ -6,6 +6,7 @@ import {
 } from '../../lib/glyphs';
 import { useData } from '../../store/data';
 import { useUI } from '../../store/ui';
+import { compareCode } from '../../accounting/coa';
 import { budgetSummary, budgetVsActual, categoryBreakdown, debtInfos, ratios, walletBalances, type MonthPoint } from '../../accounting/reports';
 import { KPI_LABEL, type KpiMetric } from '../../app/dashboardLayout';
 import { addMonths, daysBetween, formatDate, formatMoney, formatMonth, formatPercent, formatRatio, isZero, relativeDay, round2, startOfMonth } from '../../lib/format';
@@ -387,7 +388,7 @@ export function BudgetsWidget({ settings }: WidgetProps) {
   const count = Number(settings.count) || 5;
   const all = useMemo(() => budgetVsActual(b, from, to, asOf).filter((l) => l.kind === 'expense' || l.activeInPeriod), [b, from, to, asOf]);
   const budgets = useMemo(() => {
-    const list = settings.sort === 'code' ? [...all].sort((x, y) => x.sortCode.localeCompare(y.sortCode, 'en', { numeric: true })) : all;
+    const list = settings.sort === 'code' ? [...all].sort((x, y) => compareCode(x.sortCode, y.sortCode)) : all;
     return list.slice(0, count);
   }, [all, settings.sort, count]);
   const over = all.filter((x) => x.used > 1).length;

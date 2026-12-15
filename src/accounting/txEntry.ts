@@ -5,7 +5,7 @@
  */
 import { addDays, formatDate, formatMoney, nowTime, round2, todayISO } from '../lib/format';
 import { SYS, isWallet } from './coa';
-import { journalizeTx, makeCtx } from './engine';
+import { journalizeTx } from './engine';
 import { isLocked } from './lock';
 import { bal, balancesAt, getBooks, type DebtInfo } from './books';
 import type { Account, AppData, DebtCounter, JournalEntry, Transaction, TxType } from './types';
@@ -211,7 +211,7 @@ export function checkOverdraftWarning(
   if (!preview) return null;
   const b = getBooks(data);
   const m = balancesAt(b, '9999-12-31');
-  const orig = editing ? journalizeTx(editing, makeCtx(data)) : null;
+  const orig = editing ? b.entryByTxId.get(editing.id) ?? journalizeTx(editing, { acc: b.acc, txById: b.txById }) : null;
   const effect = (lines: { accountId: string; debit: number; credit: number }[] | undefined, id: string) =>
     (lines ?? []).reduce((s, l) => s + (l.accountId === id ? l.debit - l.credit : 0), 0);
   for (const id of new Set(preview.lines.filter((l) => l.credit > 0).map((l) => l.accountId))) {

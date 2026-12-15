@@ -1,11 +1,12 @@
-import { useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { AnimatePresence, m as motion } from 'framer-motion';
 import { useTransformFrom } from '../../lib/motion';
 import {
   ArrowUpRight, ArrowDownLeft, ArrowLeftRight, Handshake, HandCoins,
   Trash2, CalendarClock, Clock, Plus, CircleAlert, User, Text, Star, Check, TriangleAlert, Copy, Undo2,
 } from '../../lib/glyphs';
-import { TX_META, journalizeTx, makeCtx } from '../../accounting/engine';
+import { TX_META, journalizeTx } from '../../accounting/engine';
+import { useBooks } from '../../hooks/useApp';
 import { isLocked } from '../../accounting/lock';
 import { debtInfos } from '../../accounting/books';
 import {
@@ -14,14 +15,14 @@ import {
   type TxDraft, type TxMode, type TxSub,
 } from '../../accounting/txEntry';
 import type { Transaction } from '../../accounting/types';
-import { addIncomeWithStock, addTemplate, addTransaction, deleteTransactions, getData, updateTransaction, useData, childCount } from '../../store/data';
+import { addIncomeWithStock, addTemplate, addTransaction, deleteTransactions, getData, updateTransaction, childCount } from '../../store/data';
 import { DEFAULT_LOCATION_ID, computeStock, itemQty } from '../../accounting/stock';
 import { usePrefs, useUI } from '../../store/ui';
 import { confirmDelete, notify } from '../../store/history';
 import { addDays, formatDate, formatMoney, isoFromTs, nowTime, round2, daysBetween } from '../../lib/format';
 import { focusField, focusNext, useSubmitRef } from '../../lib/focus';
 import { isImeComposing } from '../../lib/layers';
-import { Modal } from '../ui/Modal';
+import { Modal, MODAL_EXIT_MS } from '../ui/Modal';
 import { Segmented } from '../ui/Segmented';
 import { AmountInput } from '../ui/AmountInput';
 import { Select } from '../ui/Select';
@@ -60,6 +61,14 @@ const REPEAT_RESET = {
 export function TransactionModalHost() {
   const st = useUI((s) => s.tx);
   const close = useUI((s) => s.closeTx);
+  const [mounted, setMounted] = useState(st.open);
+  if (st.open && !mounted) setMounted(true);
+  useEffect(() => {
+    if (st.open || !mounted) return;
+    const t = window.setTimeout(() => setMounted(false), MODAL_EXIT_MS);
+    return () => window.clearTimeout(t);
+  }, [st.open, mounted]);
+  if (!mounted) return null;
   const isJournal = st.editing?.type === 'journal' || st.defaults?.type === 'journal';
   const Comp = isJournal ? JournalModal : TransactionModal;
   return <Comp open={st.open} onClose={close} editing={st.editing} defaults={st.defaults} />;
@@ -74,7 +83,8 @@ interface ModalProps {
 
 function TransactionModal({ open, onClose, editing, defaults }: ModalProps) {
   const tf = useTransformFrom();
-  const data = useData((s) => s.data);
+  const b = useBooks();
+  const data = b.data;
   const uiMode = usePrefs((s) => s.mode);
   const [d, setD] = useState<TxDraft>(() => initTxDraft(getData(), editing, defaults));
   const [ui, setUi] = useState(() => ({ tried: false, note: !!editing?.note, refund: false, journal: false }));
@@ -160,8 +170,8 @@ function TransactionModal({ open, onClose, editing, defaults }: ModalProps) {
 
   const preview = useMemo(() => {
     const draft = { ...draftToTx(d), id: '__draft', ref: editing?.ref ?? 'BARU', createdAt: 0, updatedAt: 0 } as Transaction;
-    return journalizeTx(draft, makeCtx(data));
-  }, [d, data, editing?.ref]);
+    return journalizeTx(draft, { acc: b.acc, txById: b.txById });
+  }, [d, b, editing?.ref]);
 
   const balanceWarn = useMemo(() => checkOverdraftWarning(data, preview, editing), [preview, data, editing]);
   const duplicate = useMemo(() => findDuplicateTx(data, d, editing), [d, data, editing]);

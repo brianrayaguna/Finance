@@ -1,5 +1,5 @@
 import { defaultAccounts, nextCode, SUBTYPE_META, SYS, SYSTEM_IDS } from './coa';
-import { nextRef, refPrefix, TX_META } from './engine';
+import { refPrefix, TX_META } from './engine';
 import { budgetKind, budgetTargetKey } from './budgets';
 import { DEFAULT_LOCATION_ID, defaultLocations } from './stock';
 import type {
@@ -103,7 +103,23 @@ export function normalizeData(input: AppData): AppData {
   const entities = <T extends { id: string }>(raw: unknown, pred?: (x: T) => unknown) =>
     uniqBy(list<T>(raw).filter((x) => typeof x.id === 'string' && !!x.id && (!pred || pred(x))), (x) => x.id);
   const fillRefs = <T extends { ref: string }>(items: T[], prefix: (x: T) => string, date: (x: T) => string) => {
-    for (const x of items) if (!x.ref) x.ref = nextRef(items, prefix(x), date(x));
+    const maxByHead = new Map<string, number>();
+    for (const x of items) {
+      if (!x.ref) continue;
+      const slash = x.ref.lastIndexOf('/');
+      if (slash < 0) continue;
+      const head = x.ref.slice(0, slash + 1);
+      const n = Number(x.ref.slice(slash + 1));
+      if (Number.isFinite(n) && n > (maxByHead.get(head) ?? 0)) maxByHead.set(head, n);
+    }
+    for (const x of items) {
+      if (x.ref) continue;
+      const d = date(x);
+      const head = `${prefix(x)}/${d.slice(0, 4)}/${d.slice(5, 7)}/`;
+      const n = (maxByHead.get(head) ?? 0) + 1;
+      maxByHead.set(head, n);
+      x.ref = head + String(n).padStart(4, '0');
+    }
   };
 
   const defaults = defaultAccounts();

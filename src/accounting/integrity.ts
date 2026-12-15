@@ -6,7 +6,8 @@
  * pengguna bisa memperbaikinya — tidak ada yang hilang diam-diam.
  */
 import { SUBTYPE_META } from './coa';
-import { buildJournal, journalizeTx, makeCtx, TX_META } from './engine';
+import { getBooks } from './books';
+import { journalizeTx, TX_META } from './engine';
 import { computeStock } from './stock';
 import type { Account, AppData, Transaction } from './types';
 import { formatDate, formatMoney, isZero, round2 } from '../lib/format';
@@ -60,16 +61,18 @@ function computeIntegrity(data: AppData): IntegrityIssue[] {
     message: string,
     extra?: Omit<IntegrityIssue, 'level' | 'code' | 'message'>,
   ) => issues.push({ level, code, message, ...extra });
-  const ctx = makeCtx(data);
+  const books = getBooks(data);
+  const ctx = { acc: books.acc, txById: books.txById };
+  const uniqueTxIds = books.txById.size === data.transactions.length;
   const has = (id?: string) => !!id && ctx.acc.has(id);
 
-  // 1. Transaksi: tak dapat dijurnal, pembayaran hutang/piutang, penutup manual, bukti ganda, transfer sama akun
   const paidBy = new Map<string, number>();
   const byRef = new Map<string, number>();
   for (const t of data.transactions) {
     if (t.ref) byRef.set(t.ref, (byRef.get(t.ref) ?? 0) + 1);
 
-    if (!journalizeTx(t, ctx) && !(t.type === 'opening' && isZero(t.amount || 0) && has(t.accountId)))
+    const journalized = uniqueTxIds ? books.entryByTxId.has(t.id) : !!journalizeTx(t, ctx);
+    if (!journalized && !(t.type === 'opening' && isZero(t.amount || 0) && has(t.accountId)))
       add(
         'error',
         'not-journalized',
@@ -132,18 +135,29 @@ function computeIntegrity(data: AppData): IntegrityIssue[] {
   }
   for (const [ref, n] of byRef) if (n > 1) add('warn', 'duplicate-ref', `Nomor bukti ${ref} dipakai ${n} transaksi.`, { ref });
 
-  // Kemungkinan tercatat dua kali: isian identik yang disimpan berselang kurang dari satu menit
   const recent = new Map<string, Transaction>();
-  for (const t of [...data.transactions].sort((a, b) => a.createdAt - b.createdAt)) {
+  let sortedByCreated = true;
+  for (let i = 1; i < data.transactions.length; i++) {
+    if (data.transactions[i].createdAt < data.transactions[i - 1].createdAt) {
+      sortedByCreated = false;
+      break;
+    }
+  }
+  const byCreated = sortedByCreated ? data.transactions : [...data.transactions].sort((a, b) => a.createdAt - b.createdAt);
+  const len = byCreated.length;
+  for (let i = 0; i < len; i++) {
+    const t = byCreated[i];
     if (t.type === 'opening' || t.type === 'journal') continue;
-    const key = [t.type, t.date, t.time, round2(t.amount || 0), t.accountId, t.toAccountId, t.categoryId, t.parentId, (t.description ?? '').trim()].join('|');
+    const nearPrev = i > 0 && t.createdAt - byCreated[i - 1].createdAt < 60_000;
+    const nearNext = i + 1 < len && byCreated[i + 1].createdAt - t.createdAt < 60_000;
+    if (!nearPrev && !nearNext) continue;
+    const key = `${t.type}|${t.date}|${t.time ?? ''}|${round2(t.amount || 0)}|${t.accountId ?? ''}|${t.toAccountId ?? ''}|${t.categoryId ?? ''}|${t.parentId ?? ''}|${(t.description ?? '').trim()}`;
     const prev = recent.get(key);
     if (prev && t.createdAt - prev.createdAt < 60_000)
       add('warn', 'possible-duplicate', `${t.ref} identik dengan ${prev.ref} dan disimpan hampir bersamaan — kemungkinan tercatat dua kali.`, { txId: t.id, ref: t.ref });
     recent.set(key, t);
   }
 
-  // 2. Aset tetap
   for (const a of data.assets) {
     const meta = { assetId: a.id, ref: a.ref };
     if (!has(a.accountId)) add('error', 'asset-account', `Aset ${a.name} memakai kelompok akun yang sudah tidak ada.`, meta);
@@ -157,7 +171,6 @@ function computeIntegrity(data: AppData): IntegrityIssue[] {
       add('warn', 'asset-disposal-account', `Akun penerimaan pelepasan aset ${a.name} sudah tidak ada — pelepasan tidak dicatat dan aset masih disusutkan.`, meta);
   }
 
-  // 3. Anggaran
   for (const bg of data.budgets) {
     if (bg.kind === 'debt') {
       if (bg.debtId) {
@@ -178,7 +191,6 @@ function computeIntegrity(data: AppData): IntegrityIssue[] {
       );
   }
 
-  // 4. Persediaan
   const itemById = new Map((data.stockItems ?? []).map((it) => [it.id, it]));
   const locById = new Map((data.stockLocations ?? []).map((l) => [l.id, l.name]));
   const skuSeen = new Set<string>();
@@ -219,19 +231,19 @@ function computeIntegrity(data: AppData): IntegrityIssue[] {
     }
   }
 
-  // 5. Bagan akun
   const byCode = new Map<string, string[]>();
   for (const a of data.accounts) {
     if (!SUBTYPE_META[a.subtype]) add('error', 'account-subtype', `Akun ${a.name} memiliki jenis yang tidak dikenal.`);
-    byCode.set(a.code, [...(byCode.get(a.code) ?? []), a.name]);
+    let arr = byCode.get(a.code);
+    if (!arr) byCode.set(a.code, (arr = []));
+    arr.push(a.name);
   }
   for (const [code, names] of byCode)
     if (names.length > 1) add('warn', 'duplicate-code', `Kode akun ${code} dipakai oleh ${names.join(', ')}.`);
 
-  // 6. Kontrol akhir: total debit = total kredit seluruh buku
   let d = 0;
   let c = 0;
-  for (const e of buildJournal(data))
+  for (const e of books.entries)
     for (const l of e.lines) {
       d += l.debit;
       c += l.credit;

@@ -187,8 +187,14 @@ export function defaultAccounts(): Account[] {
   }));
 }
 
+const CODE_COLLATOR = new Intl.Collator('en', { numeric: true });
+
+export function compareCode(a: string, b: string): number {
+  return CODE_COLLATOR.compare(a, b);
+}
+
 export function sortAccounts(list: Account[]): Account[] {
-  return [...list].sort((a, b) => a.code.localeCompare(b.code, 'en', { numeric: true }));
+  return [...list].sort((a, b) => CODE_COLLATOR.compare(a.code, b.code));
 }
 
 export const WALLET_PRESETS: { subtype: AccountSubtype; label: string; icon: string; color: string }[] = [

@@ -4,7 +4,7 @@
  */
 import { addDays, formatDate, formatMoney, isZero, round2 } from '../lib/format';
 import { SUBTYPE_META, isPL } from './coa';
-import { cashTotal, type Books } from './books';
+import { cashTotal, entryRange, type Books } from './books';
 import type { Period } from './periods';
 import type { Account, CFClass, Report, ReportColumn, ReportRow } from './types';
 
@@ -102,8 +102,9 @@ function cashFlowCore(b: Books, from: string, to: string): CFCore {
     else m.set(key, { label, value: v, order });
   };
 
-  for (const e of b.entries) {
-    if (e.date < from || e.date > to) continue;
+  const [start, endIdx] = entryRange(b, from, to);
+  for (let i = start; i < endIdx; i++) {
+    const e = b.entries[i];
     let delta = 0;
     for (const l of e.lines) if (b.cashIds.has(l.accountId)) delta += l.debit - l.credit;
     delta = round2(delta);

@@ -46,6 +46,13 @@ export function buildSampleData(profile: AppData['profile']): AppData {
   );
 
   const txs: Transaction[] = [];
+  const refSeq = new Map<string, number>();
+  const issueSampleRef = (prefix: string, date: string) => {
+    const head = `${prefix}/${date.slice(0, 4)}/${date.slice(5, 7)}/`;
+    const n = (refSeq.get(head) ?? 0) + 1;
+    refSeq.set(head, n);
+    return head + String(n).padStart(4, '0');
+  };
   let clock = 1750000000000;
   const add = (t: Omit<Transaction, 'id' | 'ref' | 'createdAt' | 'updatedAt'>) => {
     if (t.date > today) return null;
@@ -56,7 +63,7 @@ export function buildSampleData(profile: AppData['profile']): AppData {
     const tx: Transaction = {
       ...t,
       id: 'tx' + clock.toString(36),
-      ref: nextRef(txs, refPrefix(t), t.date),
+      ref: issueSampleRef(refPrefix(t), t.date),
       createdAt: at,
       updatedAt: at,
     };
