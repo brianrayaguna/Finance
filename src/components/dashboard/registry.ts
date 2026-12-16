@@ -26,12 +26,14 @@ import { BudgetsWidget, CashflowWidget, CompositionWidget, DebtsWidget, HealthWi
 import { FinanceWidget, FlowWidget, StockComboWidget } from './combo';
 import { DailyCashWidget, FavoritesWidget, GoalsWidget, HeatmapWidget, InsightsWidget, IntegrityWidget, TopCatsWidget, UpcomingWidget } from './extra';
 
+export const WIDGET_GROUPS = ['Ringkasan', 'Aktivitas', 'Perencanaan', 'Pembukuan'] as const;
+export type WidgetGroup = (typeof WIDGET_GROUPS)[number];
+
 export interface WidgetMeta {
   title: string;
   desc: string;
   icon: Glyph;
-  /** Kelompok di galeri */
-  group: 'Ringkasan' | 'Aktivitas' | 'Perencanaan' | 'Pembukuan';
+  group: WidgetGroup;
   settings?: SettingDef[];
   Component: ComponentType<WidgetProps>;
 }
@@ -60,7 +62,7 @@ export const WIDGETS: Record<WidgetId, WidgetMeta> = {
   },
   kpi: {
     title: 'Tren pengeluaran',
-    desc: 'Perbandingan pengeluaran bulan ini vs. bulan lalu (atau 4 KPI di Mode Akuntan)',
+    desc: 'Perbandingan pengeluaran bulan ini, per kategori, dan arus kas 6 bulan',
     icon: LayoutGrid,
     group: 'Ringkasan',
     Component: KpiWidget,

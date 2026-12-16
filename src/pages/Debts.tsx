@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   Plus,
   Handshake,
@@ -20,6 +21,7 @@ import { confirmDelete } from '../store/history';
 import { debtInfos, type DebtInfo } from '../accounting/reports';
 import type { Transaction } from '../accounting/types';
 import { formatDate, formatMoney, normalize, relativeDay, round2 } from '../lib/format';
+import { parseDebtRouteParams } from '../app/dashboardLinks';
 import { Badge, Button, EmptyState, Money, Progress, IconTile } from '../components/ui/primitives';
 import { Menu } from '../components/ui/Popover';
 import { Modal } from '../components/ui/Modal';
@@ -47,10 +49,32 @@ export default function Debts() {
   const today = useToday();
   const openTx = useUI((s) => s.openTx);
   const editTx = useUI((s) => s.editTx);
-  const [tab, setTab] = useState<TabFilter>('all');
+  const [params, setParams] = useSearchParams();
+  const initialRoute = parseDebtRouteParams(params);
+  const [tab, setTab] = useState<TabFilter>(() => initialRoute.tab ?? 'all');
   const [onlyOverdue, setOnlyOverdue] = useState(false);
   const [q, setQ] = useState('');
-  const [drawerId, setDrawerId] = useState<string | null>(null);
+  const [drawerId, setDrawerId] = useState<string | null>(() => initialRoute.drawerId ?? null);
+
+  useEffect(() => {
+    const parsed = parseDebtRouteParams(params);
+    if (parsed.tab) {
+      setTab(parsed.tab);
+      setOnlyOverdue(false);
+    }
+    if (parsed.drawerId) setDrawerId(parsed.drawerId);
+    if (parsed.hasTransient) {
+      setParams(
+        (p) => {
+          const next = new URLSearchParams(p);
+          next.delete('tab');
+          next.delete('id');
+          return next;
+        },
+        { replace: true },
+      );
+    }
+  }, [params, setParams]);
 
   const all = useMemo(() => debtInfos(b.data, today), [b, today]);
 

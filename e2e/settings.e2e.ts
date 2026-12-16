@@ -75,14 +75,14 @@ test('Preferensi dan navigasi mempertahankan pilihan setelah berpindah tab', asy
   await openSettings(page, 1280, '#preferensi');
   const tab = (name: string) => page.getByRole('tab', { name, exact: true });
   const privacy = page.getByRole('switch', { name: 'Sembunyikan nominal' });
-  await tab('Akuntan').click();
+  await tab('Minggu').click();
   await privacy.click();
   await tab('Navigasi').click();
   const landing = page.getByRole('button', { name: 'Halaman pembuka' });
   await landing.click();
   await page.getByRole('option', { name: 'Transaksi', exact: true }).click();
   await tab('Preferensi').click();
-  await expect(tab('Akuntan')).toHaveAttribute('aria-selected', 'true');
+  await expect(tab('Minggu')).toHaveAttribute('aria-selected', 'true');
   await expect(privacy).toBeChecked();
   await tab('Navigasi').click();
   await expect(landing).toHaveText('Transaksi');

@@ -185,6 +185,7 @@ export function JournalModal({
       open={open}
       onClose={onClose}
       size="lg"
+      className="jm-modal"
       title={editing ? 'Ubah Jurnal' : 'Jurnal Umum Baru'}
       subtitle={editing ? editing.ref : 'Posting jurnal manual dengan debit dan kredit seimbang'}
       headerExtra={editing && !lockedEdit ? <Button variant="danger-ghost" size="sm" icon={Trash2} onClick={remove}>Hapus</Button> : null}
@@ -211,12 +212,12 @@ export function JournalModal({
           <Field label="Keterangan" className="grow">
             <TextInput value={description} onChange={(v) => patchForm({ description: v })} placeholder="mis. Penyesuaian beban dibayar di muka" data-field />
           </Field>
-          <label className="jm-adj">
-            <Switch checked={adjusting} onChange={(v) => patchForm({ adjusting: v })} label="Jurnal penyesuaian" />
-            <span>
-              <strong>Penyesuaian</strong>
-              <span className="muted">Masuk kolom penyesuaian neraca lajur</span>
+          <label className="form-toggle-card jm-adj">
+            <span className="form-toggle-copy">
+              <span className="form-toggle-title">Jurnal penyesuaian</span>
+              <span className="form-toggle-desc">Masuk kolom penyesuaian neraca lajur</span>
             </span>
+            <Switch checked={adjusting} onChange={(v) => patchForm({ adjusting: v })} label="Jurnal penyesuaian" />
           </label>
         </div>
 
@@ -224,8 +225,8 @@ export function JournalModal({
           <div className="jl-head">
             <span>Akun</span>
             <span>Memo</span>
-            <span className="r">Debit</span>
-            <span className="r">Kredit</span>
+            <span className="r">Debit (Rp)</span>
+            <span className="r">Kredit (Rp)</span>
             <span />
           </div>
           <AnimatePresence initial={false}>
@@ -250,10 +251,10 @@ export function JournalModal({
                 </div>
                 <TextInput wrapClassName="jl-memo" value={l.memo ?? ''} onChange={(v) => update(l.key, { memo: v })} placeholder="Memo" aria-label="Memo baris" data-field />
                 <div className="jl-debit">
-                  <AmountInput variant="inline" value={l.debit || null} onChange={(v) => update(l.key, { debit: v ?? 0 })} ariaLabel="Debit" />
+                  <AmountInput variant="inline" prefix="" value={l.debit || null} onChange={(v) => update(l.key, { debit: v ?? 0 })} ariaLabel="Debit" />
                 </div>
                 <div className="jl-credit">
-                  <AmountInput variant="inline" value={l.credit || null} onChange={(v) => update(l.key, { credit: v ?? 0 })} ariaLabel="Kredit" />
+                  <AmountInput variant="inline" prefix="" value={l.credit || null} onChange={(v) => update(l.key, { credit: v ?? 0 })} ariaLabel="Kredit" />
                 </div>
                 <button
                   type="button"
@@ -268,7 +269,7 @@ export function JournalModal({
             ))}
           </AnimatePresence>
           <div className="jl-foot">
-            <div className="row gap-2">
+            <div className="row gap-2 jl-foot-actions">
               <Button size="sm" variant="ghost" icon={Plus} onClick={() => addLine()}>
                 Tambah baris
               </Button>
@@ -278,8 +279,8 @@ export function JournalModal({
                 </Button>
               )}
             </div>
-            <span className="r num strong jl-tot-d">{formatMoney(totals.d, { symbol: false })}</span>
-            <span className="r num strong jl-tot-c">{formatMoney(totals.c, { symbol: false })}</span>
+            <span className="r num strong money-val jl-tot-d">{formatMoney(totals.d, { symbol: false })}</span>
+            <span className="r num strong money-val jl-tot-c">{formatMoney(totals.c, { symbol: false })}</span>
             <span className="jl-foot-pad" />
           </div>
         </div>

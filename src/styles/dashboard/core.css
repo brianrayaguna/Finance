@@ -1,5 +1,5 @@
 @layer pages {
-/* ═══════════ Dasbor Monarch (2-Kolom Masonry Independen) ═══════════ */
+/* ═══════════ Dasbor (Grid 12-Kolom Berurutan DOM) ═══════════ */
 
 .dash {
   container: dash / inline-size;
@@ -8,65 +8,83 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-4);
-  min-height: 60px;
-  margin: 0 0 4px;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-4);
+  min-height: 48px;
+  margin: 0 0 8px;
 }
 .dash-greeting {
-  font-size: 1.125rem;
-  font-weight: 650;
-  letter-spacing: -0.02em;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  letter-spacing: -0.018em;
   line-height: 1.3;
   color: var(--text);
+  text-wrap: balance;
 }
 .mn-customize-btn {
-  min-height: 34px;
-  padding: 0 12px;
+  min-height: 32px;
+  padding: 0 11px;
+  font-size: var(--fs-xs);
+  font-weight: 550;
   background: var(--surface);
   border-color: var(--line-2);
   color: var(--text-2);
 }
-.mn-customize-btn:hover {
-  background: var(--surface-2);
-  color: var(--text);
+@media (hover: hover) and (pointer: fine) {
+  .mn-customize-btn:hover {
+    background: var(--surface-2);
+    color: var(--text);
+  }
 }
 @media (width < 600px) {
   .dash-header {
+    min-height: 0;
+    margin: 0;
+  }
+  .dash-greeting {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+  .mn-customize-btn {
     display: none;
   }
 }
 
-.dash-empty-wrap {
+.dash-empty-wrap,
+.dash-stack {
   display: flex;
   flex-direction: column;
   gap: var(--space-6);
 }
 .dash-grid {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-6);
-}
-.dash-wide {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
   gap: var(--space-6);
+  align-items: stretch;
 }
-.dash-masonry {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-6);
-  align-items: start;
-}
-@container dash (width < 820px) {
-  .dash-masonry {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-.dash-col {
+.w-body {
+  height: 100%;
   display: flex;
   flex-direction: column;
-  gap: var(--space-6);
-  min-width: 0;
+}
+.w-body > .w-card,
+.w-body > .kpi-grid {
+  flex: 1;
+}
+@container dash (width < 820px) {
+  .dash-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dash-grid > .w {
+    grid-column: 1 / -1;
+  }
 }
 
 .w {
@@ -75,46 +93,80 @@
   position: relative;
   min-width: 0;
   container-type: inline-size;
+  contain: layout style;
   border-radius: var(--radius-md);
+}
+.dash-grid > .w:nth-child(n + 5) {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 320px;
+}
+@supports not (content-visibility: auto) {
+  .dash-grid > .w:nth-child(n + 5) {
+    contain: layout style paint;
+  }
 }
 .w-grip-btn {
   position: absolute;
-  top: 18px;
+  top: 15px;
   left: 3px;
   z-index: 3;
   display: grid;
   place-items: center;
-  width: 18px;
-  min-height: 22px;
+  min-width: 24px;
+  min-height: 24px;
   border-radius: var(--radius-xs);
   color: var(--text-4);
   opacity: 0;
-  transition: opacity var(--dur-1), color var(--dur-1), background var(--dur-1);
+  transition: opacity var(--dur-1), color var(--dur-1), background-color var(--dur-1);
 }
 .w-grip-btn .fi {
   font-size: 0.78rem;
 }
 .w:hover > .w-grip-btn,
+.w:focus-within > .w-grip-btn,
 .w-grip-btn:focus-visible {
   opacity: 1;
 }
-.w-grip-btn:hover {
-  color: var(--text-2);
-  background: var(--fill);
+@media (hover: hover) and (pointer: fine) {
+  .w-grip-btn:hover {
+    color: var(--text-2);
+    background: var(--fill);
+  }
 }
 @media (hover: none), (width < 600px) {
   .w-grip-btn {
     display: none;
   }
 }
+
+/* ───────── Kartu Widget Terpadu ───────── */
 .w-card {
   display: flex;
   flex-direction: column;
+  overflow: clip;
+}
+.w-card > .card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  min-height: 48px;
+  padding: 15px 20px 6px;
 }
 .w-card > .card-body {
   flex: 1;
+  padding: 8px 20px 18px;
 }
-
+.w-card > .card-body.is-flush {
+  padding: 4px 0 6px;
+}
+.card-head-lead {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
 .card-head-main.is-inline {
   display: flex;
   align-items: baseline;
@@ -125,8 +177,33 @@
 .card-head-main.is-inline .card-sub {
   margin-top: 0;
 }
+.card-title-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  max-width: 100%;
+  border-radius: var(--radius-xs);
+  transition: color var(--dur-1) var(--ease), opacity var(--dur-1) var(--ease);
+}
+@media (hover: hover) and (pointer: fine) {
+  .card-title-link:hover {
+    color: var(--accent-ink);
+  }
+}
+.card-title-link:active {
+  opacity: 0.78;
+}
+.w-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.chart-fig {
+  margin: 0;
+  min-width: 0;
+}
 
-/* ───────── Indikator utama (Mode Akuntan 4-KPI Monarch) ───────── */
+/* ───────── Indikator utama (4-KPI lebar penuh) ───────── */
 .kpi-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -171,6 +248,10 @@
     display: none;
   }
 }
+.kpi-head {
+  margin: 0;
+  font-size: inherit;
+}
 .kpi .kpi-label {
   font-size: 0.6875rem;
   font-weight: 650;
@@ -178,9 +259,54 @@
   text-transform: uppercase;
   color: var(--text-3);
 }
+.kpi-clickable {
+  transition: border-color var(--dur-1) var(--ease), box-shadow var(--dur-2) var(--ease),
+    transform var(--dur-1) var(--ease-out), background-color var(--dur-3) var(--ease);
+}
+.kpi-clickable .kpi-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: var(--space-2);
+}
+.kpi-chev {
+  font-size: var(--icon-xs);
+  color: var(--text-4);
+  flex: none;
+  transition: transform var(--dur-2) var(--ease-out), color var(--dur-1) var(--ease);
+}
+.kpi-clickable .stretch-trigger:focus-visible {
+  box-shadow: none;
+  outline: none;
+}
+.kpi-clickable:has(.stretch-trigger:focus-visible) {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .kpi-clickable:has(.stretch-trigger:hover) {
+    border-color: var(--line-strong);
+    box-shadow: var(--shadow-md);
+  }
+  .kpi-clickable:has(.stretch-trigger:hover) .kpi-label,
+  .kpi-clickable:has(.stretch-trigger:hover) .kpi-chev {
+    color: var(--text);
+  }
+  .kpi-clickable:has(.stretch-trigger:hover) .kpi-chev {
+    transform: translateX(2px);
+  }
+}
+.kpi-clickable:has(.stretch-trigger:active) {
+  transform: scale(0.985);
+}
 .kpi-note {
   font-size: var(--fs-sm);
   color: var(--text-3);
+}
+.kpi-cta {
+  color: var(--teal);
+  font-weight: 600;
 }
 .kpi-sub {
   margin-top: 2px;
@@ -235,14 +361,6 @@
   color: var(--text-3);
   white-space: nowrap;
 }
-.kpi-note.link {
-  color: var(--teal);
-  font-weight: 600;
-}
-.kpi-note.link:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
 .kpi-budget {
   display: flex;
   flex-direction: column;
@@ -250,12 +368,16 @@
   width: 100%;
 }
 
-/* ───────── Modal Sesuaikan Dasbor (ala Monarch 2-kolom) ───────── */
+/* ───────── Modal Sesuaikan Dasbor ───────── */
 .cz-modal {
   display: flex;
   flex-direction: column;
   gap: var(--space-6);
   padding-top: var(--space-2);
+}
+.cz-section {
+  display: flex;
+  flex-direction: column;
 }
 .cz-presets-bar {
   display: flex;
@@ -285,11 +407,16 @@
   font-size: var(--fs-sm);
   font-weight: 600;
   color: var(--text-2);
-  transition: background var(--dur-1), color var(--dur-1), border-color var(--dur-1);
+  transition: background-color var(--dur-1), color var(--dur-1), border-color var(--dur-1), transform var(--dur-1) var(--ease-out);
 }
-.cz-preset-pill:hover {
-  background: var(--surface-3);
-  color: var(--text);
+@media (hover: hover) and (pointer: fine) {
+  .cz-preset-pill:hover {
+    background: var(--surface-3);
+    color: var(--text);
+  }
+}
+.cz-preset-pill:active {
+  transform: scale(0.97);
 }
 .cz-grid {
   display: grid;
@@ -307,7 +434,7 @@
   border-radius: var(--radius);
   background: var(--surface-2);
   border: 1px solid var(--line);
-  transition: border-color var(--dur-1), background-color var(--dur-1);
+  transition: border-color var(--dur-1), background-color var(--dur-1), box-shadow var(--dur-1);
 }
 .cz-item.is-on {
   background: var(--surface);
@@ -316,6 +443,15 @@
 .cz-item.is-open {
   grid-column: 1 / -1;
 }
+.cz-item.is-dragging {
+  border-color: var(--accent);
+  box-shadow: var(--shadow-md);
+  opacity: 0.92;
+}
+body.dragging-dash {
+  cursor: grabbing;
+  user-select: none;
+}
 .cz-item-main {
   display: flex;
   align-items: center;
@@ -323,12 +459,29 @@
   min-height: 48px;
   padding: var(--space-3) var(--space-5);
 }
-.cz-grip {
-  display: inline-flex;
+.cz-grip,
+.cz-item-ico {
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  min-height: 24px;
   color: var(--text-4);
   flex: none;
 }
-.cz-grip .fi {
+.cz-grip.is-draggable {
+  cursor: grab;
+  touch-action: none;
+  border-radius: var(--radius-xs);
+  transition: color var(--dur-1), background-color var(--dur-1);
+}
+@media (hover: hover) and (pointer: fine) {
+  .cz-grip.is-draggable:hover {
+    color: var(--text-2);
+    background: var(--fill);
+  }
+}
+.cz-grip .fi,
+.cz-item-ico .fi {
   font-size: var(--icon-xs);
 }
 .cz-item-text {
@@ -359,15 +512,23 @@
   min-height: 26px;
   border-radius: var(--radius-xs);
   color: var(--text-3);
-  transition: background var(--dur-1), color var(--dur-1);
+  transition: background-color var(--dur-1), color var(--dur-1), transform var(--dur-1) var(--ease-out);
 }
 .cz-mini-btn .fi {
   font-size: var(--icon-xs);
 }
-.cz-mini-btn:hover:not(:disabled),
+@media (hover: hover) and (pointer: fine) {
+  .cz-mini-btn:hover:not(:disabled) {
+    background: var(--fill-2);
+    color: var(--text);
+  }
+}
 .cz-mini-btn.active {
   background: var(--fill-2);
   color: var(--text);
+}
+.cz-mini-btn:active:not(:disabled) {
+  transform: scale(0.92);
 }
 .cz-mini-btn:disabled {
   opacity: 0.3;

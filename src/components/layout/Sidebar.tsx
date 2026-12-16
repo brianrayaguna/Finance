@@ -1,31 +1,35 @@
-import { useMemo, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, m as motion } from 'framer-motion';
 import { useTransformFrom } from '../../lib/motion';
 import {
+  Bell,
   ChevronDown,
+  CircleCheck,
   CircleHelp,
   Download,
   Eye,
   EyeOff,
+  Monitor,
   Moon,
   PanelLeft,
   Plus,
   Search,
   Settings as SettingsIcon,
-  SlidersHorizontal,
   Sparkles,
   Sun,
+  User,
   X,
 } from '../../lib/glyphs';
-import { buildNav, SIMPLE_HIDDEN, type NavItem } from '../../app/nav';
+import { buildNav, BOOKKEEPING_ROUTES, type NavItem } from '../../app/nav';
 import { downloadBackup } from '../../app/backup';
 import { sidebarRail } from '../../app/breakpoints';
 import { useScrollEdges, useWindowClass } from '../../hooks/useApp';
-import { useReminders } from '../../hooks/useReminders';
+import { useReminders, type Reminder } from '../../hooks/useReminders';
 import { useData } from '../../store/data';
-import { usePrefs, useUI } from '../../store/ui';
-import { Menu, type MenuItem } from '../ui/Popover';
+import { markReminderRead, usePrefs, useUI } from '../../store/ui';
+import { Menu, Popover, type MenuItem } from '../ui/Popover';
+import { IconTile } from '../ui/primitives';
 import { SlidePill } from '../ui/SlidePill';
 import { Tooltip } from '../ui/Tooltip';
 import { LogoMark } from '../brand/Logo';
@@ -101,18 +105,120 @@ function initialsOf(name?: string) {
   return parts.length >= 2 ? `${parts[0][0]}${parts[1][0]}`.toUpperCase() : clean.slice(0, 2).toUpperCase();
 }
 
+function NotificationsTrigger({
+  items,
+  unreadIds,
+  onNavigate,
+}: {
+  items: Reminder[];
+  unreadIds: ReadonlySet<string>;
+  onNavigate: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const btnRef = useRef<HTMLButtonElement>(null);
+  const nav = useNavigate();
+  const unreadCount = unreadIds.size;
+
+  const markAllRead = () => {
+    for (const r of items) markReminderRead(r.id);
+  };
+
+  const openReminder = (r: Reminder) => {
+    markReminderRead(r.id);
+    setOpen(false);
+    onNavigate();
+    nav(r.to);
+  };
+
+  return (
+    <>
+      <Tooltip label={unreadCount > 0 ? `Notifikasi (${unreadCount} belum dibaca)` : 'Notifikasi'} side="bottom">
+        <button
+          ref={btnRef}
+          type="button"
+          className={`sb-icon sb-notif-btn${open ? ' on' : ''}`}
+          aria-expanded={open}
+          aria-haspopup="dialog"
+          aria-label={unreadCount > 0 ? `Notifikasi, ${unreadCount} belum dibaca` : 'Notifikasi'}
+          onClick={() => setOpen((v) => !v)}
+        >
+          <Bell aria-hidden />
+          {unreadCount > 0 && <span className="sb-notif-dot" aria-hidden />}
+        </button>
+      </Tooltip>
+
+      <Popover
+        open={open}
+        onClose={() => setOpen(false)}
+        anchor={btnRef}
+        placement="bottom-start"
+        minWidth={308}
+        className="rem-pop"
+        ariaLabel="Notifikasi"
+      >
+        <div className="rem-head">
+          <div className="rem-head-title">
+            <strong>Notifikasi</strong>
+            {unreadCount > 0 && <span className="rem-count">{unreadCount}</span>}
+          </div>
+          {unreadCount > 0 && (
+            <button type="button" className="rem-mark-all" onClick={markAllRead}>
+              Tandai dibaca
+            </button>
+          )}
+        </div>
+
+        {items.length === 0 ? (
+          <div className="rem-empty">
+            <CircleCheck aria-hidden />
+            <strong>Tidak ada notifikasi</strong>
+            <p>Tagihan, anggaran, dan kesehatan buku terpantau aman.</p>
+          </div>
+        ) : (
+          <ul className="rem-list" role="list">
+            {items.map((r) => {
+              const unread = unreadIds.has(r.id);
+              const color = r.tone === 'neg' ? 'var(--neg)' : 'var(--warn)';
+              return (
+                <li key={r.id}>
+                  <button
+                    type="button"
+                    className={`rem-item${unread ? ' is-unread' : ''}`}
+                    onClick={() => openReminder(r)}
+                  >
+                    <IconTile icon={r.icon} color={color} size="xs" />
+                    <span className="rem-item-body">
+                      <span className="rem-item-title">{r.title}</span>
+                      <span className="rem-item-meta">
+                        <span className="money-val">{r.detail}</span>
+                        {r.when && <span className={`rem-item-when ${r.tone}`}>{r.when}</span>}
+                      </span>
+                    </span>
+                    {unread && <span className="rem-unread-dot" aria-hidden />}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </Popover>
+    </>
+  );
+}
+
 function ProfilePopoverTrigger({ collapsed, onNavigate }: { collapsed: boolean; onNavigate: () => void }) {
   const profile = useData((s) => s.data.profile);
   const theme = usePrefs((s) => s.theme);
-  const mode = usePrefs((s) => s.mode);
   const hideAmounts = usePrefs((s) => s.hideAmounts);
   const setPrefs = usePrefs.getState().set;
   const nav = useNavigate();
 
   const displayName = profile.name?.trim() || profile.entityName?.trim() || 'Keuangan Pribadi';
+  const subLabel = profile.name?.trim() && profile.entityName?.trim() ? `${profile.entityName.trim()} · Profil` : 'Kelola profil';
   const isDark =
     theme === 'dark' ||
     (theme === 'system' && typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches);
+  const themeLabel = theme === 'system' ? 'Sistem' : theme === 'dark' ? 'Gelap' : 'Terang';
 
   const go = (to: string) => {
     onNavigate();
@@ -121,29 +227,62 @@ function ProfilePopoverTrigger({ collapsed, onNavigate }: { collapsed: boolean; 
 
   const items: MenuItem[] = [
     {
-      label: isDark ? 'Mode terang' : 'Mode gelap',
-      icon: isDark ? Sun : Moon,
-      onSelect: () => setPrefs({ theme: isDark ? 'light' : 'dark' }),
+      label: displayName,
+      sub: subLabel,
+      icon: User,
+      onSelect: () => go('/pengaturan/profil'),
+    },
+    { separator: true },
+    {
+      label: 'Tema',
+      hint: themeLabel,
+      icon: isDark ? Moon : Sun,
+      submenu: [
+        {
+          label: 'Ikuti sistem',
+          icon: Monitor,
+          role: 'radio',
+          checked: theme === 'system',
+          keepOpen: true,
+          onSelect: () => setPrefs({ theme: 'system' }),
+        },
+        {
+          label: 'Terang',
+          icon: Sun,
+          role: 'radio',
+          checked: theme === 'light',
+          keepOpen: true,
+          onSelect: () => setPrefs({ theme: 'light' }),
+        },
+        {
+          label: 'Gelap',
+          icon: Moon,
+          role: 'radio',
+          checked: theme === 'dark',
+          keepOpen: true,
+          onSelect: () => setPrefs({ theme: 'dark' }),
+        },
+      ],
     },
     {
-      label: mode === 'simple' ? 'Beralih ke Mode Akuntan' : 'Beralih ke Mode Sederhana',
-      icon: SlidersHorizontal,
-      onSelect: () => setPrefs({ mode: mode === 'simple' ? 'accountant' : 'simple' }),
-    },
-    {
-      label: hideAmounts ? 'Tampilkan nominal' : 'Sembunyikan nominal',
-      icon: hideAmounts ? Eye : EyeOff,
+      label: 'Sembunyikan nominal',
+      icon: hideAmounts ? EyeOff : Eye,
+      role: 'checkbox',
+      checked: hideAmounts,
+      keepOpen: true,
       onSelect: () => setPrefs({ hideAmounts: !hideAmounts }),
     },
-    { label: 'Cadangkan data', icon: Download, onSelect: () => void downloadBackup() },
     { separator: true },
+    { label: 'Cadangkan data', icon: Download, onSelect: () => void downloadBackup() },
     { label: 'Pengaturan', icon: SettingsIcon, onSelect: () => go('/pengaturan') },
   ];
 
   return (
     <Menu
-      placement="top-start"
-      minWidth={228}
+      placement={collapsed ? 'right-start' : 'top-start'}
+      minWidth={collapsed ? 216 : 184}
+      className="sb-prof-menu"
+      ariaLabel={`Menu profil ${displayName}`}
       items={items}
       trigger={(p) => (
         <Tooltip label={displayName} side="right" disabled={!collapsed}>
@@ -163,7 +302,6 @@ function ProfilePopoverTrigger({ collapsed, onNavigate }: { collapsed: boolean; 
 export function Sidebar() {
   const collapsedPref = usePrefs((s) => s.sidebarCollapsed);
   const navPrefs = usePrefs((s) => s.nav);
-  const mode = usePrefs((s) => s.mode);
   const onboardingDismissed = usePrefs((s) => s.onboardingDismissed);
   const { set: setPrefs, setNav } = usePrefs.getState();
 
@@ -175,13 +313,14 @@ export function Sidebar() {
   const collapsed = sidebarRail(windowClass, collapsedPref, mobileNav);
   const { pathname } = useLocation();
   const nav = useNavigate();
-  const { dueCount, budgetOver } = useReminders();
+  const { items: reminderItems, unreadItems, dueCount, budgetOver } = useReminders();
+  const unreadReminderIds = useMemo(() => new Set(unreadItems.map((r) => r.id)), [unreadItems]);
   const scrollRef = useScrollEdges('y');
 
   const folded = useMemo(() => new Set(navPrefs.folded), [navPrefs.folded]);
 
   const { primaryItems, accountingItems } = useMemo(() => {
-    const model = buildNav(navPrefs, mode);
+    const model = buildNav(navPrefs);
     const seen = new Set<string>();
     const all: NavItem[] = [];
     for (const it of model.favorites) {
@@ -201,11 +340,11 @@ export function Sidebar() {
     const primary: NavItem[] = [];
     const accounting: NavItem[] = [];
     for (const it of all) {
-      if (SIMPLE_HIDDEN.includes(it.to)) accounting.push(it);
+      if (BOOKKEEPING_ROUTES.includes(it.to)) accounting.push(it);
       else primary.push(it);
     }
     return { primaryItems: primary, accountingItems: accounting };
-  }, [navPrefs, mode]);
+  }, [navPrefs]);
 
   const toggleHeader = (fromKeyboard: boolean) => {
     if (drawer) return setMobileNav(!mobileNav);
@@ -259,7 +398,7 @@ export function Sidebar() {
               <LogoMark size={26} />
             </Link>
             <div className="sb-top-right">
-              <Tooltip label="Cari (⌘K)" side="bottom">
+              <Tooltip label="Cari" side="bottom">
                 <button
                   type="button"
                   className="sb-icon"
@@ -272,19 +411,7 @@ export function Sidebar() {
                   <Search aria-hidden />
                 </button>
               </Tooltip>
-              <Tooltip label="Tambah transaksi (N)" side="bottom">
-                <button
-                  type="button"
-                  className="sb-icon"
-                  onClick={() => {
-                    closeMobile();
-                    openTx();
-                  }}
-                  aria-label="Tambah transaksi"
-                >
-                  <Plus aria-hidden />
-                </button>
-              </Tooltip>
+              <NotificationsTrigger items={reminderItems} unreadIds={unreadReminderIds} onNavigate={closeMobile} />
               <Tooltip label="Pengaturan" side="bottom">
                 <button
                   type="button"
@@ -330,34 +457,49 @@ export function Sidebar() {
           </ul>
         </nav>
 
-        {!collapsed && mode === 'accountant' && accountingItems.length > 0 && (
+        {accountingItems.length > 0 && (
           <div className="sb-acct-nav">
-            <section className="sb-group">
-              <button
-                type="button"
-                className="sb-group-btn"
-                onClick={() => toggleFold('lg-akuntansi')}
-                aria-expanded={!accountingFolded}
-                aria-controls="sb-grp-lg-akuntansi"
-              >
-                <ChevronDown className="sb-caret" aria-hidden />
-                <span>Pembukuan</span>
-              </button>
-              <FoldBody open={!accountingFolded} id="lg-akuntansi">
-                <ul className="sb-list sb-sub-list">
-                  {accountingItems.map((it) => (
-                    <NavRow
-                      key={it.to}
-                      it={it}
-                      active={isActive(it.to)}
-                      badge={badgeFor(it.to)}
-                      collapsed={false}
-                      onNavigate={closeMobile}
-                    />
-                  ))}
-                </ul>
-              </FoldBody>
-            </section>
+            {collapsed ? (
+              <ul className="sb-list" aria-label="Pembukuan">
+                {accountingItems.map((it) => (
+                  <NavRow
+                    key={it.to}
+                    it={it}
+                    active={isActive(it.to)}
+                    badge={badgeFor(it.to)}
+                    collapsed
+                    onNavigate={closeMobile}
+                  />
+                ))}
+              </ul>
+            ) : (
+              <section className="sb-group">
+                <button
+                  type="button"
+                  className="sb-group-btn"
+                  onClick={() => toggleFold('lg-akuntansi')}
+                  aria-expanded={!accountingFolded}
+                  aria-controls="sb-grp-lg-akuntansi"
+                >
+                  <ChevronDown className="sb-caret" aria-hidden />
+                  <span>Pembukuan</span>
+                </button>
+                <FoldBody open={!accountingFolded} id="lg-akuntansi">
+                  <ul className="sb-list sb-sub-list">
+                    {accountingItems.map((it) => (
+                      <NavRow
+                        key={it.to}
+                        it={it}
+                        active={isActive(it.to)}
+                        badge={badgeFor(it.to)}
+                        collapsed={false}
+                        onNavigate={closeMobile}
+                      />
+                    ))}
+                  </ul>
+                </FoldBody>
+              </section>
+            )}
           </div>
         )}
       </section>

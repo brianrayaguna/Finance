@@ -176,6 +176,8 @@ export function StockItemModal({
   const [tried, setTried] = useState(false);
   const nameErr = !name.trim() ? 'Nama wajib' : null;
   const m = stockMarginPct(cost ?? undefined, sell ?? undefined);
+  const unitDisplay = unitSel === UNIT_OTHER ? unitCustom.trim() || 'unit' : unitSel;
+  const grossProfit = cost != null && sell != null ? round2(sell - cost) : null;
 
   const submit = () => {
     setTried(true);
@@ -216,66 +218,105 @@ export function StockItemModal({
       submitLabel={editing ? 'Simpan' : 'Tambahkan barang'}
       footerLeft={m !== null ? <span className="hint">Margin {m.toFixed(0)}%</span> : undefined}
     >
-      <div className="tx-grid mt-1">
-        <Field label="Nama barang" error={tried && nameErr} className="span-2">
-          <TextInput value={name} onChange={setName} autoFocus placeholder="mis. Teh botol 350 ml" data-field invalid={tried && !!nameErr} />
-        </Field>
-        <Field label="SKU" optional>
-          <TextInput value={sku} onChange={setSku} placeholder="Kode unik" data-field />
-        </Field>
-        <Field label="Barcode" optional>
-          <TextInput value={barcode} onChange={setBarcode} placeholder="Terpisah dari SKU" data-field />
-        </Field>
-        <Field label="Satuan">
-          <Select value={unitSel} onChange={setUnitSel} options={UNIT_OPTIONS} />
-        </Field>
-        {unitSel === UNIT_OTHER && (
-          <Field label="Satuan kustom">
-            <TextInput value={unitCustom} onChange={setUnitCustom} placeholder="mis. roll" data-field />
-          </Field>
-        )}
-        <Field label="Merek" optional className={unitSel === UNIT_OTHER ? 'span-2' : undefined}>
-          <TextInput value={brand} onChange={setBrand} placeholder="Opsional" data-field />
-        </Field>
-        <Field label="Kategori" optional className="span-2">
-          <div className="row items-stretch">
-            <div className="grow">
-              <Select
-                value={categoryId}
-                onChange={setCategoryId}
-                options={[
-                  { value: '', label: 'Tanpa kategori' },
-                  ...cats.map((c) => ({ value: c.id, label: c.name, icon: c.icon, color: c.color })),
-                ]}
-              />
+      <div className="form-sections mt-1">
+        <section className="form-section" aria-label="Identitas barang">
+          <div className="form-sec-head">
+            <h3 className="form-sec-title">Identitas barang</h3>
+          </div>
+          <div className="tx-grid">
+            <Field label="Nama barang" error={tried && nameErr} className="span-2">
+              <TextInput value={name} onChange={setName} autoFocus placeholder="mis. Teh botol 350 ml" data-field invalid={tried && !!nameErr} />
+            </Field>
+            <Field label="SKU" optional>
+              <TextInput value={sku} onChange={setSku} placeholder="Kode unik" data-field />
+            </Field>
+            <Field label="Barcode" optional>
+              <TextInput value={barcode} onChange={setBarcode} placeholder="Terpisah dari SKU" data-field />
+            </Field>
+            <Field label="Satuan">
+              <Select value={unitSel} onChange={setUnitSel} options={UNIT_OPTIONS} />
+            </Field>
+            {unitSel === UNIT_OTHER ? (
+              <Field label="Satuan kustom">
+                <TextInput value={unitCustom} onChange={setUnitCustom} placeholder="mis. roll" data-field />
+              </Field>
+            ) : (
+              <Field label="Merek" optional>
+                <TextInput value={brand} onChange={setBrand} placeholder="Opsional" data-field />
+              </Field>
+            )}
+            {unitSel === UNIT_OTHER && (
+              <Field label="Merek" optional className="span-2">
+                <TextInput value={brand} onChange={setBrand} placeholder="Opsional" data-field />
+              </Field>
+            )}
+            <Field label="Kategori" optional className="span-2">
+              <div className="row gap-2 items-stretch">
+                <div className="grow">
+                  <Select
+                    value={categoryId}
+                    onChange={setCategoryId}
+                    options={[
+                      { value: '', label: 'Tanpa kategori' },
+                      ...cats.map((c) => ({ value: c.id, label: c.name, icon: c.icon, color: c.color })),
+                    ]}
+                  />
+                </div>
+                <Button type="button" onClick={onManageCategories}>
+                  Kelola
+                </Button>
+              </div>
+            </Field>
+          </div>
+        </section>
+
+        <section className="form-section" aria-label="Harga dan margin">
+          <div className="form-sec-head">
+            <h3 className="form-sec-title">Harga</h3>
+            {m !== null && <span className="form-sec-meta num">Margin {m.toFixed(0)}%</span>}
+          </div>
+          <div className="tx-grid">
+            <Field label="Harga beli (modal)" optional>
+              <AmountInput variant="inline" value={cost} onChange={setCost} />
+            </Field>
+            <Field label="Harga jual" optional>
+              <AmountInput variant="inline" value={sell} onChange={setSell} />
+            </Field>
+          </div>
+          {grossProfit !== null && m !== null && (
+            <div className="form-preview-strip">
+              <span className="fp-label">Laba kotor per {unitDisplay}</span>
+              <span className={`fp-val num money-val${grossProfit > 0 ? ' pos' : grossProfit < 0 ? ' neg' : ''}`}>
+                {formatMoney(grossProfit, { sign: 'always' })}
+                <span className="fp-sub">({m.toFixed(1)}%)</span>
+              </span>
             </div>
-            <Button type="button" onClick={onManageCategories}>
-              Kelola
-            </Button>
+          )}
+        </section>
+
+        <section className="form-section" aria-label="Stok dan pelacakan">
+          <div className="form-sec-head">
+            <h3 className="form-sec-title">Stok &amp; pelacakan</h3>
           </div>
-        </Field>
-        <Field label="Harga beli (modal)" optional>
-          <AmountInput variant="inline" value={cost} onChange={setCost} />
-        </Field>
-        <Field label="Harga jual" optional>
-          <AmountInput variant="inline" value={sell} onChange={setSell} />
-        </Field>
-        <Field label="Stok minimum" optional>
-          <TextInput value={minQty} onChange={setMinQty} inputMode="decimal" data-field className="num" />
-        </Field>
-        <Field label="Jumlah pesan ulang" optional>
-          <TextInput value={reorderQty} onChange={setReorderQty} inputMode="decimal" placeholder="0" data-field className="num" />
-        </Field>
-        <div className="stock-switch-row span-2">
-          <div className="grow">
-            <div className="field-label">Lacak batch / kedaluwarsa</div>
-            <div className="field-hint">Aktifkan bila barang punya nomor lot atau tanggal kedaluwarsa.</div>
+          <div className="tx-grid">
+            <Field label="Stok minimum" optional>
+              <TextInput value={minQty} onChange={setMinQty} inputMode="decimal" data-field className="num" suffix={unitDisplay} />
+            </Field>
+            <Field label="Jumlah pesan ulang" optional>
+              <TextInput value={reorderQty} onChange={setReorderQty} inputMode="decimal" placeholder="0" data-field className="num" suffix={unitDisplay} />
+            </Field>
           </div>
-          <Switch checked={trackBatch} onChange={setTrackBatch} label="Lacak batch" />
-        </div>
-        <Field label="Keterangan" optional className="span-2">
-          <TextArea value={description} onChange={setDescription} rows={2} placeholder="Opsional" />
-        </Field>
+          <label className="form-toggle-card">
+            <span className="form-toggle-copy">
+              <span className="form-toggle-title">Lacak batch / kedaluwarsa</span>
+              <span className="form-toggle-desc">Aktifkan bila barang punya nomor lot atau tanggal kedaluwarsa.</span>
+            </span>
+            <Switch checked={trackBatch} onChange={setTrackBatch} label="Lacak batch" />
+          </label>
+          <Field label="Keterangan" optional>
+            <TextArea value={description} onChange={setDescription} rows={2} placeholder="Catatan spesifikasi atau pemasok…" />
+          </Field>
+        </section>
       </div>
     </Modal>
   );

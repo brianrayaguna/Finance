@@ -53,10 +53,9 @@ export default function Ledger() {
   const fmtAmt = (v: number) => (v ? formatMoney(v, { symbol: false }) : '');
 
   return (
-    <div>
+    <div className="pbk-page">
       <PageHeader
         title="Buku Besar"
-        subtitle="Mutasi dan saldo berjalan setiap akun"
         toolbar={<PeriodPicker value={period} onChange={setPeriod} fyStartMonth={b.fyStartMonth} />}
         primaryAction={{
           label: 'Ekspor',
@@ -119,8 +118,8 @@ export default function Ledger() {
                   { label: 'Mutasi kredit', value: view.totalCredit },
                   { label: 'Saldo akhir', value: view.closing, strong: true },
                 ].map((s) => (
-                  <div key={s.label}>
-                    <span>{s.label}</span>
+                  <div key={s.label} className="lm-stat-tile">
+                    <span className="lm-stat-lbl">{s.label}</span>
                     <Money value={s.value} className={s.strong ? 'strong' : undefined} />
                   </div>
                 ))}
@@ -140,7 +139,7 @@ export default function Ledger() {
                     <tr className="lg-open">
                       <td>{formatDate(resolveBounds(period, view.rows, today).from)}</td>
                       <td colSpan={3}>
-                        <em>Saldo awal periode</em>
+                        <Badge>Saldo awal periode</Badge>
                       </td>
                       <td className="r num money-val">{formatMoney(view.opening, { symbol: false })}</td>
                     </tr>

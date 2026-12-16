@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import {
   ChevronDown,
   ChevronLeft,
@@ -26,6 +26,7 @@ import {
 } from '../accounting/budgets';
 import type { BudgetScope } from '../accounting/types';
 import { addMonths, endOfMonth, formatDate, formatMoney, formatMonth, formatPercent, round2 } from '../lib/format';
+import { parseBudgetRouteParams } from '../app/dashboardLinks';
 import { Badge, Button, EmptyState, IconTile, Money, Progress } from '../components/ui/primitives';
 import { Donut } from '../components/charts/Charts';
 import { useGoalModal } from '../components/goals/GoalModal';
@@ -40,11 +41,15 @@ export default function Budgets() {
   const b = useBooks();
   const today = useToday();
   const { hash } = useLocation();
-  const [tab, setTab] = useState<'monthly' | 'goals'>(() => (hash === '#target' ? 'goals' : 'monthly'));
+  const [params, setParams] = useSearchParams();
+  const currentMonth = today.slice(0, 7);
+  const maxMonth = addMonths(`${currentMonth}-01`, PLAN_AHEAD_MONTHS).slice(0, 7);
+  const initialRoute = parseBudgetRouteParams(params, hash, maxMonth);
+  const [tab, setTab] = useState<'monthly' | 'goals'>(() => initialRoute.tab ?? 'monthly');
   const [sideTab, setSideTab] = useState<'summary' | 'breakdown' | 'status'>('summary');
-  const [month, setMonth] = useState(today.slice(0, 7));
+  const [month, setMonth] = useState(() => initialRoute.month ?? currentMonth);
   const [edit, setEdit] = useState<BudgetEditDraft | null>(null);
-  const [sheetKey, setSheetKey] = useState<string | null>(null);
+  const [sheetKey, setSheetKey] = useState<string | null>(() => initialRoute.sheetKey ?? null);
   const [removing, setRemoving] = useState<BudgetLine | null>(null);
   const [expOpen, setExpOpen] = useState(true);
   const [debtOpen, setDebtOpen] = useState(true);
@@ -54,13 +59,25 @@ export default function Budgets() {
   const phone = useWindowClass() === 'compact';
 
   useEffect(() => {
-    if (hash === '#target') setTab('goals');
-  }, [hash]);
+    const parsed = parseBudgetRouteParams(params, hash, maxMonth);
+    if (parsed.tab) setTab(parsed.tab);
+    if (parsed.month) setMonth(parsed.month);
+    if (parsed.sheetKey) setSheetKey(parsed.sheetKey);
+    if (parsed.hasTransient) {
+      setParams(
+        (p) => {
+          const next = new URLSearchParams(p);
+          next.delete('bulan');
+          next.delete('rinci');
+          return next;
+        },
+        { replace: true },
+      );
+    }
+  }, [params, hash, maxMonth, setParams]);
 
   const goalList = useMemo(() => goals.map((g) => goalProgress(b, g, today)), [b, goals, today]);
 
-  const currentMonth = today.slice(0, 7);
-  const maxMonth = addMonths(`${currentMonth}-01`, PLAN_AHEAD_MONTHS).slice(0, 7);
   const from = `${month}-01`;
   const to = endOfMonth(from);
   const isCur = month === currentMonth;

@@ -20,7 +20,7 @@ import {
 } from '../../accounting/budgets';
 import type { Books } from '../../accounting/reports';
 import { formatDate, formatMoney, formatMonth, formatPercent } from '../../lib/format';
-import { usePrefs, useUI } from '../../store/ui';
+import { useUI } from '../../store/ui';
 import { Sheet } from '../ui/Modal';
 import { Tooltip } from '../ui/Tooltip';
 import { Badge, Button, EmptyState, IconTile, Money, Progress } from '../ui/primitives';
@@ -42,7 +42,6 @@ interface Props {
 export function BudgetBreakdownSheet({ line, b, month, from, actualTo, isCurrent, pace, onClose, onEdit, onDelete }: Props) {
   const openTx = useUI((s) => s.openTx);
   const editTx = useUI((s) => s.editTx);
-  const mode = usePrefs((s) => s.mode);
   const isDebt = line?.kind === 'debt';
 
   const items = useMemo(() => (line ? budgetBreakdown(b, line, from, actualTo) : []), [b, line, from, actualTo]);
@@ -204,7 +203,7 @@ export function BudgetBreakdownSheet({ line, b, month, from, actualTo, isCurrent
               )}
             </section>
 
-            {line.kind === 'expense' && mode === 'accountant' && (
+            {line.kind === 'expense' && (
               <div className="bsh-extra-links">
                 <Link to={`/buku-besar?akun=${line.categoryId}`} onClick={onClose} className="bsh-ledger-link">
                   <BookOpen size={15} />

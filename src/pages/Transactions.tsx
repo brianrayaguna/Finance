@@ -19,19 +19,26 @@ import {
   Check,
   ChevronRight,
   PanelLeft,
+  List,
+  ArrowUpRight,
+  ArrowDownLeft,
+  ArrowLeftRight,
+  Handshake,
+  type Glyph,
 } from '../lib/glyphs';
 import { useBooks, useToday } from '../hooks/useApp';
-import { usePrefs, useUI } from '../store/ui';
+import { useUI } from '../store/ui';
 import { canDuplicateTransaction, deleteTransactions, duplicateTransaction, childCount, SYS } from '../store/data';
 import { confirmDelete, notify } from '../store/history';
 import { matchesDebtPaymentBudget } from '../accounting/budgets';
 import type { Transaction, TxType } from '../accounting/types';
 import { addDays, formatDate, formatMoney, normalize, endOfMonth, DAYS, parseISO, round2, isZero } from '../lib/format';
+import { parseTxKindParam } from '../app/dashboardLinks';
 import { isImeComposing, isTypingTarget, layerCount } from '../lib/layers';
 import { Button, Checkbox, EmptyState, IconTile } from '../components/ui/primitives';
 import { Select } from '../components/ui/Select';
 import { PeriodPicker, resolvePreset, type PeriodValue } from '../components/ui/PeriodPicker';
-import { Popover, useContextMenu } from '../components/ui/Popover';
+import { Popover, useContextMenu, type MenuItem } from '../components/ui/Popover';
 import { Tooltip } from '../components/ui/Tooltip';
 import { CardDropdown } from '../components/dashboard/core';
 import { cashDelta, txFlow, txView } from '../components/tx/txDisplay';
@@ -50,13 +57,13 @@ const KIND_TYPES: Record<Kind, TxType[] | null> = {
   journal: ['journal', 'opening'],
 };
 
-const KIND_LABELS: { value: Kind; label: string }[] = [
-  { value: 'all', label: 'Semua transaksi' },
-  { value: 'out', label: 'Pengeluaran' },
-  { value: 'in', label: 'Pemasukan' },
-  { value: 'transfer', label: 'Transfer' },
-  { value: 'debt', label: 'Hutang & piutang' },
-  { value: 'journal', label: 'Jurnal umum' },
+const KIND_LABELS: { value: Kind; label: string; icon: Glyph }[] = [
+  { value: 'all', label: 'Semua transaksi', icon: List },
+  { value: 'out', label: 'Pengeluaran', icon: ArrowUpRight },
+  { value: 'in', label: 'Pemasukan', icon: ArrowDownLeft },
+  { value: 'transfer', label: 'Transfer', icon: ArrowLeftRight },
+  { value: 'debt', label: 'Hutang & piutang', icon: Handshake },
+  { value: 'journal', label: 'Jurnal umum', icon: NotebookPen },
 ];
 
 const SORT_LABELS: { value: SortMode; label: string }[] = [
@@ -79,7 +86,6 @@ export default function Transactions() {
   const tf = useTransformFrom();
   const b = useBooks();
   const today = useToday();
-  const simple = usePrefs((s) => s.mode) === 'simple';
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const openTx = useUI((s) => s.openTx);
@@ -91,12 +97,12 @@ export default function Transactions() {
   const periodForParams = (p: URLSearchParams): PeriodValue => {
     const m = p.get('bulan');
     if (m) return { preset: 'month', from: m + '-01', to: endOfMonth(m + '-01') };
-    return resolvePreset(p.get('kategori') || p.get('akun') || p.get('jenis') ? 'all' : 'this_month', b.fyStartMonth, today);
+    return resolvePreset(p.get('kategori') || p.get('akun') || p.get('jenis') || p.get('tipe') ? 'all' : 'this_month', b.fyStartMonth, today);
   };
 
   const [q, setQ] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
-  const [kind, setKind] = useState<Kind>('all');
+  const [kind, setKind] = useState<Kind>(() => parseTxKindParam(params.get('tipe')) ?? 'all');
   const [sort, setSort] = useState<SortMode>('newest');
   const [period, setPeriod] = useState<PeriodValue>(() => periodForParams(params));
   const [account, setAccount] = useState(params.get('akun') ?? '');
@@ -116,11 +122,11 @@ export default function Transactions() {
 
   useEffect(() => {
     const akun = params.get('akun') ?? '';
-    const transient = ['kategori', 'jenis', 'induk', 'bulan'] as const;
+    const transient = ['kategori', 'jenis', 'induk', 'bulan', 'tipe'] as const;
     const hasTransient = transient.some((k) => params.get(k) !== null);
     if (hasTransient || akun !== account) {
       setQ('');
-      setKind('all');
+      setKind(parseTxKindParam(params.get('tipe')) ?? 'all');
       setAccount(akun);
       setCategory(params.get('kategori') ?? '');
       setDebtPayFilter(params.get('jenis') === 'debt_payment');
@@ -153,14 +159,12 @@ export default function Transactions() {
 
   const txById = b.txById;
 
-  const filtered = useMemo(() => {
-    const types = KIND_TYPES[kind];
+  const baseFiltered = useMemo(() => {
     const n = normalize(q.trim());
     const digits = q.replace(/[^\d]/g, '');
-    const list = b.data.transactions.filter((t) => {
+    return b.data.transactions.filter((t) => {
       if (t.date < period.from || t.date > period.to) return false;
       if (debtPayFilter && !matchesDebtPaymentBudget(b, t, parentFilter || undefined)) return false;
-      if (types && !types.includes(t.type)) return false;
       if (account && t.accountId !== account && t.toAccountId !== account && !t.lines?.some((l) => l.accountId === account)) return false;
       if (category) {
         const hit =
@@ -180,6 +184,23 @@ export default function Transactions() {
       }
       return true;
     });
+  }, [b, q, period, account, category, debtPayFilter, parentFilter]);
+
+  const kindCounts = useMemo<Record<Kind, number>>(() => {
+    const counts: Record<Kind, number> = { all: baseFiltered.length, out: 0, in: 0, transfer: 0, debt: 0, journal: 0 };
+    for (const t of baseFiltered) {
+      if (KIND_TYPES.out?.includes(t.type)) counts.out++;
+      if (KIND_TYPES.in?.includes(t.type)) counts.in++;
+      if (KIND_TYPES.transfer?.includes(t.type)) counts.transfer++;
+      if (KIND_TYPES.debt?.includes(t.type)) counts.debt++;
+      if (KIND_TYPES.journal?.includes(t.type)) counts.journal++;
+    }
+    return counts;
+  }, [baseFiltered]);
+
+  const filtered = useMemo(() => {
+    const types = KIND_TYPES[kind];
+    const list = types ? baseFiltered.filter((t) => types.includes(t.type)) : [...baseFiltered];
     return list.sort((x, y) => {
       if (sort === 'oldest') {
         return x.date > y.date ? 1 : x.date < y.date ? -1 : (x.time ?? '').localeCompare(y.time ?? '') || x.createdAt - y.createdAt;
@@ -188,7 +209,7 @@ export default function Transactions() {
       if (sort === 'amount_asc') return x.amount - y.amount || (x.date < y.date ? 1 : -1);
       return x.date < y.date ? 1 : x.date > y.date ? -1 : (y.time ?? '').localeCompare(x.time ?? '') || y.createdAt - x.createdAt;
     });
-  }, [b, q, kind, sort, period, account, category, debtPayFilter, parentFilter]);
+  }, [baseFiltered, kind, sort]);
 
   useEffect(() => {
     setLimit(PAGE);
@@ -245,10 +266,23 @@ export default function Transactions() {
     return out;
   }, [visible, isDateSort, summary.net]);
 
-  const kindChoices = useMemo(
-    () => (simple && kind !== 'journal' ? KIND_LABELS.filter((o) => o.value !== 'journal') : KIND_LABELS),
-    [simple, kind],
-  );
+  const kindChoices = KIND_LABELS;
+
+  const kindMenuItems = useMemo<MenuItem[]>(() => {
+    const out: MenuItem[] = [];
+    for (const k of kindChoices) {
+      out.push({
+        label: k.label,
+        icon: k.icon,
+        role: 'radio',
+        checked: kind === k.value,
+        hint: kindCounts[k.value].toLocaleString('id-ID'),
+        onSelect: () => setKind(k.value),
+      });
+      if (k.value === 'all' && kindChoices.length > 1) out.push({ separator: true });
+    }
+    return out;
+  }, [kindChoices, kind, kindCounts]);
 
   const popoverFilterCount = (account ? 1 : 0) + (category ? 1 : 0) + (debtPayFilter ? 1 : 0);
   const hasFilter = popoverFilterCount > 0 || kind !== 'all' || period.preset !== 'this_month' || !!q;
@@ -316,7 +350,7 @@ export default function Transactions() {
           { label: 'Duplikat ke hari ini', icon: CalendarPlus, onSelect: () => duplicate(t, today) },
         ]
       : []),
-    ...(!simple ? [{ label: 'Lihat di jurnal', icon: NotebookPen, onSelect: () => navigate(`/jurnal?cari=${encodeURIComponent(t.ref)}`) }] : []),
+    { label: 'Lihat di jurnal', icon: NotebookPen, onSelect: () => navigate(`/jurnal?cari=${encodeURIComponent(t.ref)}`) },
     { separator: true },
     {
       label: selected.size > 1 && selected.has(t.id) ? `Hapus ${selected.size} transaksi` : 'Hapus',
@@ -524,13 +558,12 @@ export default function Transactions() {
               )}
 
               <CardDropdown
+                placement="bottom-start"
+                minWidth={218}
+                active={kind !== 'all'}
                 label={activeKindLabel}
                 ariaLabel="Jenis transaksi"
-                items={kindChoices.map((k) => ({
-                  label: k.label,
-                  checked: kind === k.value,
-                  onSelect: () => setKind(k.value),
-                }))}
+                items={kindMenuItems}
               />
 
               {selectedAccountName && (
@@ -588,10 +621,14 @@ export default function Transactions() {
               <span className="tx-vsep" aria-hidden />
 
               <CardDropdown
+                placement="bottom-end"
+                minWidth={188}
+                active={sort !== 'newest'}
                 label={sort === 'newest' ? 'Urutkan' : activeSortLabel}
                 ariaLabel="Urutkan transaksi"
                 items={SORT_LABELS.map((s) => ({
                   label: s.label,
+                  role: 'radio',
                   checked: sort === s.value,
                   onSelect: () => setSort(s.value),
                 }))}
@@ -703,7 +740,7 @@ export default function Transactions() {
                               </svg>
                             )}
                             <span className="truncate">{walletMeta}</span>
-                            {!simple && <span className="tx-trow-ref">{t.ref}</span>}
+                            <span className="tx-trow-ref">{t.ref}</span>
                           </div>
 
                           <div className="tx-trow-end">

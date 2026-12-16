@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { defaultLayout, moveWidget, packSpans, presetLayout, sanitizeLayout, sizeOf, stepWidget, PRESETS, type WidgetId } from '../dashboardLayout';
 import { monthMatrix, weekDays, dayIndex } from '../../lib/week';
 import { trimSeries } from '../../components/dashboard/common';
-import { buildNav, defaultNavPrefs, resolveTabBar, sanitizeNavPrefs, SIMPLE_HIDDEN } from '../nav';
+import { buildNav, defaultNavPrefs, resolveTabBar, sanitizeNavPrefs } from '../nav';
 import { sanitizePrefs } from '../../store/ui';
 import { emptyData, normalizeData } from '../../store/data';
 import { buildSampleData } from '../../store/sample';
@@ -79,18 +79,15 @@ describe('tata letak dasbor', () => {
 });
 
 describe('navigasi', () => {
-  it('favorit dipindah ke atas, menu tersembunyi & mode sederhana disaring', () => {
+  it('favorit dipindah ke atas dan menu tersembunyi disaring', () => {
     const prefs = { ...defaultNavPrefs(), pinned: ['/laporan', '/jurnal'], hidden: ['/aset'] };
-    const acc = buildNav(prefs, 'accountant');
-    expect(acc.favorites.map((f) => f.to)).toEqual(['/laporan', '/jurnal']);
-    const routes = acc.sections.flatMap((s) => s.items.map((i) => i.to));
+    const nav = buildNav(prefs);
+    expect(nav.favorites.map((f) => f.to)).toEqual(['/laporan', '/jurnal']);
+    const routes = nav.sections.flatMap((s) => s.items.map((i) => i.to));
     expect(routes).not.toContain('/aset');
     expect(routes).not.toContain('/laporan');
-    const simple = buildNav(prefs, 'simple');
-    expect(simple.favorites.map((f) => f.to)).toEqual(['/laporan']);
-    for (const r of SIMPLE_HIDDEN) expect(simple.sections.flatMap((s) => s.items.map((i) => i.to))).not.toContain(r);
-    // kelompok yang kosong tidak ditampilkan
-    expect(simple.sections.some((s) => s.id === 'pelaporan')).toBe(false);
+    expect(routes).toContain('/buku-besar');
+    expect(routes).toContain('/neraca-saldo');
   });
 
   it('urutan kustom dan data navigasi rusak', () => {
@@ -102,13 +99,13 @@ describe('navigasi', () => {
     expect(n.tabBar).toEqual(['/', '/dompet', '/transaksi', '/laporan', '/anggaran']);
     expect(n.disabledModules).toEqual([]);
     expect(sanitizeNavPrefs({ folded: ['favorit', 'favorit', 'keuangan'] }).folded).toEqual(['favorit', 'keuangan']);
-    const keu = buildNav(n, 'accountant').sections.find((s) => s.id === 'keuangan')!;
+    const keu = buildNav(n).sections.find((s) => s.id === 'keuangan')!;
     expect(keu.items[0].to).toBe('/anggaran');
   });
 
   it('modul dinonaktifkan hilang dari sidebar; tabBar tersanitasi (termasuk migrasi 4 -> 5 slot)', () => {
     const prefs = { ...defaultNavPrefs(), disabledModules: ['stock' as const], tabBar: ['/', '/persediaan', '/dompet', '/laporan', '/anggaran'] as ['/', '/persediaan', '/dompet', '/laporan', '/anggaran'] };
-    const routes = buildNav(prefs, 'accountant').sections.flatMap((s) => s.items.map((i) => i.to));
+    const routes = buildNav(prefs).sections.flatMap((s) => s.items.map((i) => i.to));
     expect(routes).not.toContain('/persediaan');
     const bad = sanitizeNavPrefs({ tabBar: ['/x', '/persediaan', '/dompet', '/laporan'], disabledModules: ['stock', 'aneh'] });
     expect(bad.tabBar).toEqual(['/', '/persediaan', '/dompet', '/laporan', '/transaksi']);
@@ -125,9 +122,9 @@ describe('navigasi', () => {
 });
 
 describe('preferensi', () => {
-  it('mengabaikan nilai tidak valid', () => {
+  it('mengabaikan nilai tidak valid dan mode lama', () => {
     const p = sanitizePrefs({ theme: 'ungu', weekStart: 0, landing: '/tidak-ada', reportPreset: 'this_year', mode: 'simple', compactNumbers: 'ya' });
-    expect(p).toEqual({ weekStart: 0, reportPreset: 'this_year', mode: 'simple', readReminders: [] });
+    expect(p).toEqual({ weekStart: 0, reportPreset: 'this_year', readReminders: [] });
   });
 });
 

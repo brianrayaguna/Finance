@@ -74,11 +74,10 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   useLayer(mobileNav, () => setMobileNav(false));
 
-  const mode = usePrefs((s) => s.mode);
   useEffect(() => {
-    const label = navLabel(pathname, mode);
+    const label = navLabel(pathname);
     document.title = label === 'Keuanganku' ? 'Keuanganku' : `${label} – Keuanganku`;
-  }, [pathname, mode]);
+  }, [pathname]);
 
   return (
     <div className={`app${rail ? ' collapsed' : ''}${drawerOpen ? ' nav-open' : ''}`}>
@@ -106,8 +105,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
 function TabBar({ inert }: { inert?: boolean }) {
   const nav = usePrefs((s) => s.nav);
-  const mode = usePrefs((s) => s.mode);
-  const tabs = resolveTabBar(nav, mode);
+  const tabs = resolveTabBar(nav);
   return (
     <nav className="tabbar no-print" aria-label="Navigasi bawah" inert={inert ? true : undefined}>
       {tabs.map((t, i) => (

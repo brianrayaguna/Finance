@@ -10,7 +10,7 @@ import type { JournalEntry } from '../accounting/types';
 import { formatDate, formatMoney, normalize, round2, isZero } from '../lib/format';
 import { rowAction } from '../lib/focus';
 import { PageHeader, PageTabs } from '../components/layout/Page';
-import { Badge, Button, EmptyState, TextInput, TableWrap } from '../components/ui/primitives';
+import { Badge, Button, EmptyState, IconTile, TextInput, TableWrap } from '../components/ui/primitives';
 import { Segmented } from '../components/ui/Segmented';
 import { PeriodPicker, resolvePreset, type PeriodValue } from '../components/ui/PeriodPicker';
 import '../styles/pages/journal.css';
@@ -23,7 +23,7 @@ interface JournalRowBlock {
   key: string | number;
   date: string;
   refCell: ReactNode;
-  lines: { name: string; memo?: string; code?: string; debit: number; credit: number }[];
+  lines: { name: string; memo?: string; code?: string; icon?: string; color?: string; debit: number; credit: number }[];
   description: string;
   static?: boolean;
   onClick?: () => void;
@@ -37,7 +37,7 @@ function JournalTable({ label, refClass, refTitle, blocks, footer }: { label: st
           <tr>
             <th className="jc-date">Tanggal</th>
             <th className={refClass}>{refTitle}</th>
-            <th>Akun & Keterangan</th>
+            <th>Akun &amp; keterangan</th>
             <th className="jc-code">Kode</th>
             <th className="r jc-amt">Debit</th>
             <th className="r jc-amt">Kredit</th>
@@ -50,8 +50,13 @@ function JournalTable({ label, refClass, refTitle, blocks, footer }: { label: st
                 <td>{i === 0 ? formatDate(blk.date) : ''}</td>
                 <td>{i === 0 ? blk.refCell : ''}</td>
                 <td className={l.credit ? 'je-acc je-cr' : 'je-acc'}>
-                  {l.name}
-                  {l.memo && <span className="muted">, {l.memo}</span>}
+                  <span className="je-acc-cell">
+                    {l.icon && <IconTile icon={l.icon} color={l.color} size="xs" />}
+                    <span>
+                      {l.name}
+                      {l.memo && <span className="muted"> · {l.memo}</span>}
+                    </span>
+                  </span>
                 </td>
                 <td className="code">{l.code}</td>
                 <td className="r num money-val">{fmtAmt(l.debit)}</td>
@@ -61,7 +66,7 @@ function JournalTable({ label, refClass, refTitle, blocks, footer }: { label: st
             <tr className="je-desc">
               <td />
               <td />
-              <td colSpan={4}>({blk.description})</td>
+              <td colSpan={4}>{blk.description}</td>
             </tr>
           </tbody>
         ))}
@@ -128,12 +133,12 @@ export default function Journal() {
   };
 
   const doExport = () => runExport(({ exportJournal }) => exportJournal(b, entries.slice().reverse(), period));
+  const balanced = isZero(totals.d - totals.c);
 
   return (
-    <div>
+    <div className="pbk-page">
       <PageHeader
-        title="Jurnal Umum"
-        subtitle="Seluruh jurnal berpasangan yang terbentuk dari transaksi, aset, dan jurnal manual"
+        title="Jurnal"
         toolbar={
           <PeriodPicker
             value={tab === 'general' ? period : closingPeriod}
@@ -150,88 +155,115 @@ export default function Journal() {
             onChange={setTab}
             ariaLabel="Jenis jurnal"
             tabs={[
-              { value: 'general', label: 'Jurnal umum' },
-              { value: 'closing', label: 'Jurnal penutup' },
+              { value: 'general', label: 'Umum' },
+              { value: 'closing', label: 'Penutup' },
             ]}
           />
         }
       />
 
       {tab === 'general' ? (
-        <div className="card journal-card">
-          <div className="list-toolbar">
-            <div className="lt-row">
-              <div className="fb-search">
-                <TextInput value={q} onChange={setQ} icon={Search} placeholder="Cari nomor bukti, keterangan, atau akun…" clearable sunken />
-              </div>
-              <Segmented
-                size="sm"
-                value={src}
-                onChange={setSrc}
-                options={[
-                  { value: 'all', label: 'Semua' },
-                  { value: 'tx', label: 'Transaksi' },
-                  { value: 'manual', label: 'Manual' },
-                  { value: 'adjusting', label: 'Penyesuaian' },
-                  { value: 'asset', label: 'Aset' },
-                ]}
-              />
+        <>
+          <div className="pbk-kpi-grid" aria-label="Ringkasan jurnal umum">
+            <div className="card pbk-kpi">
+              <strong className="pbk-kpi-val num">{entries.length.toLocaleString('id-ID')}</strong>
+              <span className="pbk-kpi-lbl">Jumlah jurnal</span>
+            </div>
+            <div className="card pbk-kpi">
+              <strong className="pbk-kpi-val num money-val">{formatMoney(totals.d)}</strong>
+              <span className="pbk-kpi-lbl">Total debit</span>
+            </div>
+            <div className="card pbk-kpi">
+              <strong className="pbk-kpi-val num money-val">{formatMoney(totals.c)}</strong>
+              <span className="pbk-kpi-lbl">Total kredit</span>
+            </div>
+            <div className="card pbk-kpi">
+              <strong className={`pbk-kpi-val${balanced ? ' pos' : ' neg'}`}>
+                {balanced ? 'Seimbang' : formatMoney(Math.abs(totals.d - totals.c))}
+              </strong>
+              <span className="pbk-kpi-lbl">{balanced ? 'Status buku' : 'Selisih debit & kredit'}</span>
             </div>
           </div>
-          {entries.length === 0 ? (
-            <EmptyState icon={NotebookPen} title="Tidak ada jurnal" text="Belum ada jurnal pada periode dan filter ini." />
-          ) : (
-            <JournalTable
-              label="Jurnal umum"
-              refClass="jc-ref"
-              refTitle="No. Bukti"
-              blocks={entries.slice(0, limit).map((e) => ({
-                key: e.id,
-                date: e.date,
-                refCell: (
-                  <span className="row je-ref">
-                    <span className="code">{e.ref}</span>
-                    {e.adjusting && <Badge tone="accent">AJP</Badge>}
-                  </span>
-                ),
-                lines: [...e.lines]
-                  .sort((x, y) => (x.debit ? 0 : 1) - (y.debit ? 0 : 1))
-                  .map((l) => {
-                    const a = b.acc.get(l.accountId);
-                    return { name: a?.name ?? '—', memo: l.memo, code: a?.code, debit: l.debit, credit: l.credit };
-                  }),
-                description: e.description,
-                onClick: e.txId || e.assetId || e.stockMoveId ? () => openEntry(e) : undefined,
-              }))}
-              footer={
-                <tfoot>
-                  <tr>
-                    <td colSpan={4}>
-                      <span className="row">
-                        Jumlah ({entries.length.toLocaleString('id-ID')} jurnal)
-                        {isZero(totals.d - totals.c) ? (
-                          <Badge tone="pos" icon={CircleCheck}>Seimbang</Badge>
-                        ) : (
-                          <Badge tone="neg" icon={TriangleAlert}>Tidak seimbang</Badge>
-                        )}
-                      </span>
-                    </td>
-                    <td className="r num money-val">{formatMoney(totals.d, { symbol: false })}</td>
-                    <td className="r num money-val">{formatMoney(totals.c, { symbol: false })}</td>
-                  </tr>
-                </tfoot>
-              }
-            />
-          )}
-          {entries.length > limit && (
-            <div className="load-more">
-              <Button onClick={() => setLimit((l) => l + PAGE)}>Tampilkan {Math.min(PAGE, entries.length - limit)} jurnal lagi</Button>
+
+          <div className="card journal-card">
+            <div className="pbk-card-head">
+              <div className="pbk-search">
+                <TextInput value={q} onChange={setQ} icon={Search} placeholder="Cari bukti, keterangan, atau akun…" clearable sunken aria-label="Cari jurnal" />
+              </div>
+              <div className="pbk-card-controls">
+                <Segmented
+                  size="sm"
+                  value={src}
+                  onChange={setSrc}
+                  ariaLabel="Sumber jurnal"
+                  options={[
+                    { value: 'all', label: 'Semua' },
+                    { value: 'tx', label: 'Transaksi' },
+                    { value: 'manual', label: 'Manual' },
+                    { value: 'adjusting', label: 'Penyesuaian' },
+                    { value: 'asset', label: 'Aset' },
+                  ]}
+                />
+              </div>
             </div>
-          )}
-        </div>
+            {entries.length === 0 ? (
+              <EmptyState icon={NotebookPen} title="Tidak ada jurnal" text="Belum ada jurnal pada periode dan filter ini." />
+            ) : (
+              <JournalTable
+                label="Jurnal umum"
+                refClass="jc-ref"
+                refTitle="No. Bukti"
+                blocks={entries.slice(0, limit).map((e) => ({
+                  key: e.id,
+                  date: e.date,
+                  refCell: (
+                    <span className="row je-ref">
+                      <span className="code">{e.ref}</span>
+                      {e.adjusting && <Badge tone="accent">AJP</Badge>}
+                    </span>
+                  ),
+                  lines: [...e.lines]
+                    .sort((x, y) => (x.debit ? 0 : 1) - (y.debit ? 0 : 1))
+                    .map((l) => {
+                      const a = b.acc.get(l.accountId);
+                      return { name: a?.name ?? '—', memo: l.memo, code: a?.code, icon: a?.icon, color: a?.color, debit: l.debit, credit: l.credit };
+                    }),
+                  description: e.description,
+                  onClick: e.txId || e.assetId || e.stockMoveId ? () => openEntry(e) : undefined,
+                }))}
+                footer={
+                  <tfoot>
+                    <tr>
+                      <td colSpan={4}>
+                        <span className="row">
+                          Jumlah ({entries.length.toLocaleString('id-ID')} jurnal)
+                          {balanced ? (
+                            <Badge tone="pos" icon={CircleCheck}>Seimbang</Badge>
+                          ) : (
+                            <Badge tone="neg" icon={TriangleAlert}>Tidak seimbang</Badge>
+                          )}
+                        </span>
+                      </td>
+                      <td className="r num money-val">{formatMoney(totals.d, { symbol: false })}</td>
+                      <td className="r num money-val">{formatMoney(totals.c, { symbol: false })}</td>
+                    </tr>
+                  </tfoot>
+                }
+              />
+            )}
+            {entries.length > limit && (
+              <div className="load-more">
+                <Button onClick={() => setLimit((l) => l + PAGE)}>Tampilkan {Math.min(PAGE, entries.length - limit)} jurnal lagi</Button>
+              </div>
+            )}
+          </div>
+        </>
       ) : (
         <>
-          <p className="closing-note">Jurnal penutup menutup akun pendapatan, beban, dan prive ke saldo laba pada akhir periode.</p>
+          <div className="pbk-note" role="note">
+            <Lock size={15} aria-hidden />
+            <span>Jurnal penutup dibuat otomatis untuk menutup akun pendapatan, beban, dan prive ke saldo laba pada akhir periode.</span>
+          </div>
           <div className="card journal-card">
             {closing.length === 0 ? (
               <EmptyState icon={Lock} title="Tidak ada akun nominal" text="Tidak ada pendapatan atau beban pada periode ini." />

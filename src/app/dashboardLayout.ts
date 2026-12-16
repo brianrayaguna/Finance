@@ -107,14 +107,14 @@ export const PRESETS: Record<PresetId, { name: string; desc: string; order: Widg
     kpi: DEFAULT_KPI,
   },
   sederhana: {
-    name: 'Sederhana',
+    name: 'Harian',
     desc: 'Untuk pemakaian harian: saldo, favorit, anggaran, dan tagihan',
     order: ['hero', 'kpi', 'favorites', 'recent', 'finance', 'upcoming', 'goals'],
     sizes: { favorites: 'xl', recent: 'l', finance: 's', upcoming: 'm', goals: 'm' },
     kpi: ['income', 'expense', 'cash', 'budgetLeft'],
   },
   akuntan: {
-    name: 'Akuntan',
+    name: 'Analisis lengkap',
     desc: 'Fokus laporan: laba, posisi, rasio, arus kas harian, persediaan, dan integritas buku',
     order: ['kpi', 'cashflow', 'health', 'dailycash', 'integrity', 'topcats', 'insights', 'stock', 'composition', 'debts', 'upcoming'],
     sizes: { kpi: 'xl', cashflow: 'l', health: 's', dailycash: 'l', integrity: 's', topcats: 'm', insights: 'm', stock: 'm', composition: 's', debts: 's', upcoming: 's' },

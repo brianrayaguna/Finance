@@ -25,13 +25,14 @@ import { checkIntegrity } from '../../accounting/integrity';
 import { computeStock, inventoryValue, lowStockItems } from '../../accounting/stock';
 import { goalProgress } from '../../accounting/goals';
 import type { TxTemplate } from '../../accounting/types';
+import { budgetPageUrl, debtDetailUrl } from '../../app/dashboardLinks';
 import { addDays, daysBetween, endOfMonth, formatDate, formatMoney, formatMonth, formatPercent, isZero, round2 } from '../../lib/format';
 import { monthMatrix, weekDays } from '../../lib/week';
 import { Button, IconTile, Money, Progress } from '../ui/primitives';
 import { TrendArea } from '../charts/Charts';
 import { runTemplate, templateReady } from '../tx/templates';
 import { useGoalModal } from '../goals/GoalModal';
-import { MetricRows, WidgetShell, shortMoney, sortNewest, sumDebts, useDash, type WidgetProps } from './common';
+import { ChartFigure, MetricRows, WidgetShell, shortMoney, sortNewest, sumDebts, useDash, type WidgetProps } from './common';
 import { CardDropdown } from './core';
 
 const UPCOMING_RANGES = [
@@ -56,14 +57,17 @@ export function UpcomingWidget({ settings }: WidgetProps) {
   const activeRange = UPCOMING_RANGES.find((r) => r.key === horizon) ?? UPCOMING_RANGES[1];
 
   return (
-    <div className="card mn-card">
-      <div className="mn-head">
-        <div className="mn-head-inline">
-          <h2 className="card-title">Tagihan rutin</h2>
-          <span className="mn-head-sub">
-            <span className="money-val num">{formatMoney(pay, { compact: true })}</span> tersisa
-          </span>
-        </div>
+    <WidgetShell
+      title="Tagihan rutin"
+      titleTo="/hutang-piutang"
+      link="Semua"
+      sub={
+        <>
+          <span className="money-val num">{formatMoney(pay, { compact: true })}</span> tersisa
+        </>
+      }
+      flush
+      actions={
         <CardDropdown
           label={activeRange.label}
           ariaLabel="Rentang tagihan rutin"
@@ -77,47 +81,46 @@ export function UpcomingWidget({ settings }: WidgetProps) {
             { label: 'Lihat semua tagihan', onSelect: () => nav('/hutang-piutang') },
           ]}
         />
-      </div>
-
-      <div className={list.length === 0 ? 'mn-body' : 'mn-body is-list'}>
-        {list.length === 0 ? (
-          <div className="mn-empty">
-            <CalendarClock aria-hidden />
-            <strong>Belum ada tagihan mendatang pada periode ini</strong>
-            <p>Catat tagihan atau cicilan rutin untuk memantaunya di sini.</p>
-          </div>
-        ) : (
-          <div className="mn-rec-list">
-            {list.slice(0, 4).map((d) => {
-              const days = daysBetween(today, d.tx.dueDate!);
-              const isPay = d.kind === 'payable';
-              const dueText = days < 0 ? `${-days} hari lewat` : days === 0 ? 'Hari ini' : `dalam ${days} hari`;
-              return (
-                <button key={d.tx.id} type="button" className="mn-rec-row" onClick={() => nav('/hutang-piutang')}>
-                  <IconTile icon={isPay ? 'handshake' : 'hand-coins'} color={isPay ? 'var(--tone-payable)' : 'var(--tone-receivable)'} size="sm" />
-                  <span className="mn-rec-info">
-                    <span className="mn-rec-title truncate">{d.tx.contact || d.tx.description || 'Tagihan'}</span>
-                    <span className="mn-rec-sub truncate">
-                      {isPay ? 'Bayar hutang' : 'Tagih piutang'} · {formatDate(d.tx.dueDate!)}
-                    </span>
+      }
+      empty={
+        list.length === 0 && {
+          icon: CalendarClock,
+          title: 'Belum ada tagihan mendatang pada periode ini',
+          text: 'Catat tagihan atau cicilan rutin untuk memantaunya di sini.',
+        }
+      }
+    >
+      <ul className="mn-rec-list" role="list">
+        {list.slice(0, 4).map((d) => {
+          const days = daysBetween(today, d.tx.dueDate!);
+          const isPay = d.kind === 'payable';
+          const dueText = days < 0 ? `${-days} hari lewat` : days === 0 ? 'Hari ini' : `dalam ${days} hari`;
+          return (
+            <li key={d.tx.id}>
+              <Link to={debtDetailUrl(d.tx.id)} className="mn-rec-row">
+                <IconTile icon={isPay ? 'handshake' : 'hand-coins'} color={isPay ? 'var(--tone-payable)' : 'var(--tone-receivable)'} size="xs" />
+                <span className="mn-rec-info">
+                  <span className="mn-rec-title truncate">{d.tx.contact || d.tx.description || 'Tagihan'}</span>
+                  <span className="mn-rec-sub truncate">
+                    {isPay ? 'Bayar hutang' : 'Tagih piutang'} · {formatDate(d.tx.dueDate!)}
                   </span>
-                  <span className="mn-rec-end">
-                    <strong className="num money-val">{formatMoney(d.remaining)}</strong>
-                    <span className={`mn-rec-due${days < 0 ? ' neg' : ''}`}>{dueText}</span>
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        )}
-      </div>
-    </div>
+                </span>
+                <span className="mn-rec-end">
+                  <strong className="num money-val">{formatMoney(d.remaining)}</strong>
+                  <span className={`mn-rec-due${days < 0 ? ' neg' : ''}`}>{dueText}</span>
+                </span>
+                <ChevronRight className="mn-row-chev" aria-hidden />
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </WidgetShell>
   );
 }
 
 export function TopCatsWidget({ settings }: WidgetProps) {
   const { b, from, to, asOf, month, compact } = useDash();
-  const nav = useNavigate();
   const count = Number(settings.count) || 5;
   const cur = useMemo(() => categoryBreakdown(b, from, asOf, 'expense'), [b, from, asOf]);
   const budgets = useMemo(() => {
@@ -132,11 +135,11 @@ export function TopCatsWidget({ settings }: WidgetProps) {
   return (
     <WidgetShell
       title="Kategori teratas"
-      to="/anggaran"
+      titleTo={budgetPageUrl(month)}
       link="Lihat semua"
       empty={top.length === 0 && { icon: Star, title: 'Belum ada pengeluaran', text: 'Kategori pengeluaran terbesar akan tampil di sini.' }}
     >
-      <div className="topcats">
+      <ul className="topcats" role="list">
         {top.map((c) => {
           const bgt = budgets.get(c.account.id) ?? 0;
           const pct = bgt > 0 ? Math.min(1, c.value / bgt) : max ? c.value / max : 0;
@@ -145,20 +148,22 @@ export function TopCatsWidget({ settings }: WidgetProps) {
           const dotStyle = { '--c': c.account.color } as CSSProperties;
           const fillStyle = { clipPath: `inset(0 ${Math.max(0, 100 - pct * 100)}% 0 0 round 999px)`, '--c': barTone } as CSSProperties;
           return (
-            <button key={c.account.id} type="button" className="tc-row cp-tc-row" onClick={() => nav(`/transaksi?kategori=${c.account.id}&bulan=${month}`)}>
-              <span className="cp-tc-dot" style={dotStyle} aria-hidden />
-              <span className="cp-tc-name truncate">{c.account.name}</span>
-              <span className="cp-tc-spent money-val num">{shortMoney(c.value, compact)}</span>
-              <span className="tc-bar cp-tc-bar" aria-hidden>
-                <span style={fillStyle} />
-              </span>
-              <span className="cp-tc-cap money-val num">
-                {bgt > 0 ? shortMoney(bgt, compact) : formatPercent(c.share, 0)}
-              </span>
-            </button>
+            <li key={c.account.id}>
+              <Link to={`/transaksi?kategori=${c.account.id}&bulan=${month}`} className="tc-row cp-tc-row">
+                <span className="cp-tc-dot" style={dotStyle} aria-hidden />
+                <span className="cp-tc-name truncate">{c.account.name}</span>
+                <span className="cp-tc-spent money-val num">{shortMoney(c.value, compact)}</span>
+                <span className="tc-bar cp-tc-bar" aria-hidden>
+                  <span style={fillStyle} />
+                </span>
+                <span className="cp-tc-cap money-val num">
+                  {bgt > 0 ? shortMoney(bgt, compact) : formatPercent(c.share, 0)}
+                </span>
+              </Link>
+            </li>
           );
         })}
-      </div>
+      </ul>
     </WidgetShell>
   );
 }
@@ -166,7 +171,6 @@ export function TopCatsWidget({ settings }: WidgetProps) {
 export function HeatmapWidget() {
   const { b, month, from, today, compact } = useDash();
   const weekStart = usePrefs((s) => s.weekStart);
-  const nav = useNavigate();
   const to = endOfMonth(from);
   const byDay = useMemo(() => dailyExpense(b, from, to), [b, from, to]);
   const cells = useMemo(() => monthMatrix(from, weekStart), [from, weekStart]);
@@ -180,13 +184,13 @@ export function HeatmapWidget() {
   return (
     <WidgetShell
       title="Kalender pengeluaran"
+      titleTo="/transaksi?tampil=kalender"
+      link="Kalender"
       sub={
         <>
           <span className="money-val">{shortMoney(total, compact)}</span>, {noSpend} hari tanpa belanja
         </>
       }
-      to="/transaksi?tampil=kalender"
-      link="Kalender"
     >
       <div className="hm">
         <div className="hm-week" aria-hidden>
@@ -201,16 +205,15 @@ export function HeatmapWidget() {
             if (!d.startsWith(month)) return <span key={d} className="hm-cell out" aria-hidden />;
             const v = byDay.get(d) ?? 0;
             return (
-              <button
+              <Link
                 key={d}
-                type="button"
+                to={`/transaksi?tampil=kalender&tanggal=${d}`}
                 className={`hm-cell lv${lvl(v)}${d === today ? ' today' : ''}${d > today ? ' future' : ''}`}
-                onClick={() => nav(`/transaksi?tampil=kalender&tanggal=${d}`)}
                 title={`${formatDate(d, 'full')}: ${v ? formatMoney(v) : 'tidak ada pengeluaran'}`}
                 aria-label={`${formatDate(d, 'full')}, pengeluaran ${formatMoney(v)}`}
               >
                 {Number(d.slice(8))}
-              </button>
+              </Link>
             );
           })}
         </div>
@@ -288,55 +291,56 @@ export function GoalsWidget() {
 
   return (
     <>
-      <div className="card mn-card">
-        <div className="mn-head">
-          <div className="mn-head-inline">
-            <h2 className="card-title">Target</h2>
-            <span className="mn-head-sub">
-              {list.length > 0 ? `${Math.min(list.length, 3)} prioritas utama` : 'Prioritas utama Anda'}
-            </span>
-          </div>
+      <WidgetShell
+        title="Target"
+        titleTo="/anggaran#target"
+        link="Kelola"
+        sub={list.length > 0 ? `${Math.min(list.length, 3)} prioritas utama` : 'Prioritas utama Anda'}
+        flush
+        actions={
           <Button size="sm" variant="ghost" icon={Plus} onClick={() => gm.openNew()}>
             Target
           </Button>
-        </div>
-
-        <div className="mn-body">
-          {list.length === 0 ? (
-            <div className="mn-empty">
-              <Flag aria-hidden />
-              <strong>Mulai target pertama Anda</strong>
-              <p>Arahkan tabungan Anda untuk dana darurat, liburan, atau rencana besar lainnya.</p>
+        }
+        empty={
+          list.length === 0 && {
+            icon: Flag,
+            title: 'Mulai target pertama Anda',
+            text: 'Arahkan tabungan Anda untuk dana darurat, liburan, atau rencana besar lainnya.',
+            action: (
               <Button size="sm" onClick={() => gm.openNew()}>
                 Mulai target
               </Button>
-            </div>
-          ) : (
-            <div className="mn-goal-list">
-              {list.slice(0, 3).map((p) => {
-                const barColor = p.status === 'done' ? 'var(--pos)' : p.status === 'behind' ? 'var(--accent)' : 'var(--teal)';
-                return (
-                  <button key={p.goal.id} type="button" className="mn-goal-row" onClick={() => gm.openEdit(p.goal)}>
-                    <div className="mn-goal-top">
-                      <IconTile icon={p.goal.icon} color={p.goal.color} size="md" />
-                      <div className="mn-goal-meta">
-                        <span className="mn-goal-kicker truncate">{p.goal.name}</span>
-                        <div className="mn-goal-nums">
-                          <strong className="mn-goal-val num money-val">{shortMoney(p.current, compact)}</strong>
-                          <span className="mn-goal-cap num">
-                            <span className="money-val">{shortMoney(p.goal.target, compact)}</span> ({formatPercent(p.pct, 0)})
-                          </span>
-                        </div>
+            ),
+          }
+        }
+      >
+        <ul className="mn-goal-list" role="list">
+          {list.slice(0, 3).map((p) => {
+            const barColor = p.status === 'done' ? 'var(--pos)' : p.status === 'behind' ? 'var(--accent)' : 'var(--teal)';
+            return (
+              <li key={p.goal.id}>
+                <button type="button" className="mn-goal-row" onClick={() => gm.openEdit(p.goal)}>
+                  <div className="mn-goal-top">
+                    <IconTile icon={p.goal.icon} color={p.goal.color} size="sm" />
+                    <div className="mn-goal-meta">
+                      <span className="mn-goal-kicker truncate">{p.goal.name}</span>
+                      <div className="mn-goal-nums">
+                        <strong className="mn-goal-val num money-val">{shortMoney(p.current, compact)}</strong>
+                        <span className="mn-goal-cap num">
+                          <span className="money-val">{shortMoney(p.goal.target, compact)}</span> ({formatPercent(p.pct, 0)})
+                        </span>
                       </div>
                     </div>
-                    <Progress value={p.pct} thin color={barColor} label={`Progres target ${p.goal.name}`} />
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      </div>
+                    <ChevronRight className="mn-row-chev" aria-hidden />
+                  </div>
+                  <Progress value={p.pct} thin color={barColor} label={`Progres target ${p.goal.name}`} />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </WidgetShell>
       {gm.node}
     </>
   );
@@ -357,8 +361,9 @@ export function DailyCashWidget({ settings }: WidgetProps) {
     outflow += d.outflow;
   }
   const change = last.balance - (first.balance - first.inflow + first.outflow);
+  const chartSummary = `Saldo kas harian ${days} hari terakhir: saldo akhir ${formatMoney(last.balance)}, perubahan ${formatMoney(change, { sign: 'always' })}, titik terendah ${formatMoney(low.balance)}.`;
   return (
-    <WidgetShell title="Saldo kas harian" sub={`Kas, bank & dompet digital selama ${days} hari terakhir`} to="/dompet" link="Dompet">
+    <WidgetShell title="Saldo kas harian" titleTo="/dompet" link="Dompet" sub={`Kas, bank & dompet digital selama ${days} hari terakhir`}>
       <MetricRows
         className="dc-stats"
         rows={[
@@ -375,14 +380,16 @@ export function DailyCashWidget({ settings }: WidgetProps) {
           ['Titik terendah', <strong className={`money-val num${low.balance < 0 ? ' neg' : ''}`} title={formatDate(low.date, 'long')}>{shortMoney(low.balance, compact)}</strong>],
         ]}
       />
-      <TrendArea
-        data={data.map((d) => ({ label: formatDate(d.date).replace(/ \d{4}$/, ''), full: formatDate(d.date, 'full'), bal: d.balance }))}
-        dataKey="bal"
-        height={150}
-        label="Saldo kas"
-        color="var(--info)"
-        showAxis
-      />
+      <ChartFigure summary={chartSummary}>
+        <TrendArea
+          data={data.map((d) => ({ label: formatDate(d.date).replace(/ \d{4}$/, ''), full: formatDate(d.date, 'full'), bal: d.balance }))}
+          dataKey="bal"
+          height={150}
+          label="Saldo kas"
+          color="var(--info)"
+          showAxis
+        />
+      </ChartFigure>
     </WidgetShell>
   );
 }
@@ -399,7 +406,7 @@ export function InsightsWidget({ settings }: WidgetProps) {
       sub={formatMonth(month)}
       empty={list.length === 0 && { icon: Lightbulb, title: 'Belum ada sorotan', text: 'Wawasan muncul setelah ada cukup transaksi untuk dibandingkan.' }}
     >
-      <ul className="insights">
+      <ul className="insights" role="list">
         {list.map((i) => {
           const I = INSIGHT_ICON[i.tone];
           const body = (
@@ -437,19 +444,20 @@ export function IntegrityWidget() {
   return (
     <WidgetShell
       title="Integritas buku"
-      sub={`${entries.toLocaleString('id-ID')} jurnal, ${b.data.transactions.length.toLocaleString('id-ID')} transaksi`}
-      to="/pengaturan/data#integritas"
+      titleTo="/pengaturan/data#integritas"
       link="Periksa"
+      sub={`${entries.toLocaleString('id-ID')} jurnal, ${b.data.transactions.length.toLocaleString('id-ID')} transaksi`}
     >
-      <div className={`integ-status ${ok ? (warns.length ? 'warn' : 'ok') : 'bad'}`}>
+      <Link to="/pengaturan/data#integritas" className={`integ-status integ-status-link ${ok ? (warns.length ? 'warn' : 'ok') : 'bad'}`}>
         {ok ? <ShieldCheck aria-hidden /> : <TriangleAlert aria-hidden />}
-        <div>
+        <div className="grow">
           <strong>{ok ? (warns.length ? 'Seimbang, ada catatan' : 'Buku seimbang') : 'Perlu diperiksa'}</strong>
           <span>
             {errors.length} masalah, {warns.length} peringatan
           </span>
         </div>
-      </div>
+        <ChevronRight className="mn-row-chev" aria-hidden />
+      </Link>
       <MetricRows
         className="integ-rows"
         rows={[
@@ -459,7 +467,7 @@ export function IntegrityWidget() {
         ]}
       />
       {issues.length > 0 && (
-        <ul className="integ-issues">
+        <ul className="integ-issues" role="list">
           {issues.slice(0, 2).map((i, k) => (
             <li key={k} className={i.level}>
               {i.message}
@@ -489,9 +497,9 @@ export function StockMovesWidget({ settings }: WidgetProps) {
   return (
     <WidgetShell
       title="Mutasi stok"
-      sub={`${data.stockMoves.length.toLocaleString('id-ID')} mutasi tercatat`}
-      to="/persediaan"
+      titleTo="/persediaan"
       link="Lihat semua"
+      sub={`${data.stockMoves.length.toLocaleString('id-ID')} mutasi tercatat`}
       bodyClass="compact-list pt-3"
       empty={
         recent.length === 0 && {
@@ -502,20 +510,23 @@ export function StockMovesWidget({ settings }: WidgetProps) {
         }
       }
     >
-      <ul className="stock-dash-list">
+      <ul className="stock-dash-list" role="list">
         {recent.map((m) => {
           const it = byId.get(m.itemId);
           return (
             <li key={m.id}>
-              <div className="col min-w-0">
-                <strong className="truncate">{it?.name ?? '—'}</strong>
-                <span className="muted fs-xs">
-                  {formatDate(m.date)} · {MOVE_LABEL[m.type] ?? (m.adjustSign === -1 ? 'Opname −' : 'Opname +')}
+              <Link to="/persediaan" className="stock-dash-row">
+                <span className="col min-w-0 grow">
+                  <strong className="truncate">{it?.name ?? '—'}</strong>
+                  <span className="muted fs-xs">
+                    {formatDate(m.date)} · {MOVE_LABEL[m.type] ?? (m.adjustSign === -1 ? 'Opname −' : 'Opname +')}
+                  </span>
                 </span>
-              </div>
-              <strong className="num">
-                {m.qty} {it?.unit ?? ''}
-              </strong>
+                <strong className="num">
+                  {m.qty} {it?.unit ?? ''}
+                </strong>
+                <ChevronRight className="mn-row-chev" aria-hidden />
+              </Link>
             </li>
           );
         })}
@@ -529,19 +540,23 @@ export function StockLowWidget() {
   return (
     <WidgetShell
       title="Stok rendah"
-      sub={low.length ? `${low.length} barang di bawah minimum` : 'Semua stok aman'}
-      to="/persediaan"
+      titleTo="/persediaan"
       link="Kelola"
+      sub={low.length ? `${low.length} barang di bawah minimum` : 'Semua stok aman'}
       bodyClass="compact-list pt-3"
       empty={low.length === 0 && { icon: Package, title: 'Tidak ada stok rendah', text: 'Barang yang di bawah stok minimum akan tampil di sini.' }}
     >
-      <ul className="integ-issues">
+      <ul className="stock-dash-list" role="list">
         {low.slice(0, 6).map((it) => (
-          <li key={it.id} className="warn">
-            <span className="grow truncate">{it.name}</span>
-            <span className="num">
-              {snap.byItem.get(it.id)?.qty ?? 0}/{it.minQty} {it.unit}
-            </span>
+          <li key={it.id}>
+            <Link to="/persediaan" className="stock-dash-row is-warn">
+              <TriangleAlert className="mn-st-ico warn" aria-hidden />
+              <span className="grow truncate">{it.name}</span>
+              <span className="num">
+                {snap.byItem.get(it.id)?.qty ?? 0}/{it.minQty} {it.unit}
+              </span>
+              <ChevronRight className="mn-row-chev" aria-hidden />
+            </Link>
           </li>
         ))}
       </ul>
@@ -556,7 +571,7 @@ export function StockSummaryWidget() {
   return (
     <WidgetShell
       title="Ringkasan stok"
-      to="/persediaan"
+      titleTo="/persediaan"
       link="Kelola"
       empty={
         skus === 0 && {

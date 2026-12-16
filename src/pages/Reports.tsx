@@ -17,7 +17,8 @@ import {
 import { useBooks, useToday } from '../hooks/useApp';
 import { useExcelExport } from '../hooks/useExcelExport';
 import { usePrefs } from '../store/ui';
-import { buildReport, categoryBreakdown, monthlySeries, ratios, type Ratio } from '../accounting/reports';
+import { buildReport, categoryBreakdown, monthlySeries, periodFlow, positionAt, ratios, type Books, type Ratio } from '../accounting/reports';
+import type { Report } from '../accounting/types';
 import { resolveBounds } from '../accounting/periods';
 import { formatDate, formatMoney, formatMonth, formatPercent, formatRatio, periodLabel, round2 } from '../lib/format';
 import { Badge, Button, Dots, Switch, Checkbox, EmptyState, IconTile } from '../components/ui/primitives';
@@ -26,12 +27,14 @@ import { PeriodPicker, resolvePreset, type PeriodValue, describePeriod } from '.
 import { Segmented } from '../components/ui/Segmented';
 import { Menu } from '../components/ui/Popover';
 import { Modal } from '../components/ui/Modal';
-import { CashflowChart } from '../components/charts/Charts';
+import { CashflowChart, TrendArea } from '../components/charts/Charts';
 import { ReportView } from '../components/report/ReportView';
 import { REPORTS, type ReportKey } from '../app/reports';
 import '../styles/pages/reports.css';
 
 type ViewTab = 'ringkasan' | ReportKey;
+type KpiTone = 'default' | 'pos' | 'neg' | 'warn';
+type KpiItem = { label: string; value: string; tone?: KpiTone; money?: boolean };
 
 const PRIMARY_TABS: { key: ViewTab; label: string }[] = [
   { key: 'ringkasan', label: 'Arus Kas' },
@@ -41,6 +44,134 @@ const PRIMARY_TABS: { key: ViewTab; label: string }[] = [
 ];
 
 const EXTRA_REPORTS: ReportKey[] = ['arus-kas', 'ekuitas', 'lajur', 'umur-piutang', 'umur-hutang', 'anggaran'];
+
+const AS_OF_REPORTS = new Set<ReportKey>(['neraca', 'umur-piutang', 'umur-hutang']);
+
+function rowVal(report: Report | null, key: string, col = 0): number {
+  return report?.rows.find((r) => r.key === key)?.values[col] ?? 0;
+}
+
+function signedTone(v: number): KpiTone {
+  return v > 0.005 ? 'pos' : v < -0.005 ? 'neg' : 'default';
+}
+
+function buildReportKpis(
+  reportKey: ReportKey,
+  report: Report | null,
+  ratioList: Ratio[],
+  b: Books,
+  from: string,
+  to: string,
+): KpiItem[] {
+  switch (reportKey) {
+    case 'laba-rugi': {
+      const flow = periodFlow(b, from, to);
+      const margin = flow.income > 0.005 ? flow.net / flow.income : null;
+      return [
+        { label: 'Pendapatan', value: formatMoney(flow.income), tone: 'pos', money: true },
+        { label: 'Beban', value: formatMoney(flow.expense), tone: 'neg', money: true },
+        { label: flow.net < -0.005 ? 'Rugi bersih' : 'Laba bersih', value: formatMoney(flow.net, { sign: 'always' }), tone: signedTone(flow.net), money: true },
+        { label: 'Margin bersih', value: margin === null ? '0%' : formatPercent(margin, 0) },
+      ];
+    }
+    case 'neraca': {
+      const pos = positionAt(b, to);
+      return [
+        { label: 'Total aset', value: formatMoney(pos.assets), money: true },
+        { label: 'Total liabilitas', value: formatMoney(pos.liabilities), tone: pos.liabilities > 0.005 ? 'neg' : 'default', money: true },
+        { label: 'Ekuitas bersih', value: formatMoney(pos.equity), tone: signedTone(pos.equity), money: true },
+        { label: 'Kas & setara kas', value: formatMoney(pos.cash), money: true },
+      ];
+    }
+    case 'rasio': {
+      let good = 0;
+      let warn = 0;
+      let bad = 0;
+      for (const r of ratioList) {
+        if (r.status === 'good') good++;
+        else if (r.status === 'warn') warn++;
+        else if (r.status === 'bad') bad++;
+      }
+      return [
+        { label: 'Rasio sehat', value: String(good), tone: good > 0 ? 'pos' : 'default' },
+        { label: 'Perlu perhatian', value: String(warn), tone: warn > 0 ? 'warn' : 'default' },
+        { label: 'Lemah', value: String(bad), tone: bad > 0 ? 'neg' : 'default' },
+        { label: 'Total indikator', value: String(ratioList.length) },
+      ];
+    }
+    case 'arus-kas': {
+      const op = rowVal(report, 'st-op');
+      const inv = rowVal(report, 'st-inv');
+      const fin = rowVal(report, 'st-fin');
+      const end = rowVal(report, 't-end');
+      return [
+        { label: 'Aktivitas operasi', value: formatMoney(op, { sign: 'always' }), tone: signedTone(op), money: true },
+        { label: 'Aktivitas investasi', value: formatMoney(inv, { sign: 'always' }), tone: signedTone(inv), money: true },
+        { label: 'Aktivitas pendanaan', value: formatMoney(fin, { sign: 'always' }), tone: signedTone(fin), money: true },
+        { label: 'Kas akhir periode', value: formatMoney(end), money: true },
+      ];
+    }
+    case 'ekuitas': {
+      const begin = rowVal(report, 'eq-begin', 4);
+      const ni = rowVal(report, 'eq-ni', 4);
+      const end = rowVal(report, 'eq-end', 4);
+      const delta = round2(end - begin);
+      return [
+        { label: 'Ekuitas awal', value: formatMoney(begin), money: true },
+        { label: 'Laba periode berjalan', value: formatMoney(ni, { sign: 'always' }), tone: signedTone(ni), money: true },
+        { label: 'Perubahan bersih', value: formatMoney(delta, { sign: 'always' }), tone: signedTone(delta), money: true },
+        { label: 'Ekuitas akhir', value: formatMoney(end), tone: signedTone(end), money: true },
+      ];
+    }
+    case 'umur-piutang':
+    case 'umur-hutang': {
+      const total = rowVal(report, 't-aging', 0);
+      const current = rowVal(report, 't-aging', 1);
+      const d1_30 = rowVal(report, 't-aging', 2);
+      const over30 = round2(rowVal(report, 't-aging', 3) + rowVal(report, 't-aging', 4) + rowVal(report, 't-aging', 5));
+      return [
+        { label: reportKey === 'umur-piutang' ? 'Total piutang' : 'Total hutang', value: formatMoney(total), money: true },
+        { label: 'Belum jatuh tempo', value: formatMoney(current), tone: current > 0.005 ? 'pos' : 'default', money: true },
+        { label: 'Lewat 1–30 hari', value: formatMoney(d1_30), tone: d1_30 > 0.005 ? 'warn' : 'default', money: true },
+        { label: 'Lewat > 30 hari', value: formatMoney(over30), tone: over30 > 0.005 ? 'neg' : 'default', money: true },
+      ];
+    }
+    case 'anggaran': {
+      const budget = rowVal(report, 't-all', 0);
+      const actual = rowVal(report, 't-all', 1);
+      const variance = rowVal(report, 't-all', 2);
+      const pct = budget > 0.005 ? actual / budget : null;
+      return [
+        { label: 'Total anggaran', value: formatMoney(budget), money: true },
+        { label: 'Realisasi', value: formatMoney(actual), money: true },
+        { label: 'Sisa anggaran', value: formatMoney(variance, { sign: 'always' }), tone: signedTone(variance), money: true },
+        { label: 'Terpakai', value: pct === null ? '0%' : formatPercent(pct, 0), tone: pct !== null && pct > 1 ? 'neg' : 'default' },
+      ];
+    }
+    case 'lajur': {
+      const ns = rowVal(report, 't-sum', 0);
+      const lrRev = rowVal(report, 't-sum', 7);
+      const lrExp = rowVal(report, 't-sum', 6);
+      const ni = round2(lrRev - lrExp);
+      const neraca = rowVal(report, 't-final', 8);
+      const allOk = !!report?.checks?.every((c) => c.ok);
+      return [
+        { label: 'Neraca saldo', value: formatMoney(ns), money: true },
+        { label: ni < -0.005 ? 'Rugi bersih' : 'Laba bersih', value: formatMoney(ni, { sign: 'always' }), tone: signedTone(ni), money: true },
+        { label: 'Total neraca', value: formatMoney(neraca), money: true },
+        { label: 'Keseimbangan', value: allOk ? 'Seimbang' : 'Perlu cek', tone: allOk ? 'pos' : 'neg' },
+      ];
+    }
+  }
+}
+
+function contextualLinkFor(reportKey: ReportKey | null): { to: string; label: string } | null {
+  if (!reportKey || reportKey === 'laba-rugi' || reportKey === 'arus-kas') return { to: '/transaksi', label: 'Lihat transaksi' };
+  if (reportKey === 'neraca') return { to: '/dompet', label: 'Lihat akun' };
+  if (reportKey === 'anggaran') return { to: '/anggaran', label: 'Kelola anggaran' };
+  if (reportKey === 'umur-piutang' || reportKey === 'umur-hutang') return { to: '/hutang-piutang', label: 'Lihat hutang & piutang' };
+  return null;
+}
 
 export default function Reports() {
   const tf = useTransformFrom();
@@ -55,6 +186,7 @@ export default function Reports() {
   const [period, setPeriod] = useState<PeriodValue>(() => resolvePreset(reportPreset, b.fyStartMonth, today));
   const [compare, setCompare] = useState(false);
   const [cadence, setCadence] = useState<'monthly' | 'quarterly'>('monthly');
+  const [nwMetric, setNwMetric] = useState<'netWorth' | 'assets'>('netWorth');
   const { exporting, run: runExport } = useExcelExport();
   const [pack, setPack] = useState(params.get('ekspor') === '1');
 
@@ -82,17 +214,17 @@ export default function Reports() {
     else setParams({ r: k }, { replace: true });
   };
 
-  // Data visual Arus Kas ala Monarch
+  const rawSeries = useMemo(() => monthlySeries(b, today.slice(0, 7), 12, today), [b, today]);
+
   const cfSeries = useMemo(() => {
-    const raw = monthlySeries(b, today.slice(0, 7), 12, today);
     if (cadence === 'monthly') {
-      return raw.map((s) => ({
+      return rawSeries.map((s) => ({
         ...s,
         full: formatMonth(s.month) + (s.partial ? ' (berjalan)' : ''),
       }));
     }
     const qMap = new Map<string, { label: string; full: string; income: number; expense: number; net: number }>();
-    for (const s of raw) {
+    for (const s of rawSeries) {
       const yr = s.month.slice(0, 4);
       const q = Math.floor((Number(s.month.slice(5, 7)) - 1) / 3) + 1;
       const k = `${yr}-Q${q}`;
@@ -103,12 +235,38 @@ export default function Reports() {
       qMap.set(k, cur);
     }
     return [...qMap.values()];
-  }, [b, today, cadence]);
+  }, [rawSeries, cadence]);
+
+  const nwChartData = useMemo(
+    () =>
+      rawSeries.map((s) => ({
+        label: s.label,
+        full: formatMonth(s.month) + (s.partial ? ' (berjalan)' : ''),
+        netWorth: s.netWorth,
+        assets: s.assets,
+      })),
+    [rawSeries],
+  );
 
   const revBreak = useMemo(() => categoryBreakdown(b, from, to, 'revenue'), [b, from, to]);
   const expBreak = useMemo(() => categoryBreakdown(b, from, to, 'expense'), [b, from, to]);
   const totalSavings = round2(revBreak.total - expBreak.total);
   const savingsRate = revBreak.total > 0.005 ? totalSavings / revBreak.total : null;
+
+  const ringkasanKpis: KpiItem[] = [
+    { label: 'Pemasukan', value: formatMoney(revBreak.total), tone: 'pos', money: true },
+    { label: 'Pengeluaran', value: formatMoney(expBreak.total), tone: 'neg', money: true },
+    { label: 'Total tabungan', value: formatMoney(totalSavings, { sign: 'always' }), tone: signedTone(totalSavings), money: true },
+    { label: 'Rasio tabungan', value: savingsRate === null ? '0%' : formatPercent(savingsRate, 0) },
+  ];
+
+  const reportKpis = useMemo(
+    () => (reportKey ? buildReportKpis(reportKey, report, ratioList, b, from, to) : []),
+    [reportKey, report, ratioList, b, from, to],
+  );
+
+  const periodHeading = reportKey && AS_OF_REPORTS.has(reportKey) ? `Per ${formatDate(to, 'long')}` : periodLabel(from, to);
+  const quickLink = contextualLinkFor(reportKey);
 
   const exportOne = () =>
     runExport(async ({ exportReports, exportRatios }) => {
@@ -153,20 +311,29 @@ export default function Reports() {
 
           <Menu
             placement="bottom-start"
-            minWidth={220}
+            minWidth={248}
+            className="card-dd-menu"
+            ariaLabel="Laporan lain"
             items={EXTRA_REPORTS.map((k) => {
               const r = REPORTS.find((x) => x.key === k)!;
               return {
                 label: r.label,
+                sub: r.desc,
                 icon: r.icon,
+                role: 'radio',
                 checked: activeTab === k,
                 onSelect: () => selectTab(k),
               };
             })}
             trigger={(p) => (
-              <button type="button" className={`rep-more-btn${isExtraActive ? ' active' : ''}`} {...p}>
+              <button
+                type="button"
+                className={`rep-more-btn${isExtraActive ? ' active' : ''}`}
+                {...p}
+                aria-label={`Laporan lain: ${extraActiveLabel}`}
+              >
                 <span>{extraActiveLabel}</span>
-                <ChevronDown aria-hidden />
+                <ChevronDown className="rep-more-chev" aria-hidden />
               </button>
             )}
           />
@@ -250,28 +417,7 @@ export default function Reports() {
               </Link>
             </div>
 
-            <section className="cf-kpi-grid" aria-label="Ringkasan periode">
-              <div className="card cf-kpi">
-                <strong className="cf-kpi-val num money-val pos">{formatMoney(revBreak.total)}</strong>
-                <span className="cf-kpi-lbl">Pemasukan</span>
-              </div>
-              <div className="card cf-kpi">
-                <strong className="cf-kpi-val num money-val neg">{formatMoney(expBreak.total)}</strong>
-                <span className="cf-kpi-lbl">Pengeluaran</span>
-              </div>
-              <div className="card cf-kpi">
-                <strong className={`cf-kpi-val num money-val${totalSavings > 0.005 ? ' pos' : totalSavings < -0.005 ? ' neg' : ''}`}>
-                  {formatMoney(totalSavings, { sign: 'always' })}
-                </strong>
-                <span className="cf-kpi-lbl">Total tabungan</span>
-              </div>
-              <div className="card cf-kpi">
-                <strong className="cf-kpi-val num">
-                  {savingsRate === null ? '0%' : formatPercent(savingsRate, 0)}
-                </strong>
-                <span className="cf-kpi-lbl">Rasio tabungan</span>
-              </div>
-            </section>
+            <KpiStrip items={ringkasanKpis} ariaLabel="Ringkasan arus kas" />
 
             <CategoryFillCard
               title="Pemasukan"
@@ -292,39 +438,136 @@ export default function Reports() {
         ) : (
           <motion.div
             key={activeTab + from + to + compare}
-            className="report-main"
+            className="cf-wrap report-main"
             initial={{ opacity: 0, transform: tf('translateY(6px)', 'translateY(0px)') }}
             animate={{ opacity: 1, transform: 'translateY(0px)' }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.16 }}
           >
-            {((meta?.compare ?? false) || checks.length > 0) && (
-              <div className="report-controls card no-print">
+            {reportKey === 'laba-rugi' && (
+              <section className="card mn-card cf-chart-card no-print" aria-label="Grafik tren pendapatan dan beban">
+                <div className="mn-head">
+                  <div className="mn-head-inline">
+                    <h2 className="card-title">Pendapatan &amp; beban</h2>
+                    <span className="mn-head-sub">
+                      {cadence === 'monthly' ? '12 bulan terakhir' : 'Per kuartal'}
+                    </span>
+                  </div>
+                  <div className="cf-chart-tools">
+                    <div className="cf-cadence" role="tablist" aria-label="Interval grafik laba rugi">
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={cadence === 'monthly'}
+                        className={`cf-cad-btn${cadence === 'monthly' ? ' active' : ''}`}
+                        onClick={() => setCadence('monthly')}
+                      >
+                        Bulanan
+                      </button>
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={cadence === 'quarterly'}
+                        className={`cf-cad-btn${cadence === 'quarterly' ? ' active' : ''}`}
+                        onClick={() => setCadence('quarterly')}
+                      >
+                        Kuartalan
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                <div className="mn-body cf-chart-body">
+                  <CashflowChart data={cfSeries} height={240} showNet />
+                </div>
+              </section>
+            )}
+
+            {reportKey === 'neraca' && (
+              <section className="card mn-card cf-chart-card no-print" aria-label="Grafik tren posisi keuangan">
+                <div className="mn-head">
+                  <div className="mn-head-inline">
+                    <h2 className="card-title">{nwMetric === 'netWorth' ? 'Kekayaan bersih' : 'Total aset'}</h2>
+                    <span className="mn-head-sub">12 bulan terakhir</span>
+                  </div>
+                  <div className="cf-chart-tools">
+                    <div className="cf-cadence" role="tablist" aria-label="Metrik posisi keuangan">
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={nwMetric === 'netWorth'}
+                        className={`cf-cad-btn${nwMetric === 'netWorth' ? ' active' : ''}`}
+                        onClick={() => setNwMetric('netWorth')}
+                      >
+                        Kekayaan bersih
+                      </button>
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={nwMetric === 'assets'}
+                        className={`cf-cad-btn${nwMetric === 'assets' ? ' active' : ''}`}
+                        onClick={() => setNwMetric('assets')}
+                      >
+                        Total aset
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                <div className="mn-body cf-chart-body">
+                  <TrendArea
+                    data={nwChartData}
+                    dataKey={nwMetric}
+                    height={240}
+                    color={nwMetric === 'netWorth' ? 'var(--chart-nw)' : 'var(--pos)'}
+                    showAxis
+                    showYAxis
+                    label={nwMetric === 'netWorth' ? 'Kekayaan bersih' : 'Total aset'}
+                  />
+                </div>
+              </section>
+            )}
+
+            <div className="cf-period-bar no-print">
+              <div className="cf-period-lead">
+                <h2 className="cf-period-title">{periodHeading}</h2>
+                {checks.length > 0 &&
+                  (checks.every((c) => c.ok) ? (
+                    <Badge tone="pos" icon={CircleCheck}>
+                      Seimbang
+                    </Badge>
+                  ) : (
+                    <Link to="/pengaturan/data#integritas" className="badge-link">
+                      <Badge tone="neg" icon={TriangleAlert}>
+                        {checks.filter((c) => !c.ok).length} uji keseimbangan gagal
+                      </Badge>
+                    </Link>
+                  ))}
+              </div>
+              <div className="cf-period-actions">
                 {meta?.compare && (
                   <label className="row compare-toggle">
-                    <Switch checked={compare} onChange={setCompare} label="Bandingkan periode" />
-                    <span>Bandingkan periode sebelumnya</span>
+                    <Switch checked={compare} onChange={setCompare} label="Bandingkan periode sebelumnya" />
+                    <span>Bandingkan periode</span>
                   </label>
                 )}
-                <span className="spacer" />
-                {checks.length === 0 ? null : checks.every((c) => c.ok) ? (
-                  <Badge tone="pos" icon={CircleCheck}>
-                    Seimbang
-                  </Badge>
-                ) : (
-                  <Link to="/pengaturan/data#integritas" className="badge-link">
-                    <Badge tone="neg" icon={TriangleAlert}>
-                      {checks.filter((c) => !c.ok).length} uji keseimbangan gagal — periksa di Pengaturan
-                    </Badge>
+                {quickLink && (
+                  <Link to={quickLink.to} className="cf-tx-link">
+                    {quickLink.label} <ChevronRight aria-hidden />
                   </Link>
                 )}
               </div>
-            )}
+            </div>
+
+            {reportKpis.length > 0 && <KpiStrip items={reportKpis} ariaLabel={`Ringkasan ${meta?.label ?? 'laporan'}`} />}
 
             {reportKey === 'rasio' ? (
-              <RatiosView list={ratioList} from={from} to={to} entity={b.data.profile.entityName} />
+              <RatiosView list={ratioList} from={from} to={to} entity={b.data.profile.entityName || 'Buku Keuangan'} />
             ) : report ? (
-              <ReportView report={report} entity={b.data.profile.entityName || 'Buku Keuangan'} onAccount={(id) => nav(`/buku-besar?akun=${id}`)} />
+              <ReportView
+                report={report}
+                entity={b.data.profile.entityName || 'Buku Keuangan'}
+                accounts={b.acc}
+                onAccount={(id) => nav(`/buku-besar?akun=${id}`)}
+              />
             ) : null}
           </motion.div>
         )}
@@ -332,6 +575,21 @@ export default function Reports() {
 
       {pack && <PackModal onClose={() => setPack(false)} initialPeriod={period} />}
     </div>
+  );
+}
+
+function KpiStrip({ items, ariaLabel = 'Ringkasan periode' }: { items: KpiItem[]; ariaLabel?: string }) {
+  return (
+    <section className="cf-kpi-grid" aria-label={ariaLabel}>
+      {items.map((k) => (
+        <div key={k.label} className="card cf-kpi">
+          <strong className={`cf-kpi-val num${k.money ? ' money-val' : ''}${k.tone && k.tone !== 'default' ? ` ${k.tone}` : ''}`}>
+            {k.value}
+          </strong>
+          <span className="cf-kpi-lbl">{k.label}</span>
+        </div>
+      ))}
+    </section>
   );
 }
 
@@ -404,39 +662,47 @@ const RATIO_STATUS = {
 function RatiosView({ list, from, to, entity }: { list: Ratio[]; from: string; to: string; entity: string }) {
   const groups = [...new Set(list.map((r) => r.group))];
   return (
-    <div className="paper ratios-paper">
-      <div className="paper-head">
+    <div className="ratios-stack">
+      <div className="paper-head print-only">
         <div className="ph-entity">{entity}</div>
         <div className="ph-title">Analisis Rasio Keuangan</div>
         <div className="ph-period">
           Periode {formatDate(from, 'long')} – {formatDate(to, 'long')}
         </div>
       </div>
-      {groups.map((g) => (
-        <div key={g} className="ratio-group">
-          <h2>{g}</h2>
-          <div className="ratio-grid">
-            {list
-              .filter((r) => r.group === g)
-              .map((r) => {
-                const [tone, label] = RATIO_STATUS[r.status];
-                return (
-                  <div key={r.name} className={`ratio-card st-${r.status}`}>
-                    <div className="row rc-head">
-                      <span className="rc-name">{r.name}</span>
-                      <Badge tone={tone} dot>
-                        {label}
-                      </Badge>
+      {groups.map((g) => {
+        const items = list.filter((r) => r.group === g);
+        return (
+          <section key={g} className="card mn-card ratio-group-card" aria-label={`Rasio ${g}`}>
+            <div className="mn-head">
+              <div className="mn-head-inline">
+                <h2 className="card-title">{g}</h2>
+                <span className="mn-head-sub">{items.length} indikator</span>
+              </div>
+            </div>
+            <div className="mn-body ratio-group-body">
+              <div className="ratio-grid">
+                {items.map((r) => {
+                  const [tone, label] = RATIO_STATUS[r.status];
+                  return (
+                    <div key={r.name} className={`ratio-card st-${r.status}`}>
+                      <div className="row rc-head">
+                        <span className="rc-name">{r.name}</span>
+                        <Badge tone={tone} dot>
+                          {label}
+                        </Badge>
+                      </div>
+                      <div className="rc-value num">{formatRatio(r.value, r.unit)}</div>
+                      <div className="rc-formula">{r.formula}</div>
+                      <div className="rc-bench">Acuan {r.benchmark}</div>
                     </div>
-                    <div className="rc-value num">{formatRatio(r.value, r.unit)}</div>
-                    <div className="rc-formula">{r.formula}</div>
-                    <div className="rc-bench">Acuan {r.benchmark}</div>
-                  </div>
-                );
-              })}
-          </div>
-        </div>
-      ))}
+                  );
+                })}
+              </div>
+            </div>
+          </section>
+        );
+      })}
     </div>
   );
 }

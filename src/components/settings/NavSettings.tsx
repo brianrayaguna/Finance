@@ -8,7 +8,6 @@ import {
   APP_MODULES,
   DEFAULT_TAB_BAR,
   NAV,
-  SIMPLE_HIDDEN,
   TAB_BAR_CANDIDATES,
   TAB_SHORT_LABEL,
   defaultNavPrefs,
@@ -27,9 +26,7 @@ export function NavSettings({ isPhone }: { isPhone: boolean }) {
   const navigate = useNavigate();
   const prefs = usePrefs();
   const disabled = disabledRoutes(prefs.nav.disabledModules ?? []);
-  const options = LANDING_OPTIONS.filter(
-    (to) => !disabled.has(to) && !(prefs.mode === 'simple' && SIMPLE_HIDDEN.includes(to)),
-  ).map((to) => ({ value: to, label: navLabel(to, prefs.mode) }));
+  const options = LANDING_OPTIONS.filter((to) => !disabled.has(to)).map((to) => ({ value: to, label: navLabel(to) }));
 
   return (
     <div id="set-navigasi">
@@ -58,7 +55,6 @@ export function NavSettings({ isPhone }: { isPhone: boolean }) {
 
 function MenuSettings() {
   const nav = usePrefs((s) => s.nav);
-  const mode = usePrefs((s) => s.mode);
   const setNav = usePrefs((s) => s.setNav);
   const landing = usePrefs((s) => s.landing);
   const setPrefs = usePrefs((s) => s.set);
@@ -131,10 +127,9 @@ function MenuSettings() {
     if (!on && APP_MODULES.find((m) => m.id === id)?.routes.includes(landing)) setPrefs({ landing: '/' });
   };
 
-  const simpleHidden = mode === 'simple' ? new Set(SIMPLE_HIDDEN) : null;
-  const tabOptions = TAB_BAR_CANDIDATES.filter((to) => !modOff.has(to) && !simpleHidden?.has(to)).map((to) => ({
+  const tabOptions = TAB_BAR_CANDIDATES.filter((to) => !modOff.has(to)).map((to) => ({
     value: to,
-    label: TAB_SHORT_LABEL[to] ?? navLabel(to, mode),
+    label: TAB_SHORT_LABEL[to] ?? navLabel(to),
   }));
 
   const custom =
@@ -161,18 +156,12 @@ function MenuSettings() {
       </SettingsGroup>
 
       <SettingsGroup title="Modul" desc="Pilih fitur yang digunakan dalam buku ini.">
-        {APP_MODULES.map((m) => {
-          const accOnly = mode === 'simple' && m.routes.every((r) => SIMPLE_HIDDEN.includes(r));
-          return (
-            <div key={m.id} className={`navset-row${accOnly ? ' off' : ''}`}>
-              <span className="grow navset-label">
-                {m.label}
-                {accOnly && <span className="navset-note">Khusus Mode Akuntan</span>}
-              </span>
-              <Switch checked={!disabled.has(m.id)} onChange={(on) => toggleModule(m.id, on)} label={m.label} />
-            </div>
-          );
-        })}
+        {APP_MODULES.map((m) => (
+          <div key={m.id} className="navset-row">
+            <span className="grow navset-label">{m.label}</span>
+            <Switch checked={!disabled.has(m.id)} onChange={(on) => toggleModule(m.id, on)} label={m.label} />
+          </div>
+        ))}
       </SettingsGroup>
 
       <SettingsGroup title="Menu bilah sisi" desc="Seret menu untuk mengubah urutan. Gunakan bintang untuk menandai favorit.">
@@ -185,14 +174,13 @@ function MenuSettings() {
                 <div className="label-caps">{sec.section}</div>
                 {items.map((it) => {
                   const isHidden = hidden.has(it.to);
-                  const bySimple = mode === 'simple' && SIMPLE_HIDDEN.includes(it.to);
                   const isPinned = pinned.has(it.to);
                   return (
                     <div
                       key={it.to}
                       data-nav-sec={sec.id}
                       data-nav-route={it.to}
-                      className={`navset-row${isHidden || bySimple ? ' off' : ''}${dragId === it.to ? ' dragging' : ''}`}
+                      className={`navset-row${isHidden ? ' off' : ''}${dragId === it.to ? ' dragging' : ''}`}
                     >
                       <button
                         type="button"
@@ -213,10 +201,7 @@ function MenuSettings() {
                         <GripVertical aria-hidden />
                       </button>
                       <it.icon className="navset-ico" aria-hidden />
-                      <span className="grow navset-label">
-                        {it.label}
-                        {bySimple && <span className="navset-note">Mode Sederhana</span>}
-                      </span>
+                      <span className="grow navset-label">{it.label}</span>
                       <Tooltip label={isPinned ? 'Lepas dari Favorit' : 'Sematkan ke Favorit'}>
                         <button
                           type="button"

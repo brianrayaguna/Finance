@@ -20,7 +20,7 @@
   --dur-2: 180ms;
   --dur-3: 280ms;
 
-  --sidebar-w: 224px;
+  --sidebar-w: 204px;
   --sidebar-w-collapsed: 56px;
   --topbar-h: 56px;
   --safe-top: max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px));

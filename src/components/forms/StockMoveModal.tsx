@@ -69,6 +69,7 @@ export function StockMoveModal({
 
   const isIn = type === 'in';
   const needsUnitCost = isIn || (type === 'adjust' && adjustSign === 1);
+  const totalCost = needsUnitCost && qty && qty > 0 && unitCost && unitCost > 0 ? qty * unitCost : 0;
   useEffect(() => {
     if (!needsUnitCost) return;
     setUnitCost(selected?.costPrice && selected.costPrice > 0 ? selected.costPrice : null);
@@ -233,6 +234,12 @@ export function StockMoveModal({
           <Field label="Catatan" optional className="span-2">
             <TextInput value={note} onChange={setNote} placeholder="Opsional" data-field />
           </Field>
+          {totalCost > 0 && (
+            <div className="form-preview-strip span-2">
+              <span className="fp-label">Total nilai mutasi</span>
+              <span className="fp-val num money-val">{formatMoney(totalCost)}</span>
+            </div>
+          )}
         </div>
       </div>
     </Modal>

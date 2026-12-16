@@ -16,7 +16,7 @@ import {
   Download,
 } from '../lib/glyphs';
 import { useBooks, useToday } from '../hooks/useApp';
-import { usePrefs, useUI } from '../store/ui';
+import { useUI } from '../store/ui';
 import { addTransaction, updateAccount } from '../store/data';
 import { notify } from '../store/history';
 import { SUBTYPE_META, SYS } from '../accounting/coa';
@@ -85,7 +85,6 @@ export default function Wallets() {
   const nav = useNavigate();
   const openTx = useUI((s) => s.openTx);
   const editTx = useUI((s) => s.editTx);
-  const simple = usePrefs((s) => s.mode) === 'simple';
   const modal = useAccountModal();
   const [metric, setMetric] = useState<HeroMetric>('netWorth');
   const [rangeKey, setRangeKey] = useState<number>(12);
@@ -232,7 +231,7 @@ export default function Wallets() {
         <div className="acc-row-main">
           <div className="acc-row-name truncate">
             {a.name}
-            {!simple && <span className="acc-row-code"> {a.code}</span>}
+            <span className="acc-row-code"> {a.code}</span>
           </div>
           <div className="acc-row-sub truncate">{SUBTYPE_META[a.subtype].label}</div>
         </div>
@@ -498,7 +497,6 @@ export default function Wallets() {
               recentTxs={drawerTxs}
               acc={b.acc}
               txById={b.txById}
-              simple={simple}
               onEdit={(a) => {
                 setDrawerId(null);
                 modal.openEdit('wallet', a);
@@ -554,7 +552,6 @@ function WalletInspector({
   recentTxs,
   acc,
   txById,
-  simple,
   onEdit,
   onTransfer,
   onReconcile,
@@ -567,7 +564,6 @@ function WalletInspector({
   recentTxs: Transaction[];
   acc: Map<string, Account>;
   txById: Map<string, Transaction>;
-  simple: boolean;
   onEdit: (a: Account) => void;
   onTransfer: (a: Account) => void;
   onReconcile: (a: Account) => void;
@@ -587,8 +583,7 @@ function WalletInspector({
       <div className="wl-insp-hero">
         <div className="wl-insp-top">
           <span className="wl-insp-sub">
-            {!simple ? `${a.code} · ` : ''}
-            {liab ? (overpaid ? 'Kelebihan bayar' : 'Tagihan') : 'Saldo saat ini'}
+            {a.code} · {liab ? (overpaid ? 'Kelebihan bayar' : 'Tagihan') : 'Saldo saat ini'}
           </span>
           <div className="wl-insp-right-tools">
             {!isZero(trend) && (

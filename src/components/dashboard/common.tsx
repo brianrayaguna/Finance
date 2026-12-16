@@ -35,7 +35,7 @@ export interface DashData {
   pos: Position;
   prevPos: Position;
   compact: boolean;
-  width: number;
+  compactWidth: boolean;
 }
 
 export const DashCtx = createContext<DashData | null>(null);
@@ -133,35 +133,51 @@ export const EmbedProvider = EmbedCtx.Provider;
 export const useEmbedded = () => useContext(EmbedCtx);
 
 export interface CardHeadProps {
-  title: string;
+  title: ReactNode;
+  titleTo?: string;
+  titleLabel?: string;
   sub?: ReactNode;
   to?: string;
   link?: string;
   actions?: ReactNode;
   inlineSub?: boolean;
+  headLead?: boolean;
 }
 
-export function CardHead({ title, sub, to, link, actions, inlineSub = true }: CardHeadProps) {
+export function CardHead({ title, titleTo, titleLabel, sub, to, link, actions, inlineSub = true, headLead = false }: CardHeadProps) {
   const embedded = useEmbedded();
+  const mainClass = headLead ? 'card-head-lead grow' : inlineSub ? 'card-head-main is-inline grow' : 'card-head-main grow';
+  const rightTo = to ?? (embedded ? titleTo : undefined);
+  const rightLabel = link ?? 'Lihat';
   return (
-    <div className={`card-head${embedded ? ' embedded' : ''}`}>
-      <div className={inlineSub ? 'card-head-main is-inline grow' : 'card-head-main grow'}>
-        <h2 className={embedded ? 'sr-only' : 'card-title'}>{title}</h2>
+    <header className={`card-head${embedded ? ' embedded' : ''}`}>
+      <div className={mainClass}>
+        {embedded ? (
+          <h2 className="sr-only">{title}</h2>
+        ) : titleTo ? (
+          <h2 className="card-title">
+            <Link to={titleTo} className="card-title-link" aria-label={titleLabel}>
+              {title}
+            </Link>
+          </h2>
+        ) : (
+          <h2 className="card-title">{title}</h2>
+        )}
         {sub && <div className="card-sub">{sub}</div>}
       </div>
       {actions}
-      {to && (
-        <Link to={to} className="card-link">
-          {link} <ChevronRight aria-hidden />
+      {rightTo && (
+        <Link to={rightTo} className="card-link">
+          {rightLabel} <ChevronRight aria-hidden />
         </Link>
       )}
-    </div>
+    </header>
   );
 }
 
 export function WCard({ className = '', children }: { className?: string; children: ReactNode }) {
   const embedded = useEmbedded();
-  return <div className={embedded ? `w-embed ${className}` : `card w-card ${className}`}>{children}</div>;
+  return <article className={embedded ? `w-embed ${className}`.trim() : `card w-card ${className}`.trim()}>{children}</article>;
 }
 
 export interface WidgetEmptyProps {
@@ -177,23 +193,54 @@ export function WidgetEmpty({ icon, title, text, action }: WidgetEmptyProps) {
 
 export function WidgetShell({
   title,
+  titleTo,
+  titleLabel,
   sub,
   to,
   link,
   actions,
+  inlineSub,
+  headLead,
+  cardClass = '',
   bodyClass = '',
+  flush = false,
   empty,
   after,
   children,
-}: CardHeadProps & { bodyClass?: string; empty?: WidgetEmptyProps | false; after?: ReactNode; children?: ReactNode }) {
+}: CardHeadProps & {
+  cardClass?: string;
+  bodyClass?: string;
+  flush?: boolean;
+  empty?: WidgetEmptyProps | false;
+  after?: ReactNode;
+  children?: ReactNode;
+}) {
+  const bodyCls = ['card-body', flush && !empty ? 'is-flush' : '', bodyClass].filter(Boolean).join(' ');
   return (
-    <WCard>
-      <CardHead title={title} sub={sub} to={to} link={link} actions={actions} />
-      <div className={bodyClass ? `card-body ${bodyClass}` : 'card-body'}>
-        {empty ? <WidgetEmpty {...empty} /> : children}
-      </div>
+    <WCard className={cardClass}>
+      <CardHead
+        title={title}
+        titleTo={titleTo}
+        titleLabel={titleLabel}
+        sub={sub}
+        to={to}
+        link={link}
+        actions={actions}
+        inlineSub={inlineSub}
+        headLead={headLead}
+      />
+      <div className={bodyCls}>{empty ? <WidgetEmpty {...empty} /> : children}</div>
       {after}
     </WCard>
+  );
+}
+
+export function ChartFigure({ summary, className = '', children }: { summary: string; className?: string; children: ReactNode }) {
+  return (
+    <figure className={className ? `chart-fig ${className}` : 'chart-fig'}>
+      <figcaption className="sr-only">{summary}</figcaption>
+      {children}
+    </figure>
   );
 }
 

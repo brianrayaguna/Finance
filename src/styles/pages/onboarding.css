@@ -541,11 +541,18 @@
     padding: 8px 10px;
     text-align: left;
     border-radius: var(--radius);
-    transition: background var(--dur-fast) var(--ease);
+    transition: background-color var(--dur-1) var(--ease), transform var(--dur-1) var(--ease-out);
   }
 
-  .gs-row:hover {
-    background: var(--fill);
+  @media (hover: hover) and (pointer: fine) {
+    .gs-row:hover {
+      background: var(--fill);
+    }
+  }
+
+  .gs-row:active {
+    background: var(--fill-2);
+    transform: scale(0.992);
   }
 
   .gs-step-ico {

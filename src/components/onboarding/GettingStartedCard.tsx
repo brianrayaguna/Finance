@@ -1,10 +1,9 @@
-import { useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { BookOpen, Check, Flag, Layers, Tag } from '../../lib/glyphs';
 import { useData } from '../../store/data';
 import { usePrefs } from '../../store/ui';
 
 export function GettingStartedCard() {
-  const navigate = useNavigate();
   const data = useData((s) => s.data);
   const onboardingDismissed = usePrefs((s) => s.onboardingDismissed);
   const setPrefs = usePrefs((s) => s.set);
@@ -22,28 +21,28 @@ export function GettingStartedCard() {
       title: 'Tambah akun atau saldo awal',
       icon: Layers,
       done: activeWallets > 1 || hasOpening,
-      run: () => navigate('/dompet'),
+      to: '/dompet',
     },
     {
       id: 'categories',
       title: 'Sesuaikan kategori',
       icon: Tag,
       done: nonOpeningCount > 0,
-      run: () => navigate('/akun'),
+      to: '/akun',
     },
     {
       id: 'goal',
       title: 'Buat target tabungan',
       icon: Flag,
       done: data.goals.length > 0,
-      run: () => navigate('/anggaran'),
+      to: '/anggaran#target',
     },
     {
       id: 'budget',
       title: 'Buat anggaran bulanan',
       icon: BookOpen,
       done: data.budgets.length > 0,
-      run: () => navigate('/anggaran'),
+      to: '/anggaran',
     },
   ];
 
@@ -67,12 +66,12 @@ export function GettingStartedCard() {
         ))}
       </div>
 
-      <ul className="gs-list">
+      <ul className="gs-list" role="list">
         {steps.map((s) => {
           const Icon = s.icon;
           return (
             <li key={s.id}>
-              <button type="button" className={`gs-row${s.done ? ' done' : ''}`} onClick={s.run}>
+              <Link to={s.to} className={`gs-row${s.done ? ' done' : ''}`}>
                 <span className="gs-step-ico" aria-hidden>
                   <Icon />
                 </span>
@@ -80,7 +79,7 @@ export function GettingStartedCard() {
                 <span className={`gs-check${s.done ? ' done' : ''}`} aria-hidden>
                   {s.done && <Check />}
                 </span>
-              </button>
+              </Link>
             </li>
           );
         })}

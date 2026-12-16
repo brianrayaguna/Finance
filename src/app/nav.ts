@@ -62,7 +62,7 @@ export const NAV: NavSection[] = [
     id: 'pembukuan',
     section: 'Pembukuan',
     items: [
-      { to: '/akun', label: 'Bagan Akun & Kategori', icon: Tag, desc: 'Struktur kategori & bagan akun' },
+      { to: '/akun', label: 'Bagan Akun', icon: Tag, desc: 'Kategori & bagan akun lengkap' },
       { to: '/jurnal', label: 'Jurnal Umum', icon: NotebookPen, hotkey: '7', desc: 'Jurnal berpasangan' },
       { to: '/buku-besar', label: 'Buku Besar', icon: BookOpenText, hotkey: '8', desc: 'Mutasi per akun' },
       { to: '/neraca-saldo', label: 'Neraca Saldo', icon: Scale, desc: 'Uji keseimbangan akun' },
@@ -79,8 +79,6 @@ export const NAV_ALIASES: NavItem[] = [{ to: '/transaksi?tampil=kalender', label
 export const ALL_NAV = [...NAV.flatMap((s) => s.items), ...NAV_FOOT, ...NAV_ALIASES];
 
 /* ───────── Personalisasi navigasi ───────── */
-
-export type UiMode = 'simple' | 'accountant';
 
 export type AppModule = 'stock' | 'assets' | 'budgets' | 'debts' | 'accounting';
 
@@ -134,8 +132,8 @@ export const defaultNavPrefs = (): NavPrefs => ({
   disabledModules: [],
 });
 
-/** Halaman pembukuan & bisnis yang disembunyikan pada Mode Sederhana */
-export const SIMPLE_HIDDEN = ['/jurnal', '/buku-besar', '/neraca-saldo', '/aset', '/persediaan'];
+/** Rute yang dikelompokkan dalam bagian Pembukuan di bilah sisi */
+export const BOOKKEEPING_ROUTES = ['/aset', '/persediaan', '/akun', '/jurnal', '/buku-besar', '/neraca-saldo'];
 
 /** Kelompok sidebar di luar NAV yang juga dapat dilipat */
 export const SIDEBAR_GROUPS = ['favorit', 'rekening'];
@@ -194,25 +192,22 @@ export function orderedItems(sec: NavSection, prefs: NavPrefs): NavItem[] {
   return [...sec.items].sort((a, b) => rank(a.to) - rank(b.to));
 }
 
-export function navItemLabel(it: NavItem, mode: UiMode = 'accountant'): string {
-  return mode === 'simple' && it.to === '/akun' ? 'Kategori' : it.label;
+export function navItemLabel(it: NavItem): string {
+  return it.label;
 }
 
-/** Model sidebar: favorit + kelompok, dengan item tersembunyi/mode/modul sudah disaring. */
-export function buildNav(prefs: NavPrefs, mode: UiMode) {
+/** Model sidebar: favorit + kelompok, dengan item tersembunyi & modul dinonaktifkan sudah disaring. */
+export function buildNav(prefs: NavPrefs) {
   const modOff = disabledRoutes(prefs.disabledModules ?? []);
-  const hidden = new Set([...prefs.hidden, ...(mode === 'simple' ? SIMPLE_HIDDEN : []), ...modOff]);
+  const hidden = new Set([...prefs.hidden, ...modOff]);
   const pinned = prefs.pinned.filter((to) => !hidden.has(to));
   const pinnedSet = new Set(pinned);
-  const adapt = (it: NavItem): NavItem => (mode === 'simple' && it.to === '/akun' ? { ...it, label: 'Kategori' } : it);
-  const byRoute = new Map(NAV.flatMap((s) => s.items.map((i) => [i.to, adapt(i)] as const)));
+  const byRoute = new Map(NAV.flatMap((s) => s.items.map((i) => [i.to, i] as const)));
   return {
     favorites: pinned.map((to) => byRoute.get(to)).filter((x): x is NavItem => !!x),
     sections: NAV.map((sec) => ({
       ...sec,
-      items: orderedItems(sec, prefs)
-        .filter((i) => !hidden.has(i.to) && !pinnedSet.has(i.to))
-        .map(adapt),
+      items: orderedItems(sec, prefs).filter((i) => !hidden.has(i.to) && !pinnedSet.has(i.to)),
     })).filter((sec) => sec.items.length > 0),
   };
 }
@@ -230,11 +225,10 @@ export function disabledWidgetIds(modules: AppModule[]): Set<string> {
   return out;
 }
 
-/** Lima item tab bawah setelah filter modul & mode (fallback ke default bila slot kosong). */
-export function resolveTabBar(prefs: NavPrefs, mode: UiMode = 'accountant'): NavItem[] {
+/** Lima item tab bawah setelah filter modul (fallback ke default bila slot kosong). */
+export function resolveTabBar(prefs: NavPrefs): NavItem[] {
   const modOff = disabledRoutes(prefs.disabledModules ?? []);
-  const simpleOff = mode === 'simple' ? new Set(SIMPLE_HIDDEN) : null;
-  const blocked = (r: string) => modOff.has(r) || !!simpleOff?.has(r);
+  const blocked = (r: string) => modOff.has(r);
   const byRoute = new Map([...NAV.flatMap((s) => s.items), ...NAV_FOOT].map((i) => [i.to, i] as const));
   const source = prefs.tabBar?.length === 5 ? prefs.tabBar : DEFAULT_TAB_BAR;
   return source.map((to, i) => {
@@ -251,9 +245,9 @@ function find(pathname: string): NavItem | undefined {
   return ALL_NAV.filter((n) => n.to !== '/' && pathname.startsWith(n.to)).sort((a, b) => b.to.length - a.to.length)[0];
 }
 
-export function navLabel(pathname: string, mode: UiMode = 'accountant'): string {
+export function navLabel(pathname: string): string {
   const it = find(pathname);
-  return it ? navItemLabel(it, mode) : 'Keuanganku';
+  return it ? navItemLabel(it) : 'Keuanganku';
 }
 
 /** Nama kelompok navigasi untuk halaman aktif (mis. "Perencanaan") */

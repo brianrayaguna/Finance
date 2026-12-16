@@ -48,7 +48,7 @@ import {
   updateTransaction,
 } from '../../store/data';
 import { DEFAULT_LOCATION_ID, computeStock, itemQty } from '../../accounting/stock';
-import { usePrefs, useUI } from '../../store/ui';
+import { useUI } from '../../store/ui';
 import { confirmDelete, notify } from '../../store/history';
 import { addDays, daysBetween, formatDate, formatMoney, nowTime, round2 } from '../../lib/format';
 import { focusField, focusNext, useSubmitRef } from '../../lib/focus';
@@ -163,7 +163,6 @@ function TransactionModal({ open, onClose, editing, defaults }: ModalProps) {
   const b = useBooks();
   const today = useToday();
   const data = b.data;
-  const uiMode = usePrefs((s) => s.mode);
   const [d, setD] = useState<TxDraft>(() => initTxDraft(getData(), editing, defaults));
   const [ui, setUi] = useState(() => ({ tried: false, journal: false }));
   const autoDebtAmt = useRef<number | null>(null);
@@ -418,7 +417,7 @@ function TransactionModal({ open, onClose, editing, defaults }: ModalProps) {
         ) : (
           <span className="tx-type-static">{TX_META[type].label}</span>
         )}
-        {editing && uiMode !== 'simple' && <span className="tx-ref-chip truncate">{editing.ref}</span>}
+        {editing && <span className="tx-ref-chip truncate">{editing.ref}</span>}
       </div>
 
       <div className="tx-sheet-head-right">
@@ -773,11 +772,9 @@ function TransactionModal({ open, onClose, editing, defaults }: ModalProps) {
           </div>
         )}
 
-        {uiMode !== 'simple' && (
-          <div className="tx-journal-wrap">
-            <JournalPreview open={ui.journal} onToggle={() => setUi((u) => ({ ...u, journal: !u.journal }))} preview={preview} accounts={data.accounts} />
-          </div>
-        )}
+        <div className="tx-journal-wrap">
+          <JournalPreview open={ui.journal} onToggle={() => setUi((u) => ({ ...u, journal: !u.journal }))} preview={preview} accounts={data.accounts} />
+        </div>
       </div>
     </Modal>
   );

@@ -169,17 +169,7 @@ function PreferencesSettings({ isPhone }: { isPhone: boolean }) {
   const prefs = usePrefs();
   return (
     <div id="set-preferensi">
-      <SettingsGroup title="Pembukuan" desc="Tentukan fitur yang tersedia dan periode bawaan laporan.">
-        <SegmentedRow
-          title="Mode aplikasi"
-          desc={prefs.mode === 'simple' ? 'Fitur lanjutan disembunyikan. Semua laporan tetap tersedia.' : 'Jurnal, buku besar, persediaan, dan aset tetap ditampilkan.'}
-          value={prefs.mode}
-          onChange={(mode) => prefs.set({ mode })}
-          options={[
-            { value: 'simple', label: 'Sederhana' },
-            { value: 'accountant', label: 'Akuntan' },
-          ]}
-        />
+      <SettingsGroup title="Pembukuan" desc="Atur awal pekan dan periode bawaan laporan.">
         <SegmentedRow
           title="Awal pekan"
           value={String(prefs.weekStart) as '0' | '1'}
@@ -201,7 +191,12 @@ function PreferencesSettings({ isPhone }: { isPhone: boolean }) {
         </Row>
       </SettingsGroup>
       <SettingsGroup title="Nominal" desc="Atur cara angka keuangan ditampilkan.">
-        <SwitchRow title="Sembunyikan nominal" desc={isPhone ? undefined : 'Pintasan keyboard H'} checked={prefs.hideAmounts} onChange={(hideAmounts) => prefs.set({ hideAmounts })} />
+        <SwitchRow
+          title="Sembunyikan nominal"
+          desc={isPhone ? 'Sembunyikan angka keuangan di layar.' : 'Sembunyikan angka keuangan di layar. Pintasan tombol H.'}
+          checked={prefs.hideAmounts}
+          onChange={(hideAmounts) => prefs.set({ hideAmounts })}
+        />
         <SwitchRow title="Angka ringkas" desc="Contoh tampilan ringkas Rp 1,25 jt." checked={prefs.compactNumbers} onChange={(compactNumbers) => prefs.set({ compactNumbers })} />
       </SettingsGroup>
     </div>
@@ -228,7 +223,7 @@ function AboutSettings() {
             Lihat pintasan
           </Button>
         </Row>
-        <Row title="Panduan awal" desc="Buka kembali pengaturan nama buku, mode aplikasi, dan dompet pertama">
+        <Row title="Panduan awal" desc="Buka kembali pengaturan nama buku dan akun pertama">
           <Button
             onClick={() => {
               usePrefs.getState().set({ onboardingDismissed: false });

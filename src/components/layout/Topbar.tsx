@@ -2,7 +2,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ChevronLeft, LayoutGrid, List, Plus, Search } from '../../lib/glyphs';
 import { navLabel } from '../../app/nav';
 import { SETTINGS_SECTIONS } from '../../app/settings';
-import { usePrefs, useUI } from '../../store/ui';
+import { useUI } from '../../store/ui';
 import { useScrolled } from '../../hooks/useApp';
 
 export function Topbar() {
@@ -11,11 +11,10 @@ export function Topbar() {
   const { setPalette, setMobileNav, openTx } = useUI.getState();
   const { pathname } = useLocation();
   const nav = useNavigate();
-  const mode = usePrefs((s) => s.mode);
   const isHome = pathname === '/';
   const isSettingsSub = pathname.startsWith('/pengaturan/');
   const subTitle = isSettingsSub ? SETTINGS_SECTIONS.find((x) => pathname === `/pengaturan/${x.id}`)?.label : undefined;
-  const pageTitle = subTitle ?? navLabel(pathname, mode);
+  const pageTitle = subTitle ?? navLabel(pathname);
 
   return (
     <header className={`topbar no-print${scrolled ? ' scrolled' : ''}`}>

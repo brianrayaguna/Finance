@@ -1,14 +1,15 @@
 import { useMemo, useState } from 'react';
-import { Plus, Boxes, Ellipsis, Pencil, Trash2, CalendarRange, BadgeDollarSign, Undo2 } from '../lib/glyphs';
+import { Plus, Boxes, Ellipsis, Pencil, Trash2, CalendarRange, BadgeDollarSign, Undo2, Search } from '../lib/glyphs';
 import { useBooks, useToday } from '../hooks/useApp';
 import { deleteAsset, updateAsset } from '../store/data';
 import { confirmDelete, notify } from '../store/history';
 import { accumulatedAt, depreciationSchedule, disposalStop } from '../accounting/engine';
 import type { FixedAsset } from '../accounting/types';
-import { formatDate, formatMoney, round2 } from '../lib/format';
+import { formatDate, formatMoney, normalize, round2 } from '../lib/format';
 import { rowAction } from '../lib/focus';
 import { PageHeader } from '../components/layout/Page';
-import { Badge, Button, EmptyState, IconTile, Progress, SummaryStrip, TableWrap } from '../components/ui/primitives';
+import { Badge, Button, EmptyState, IconTile, Progress, TableWrap, TextInput } from '../components/ui/primitives';
+import { Segmented } from '../components/ui/Segmented';
 import { Menu } from '../components/ui/Popover';
 import { AssetModal, DisposeModal, lifeLabel, ScheduleModal } from '../components/forms/AssetModals';
 import '../styles/pages/assets.css';
@@ -19,6 +20,8 @@ export default function Assets() {
   const [modal, setModal] = useState<{ editing?: FixedAsset } | null>(null);
   const [sched, setSched] = useState<FixedAsset | null>(null);
   const [dispose, setDispose] = useState<FixedAsset | null>(null);
+  const [q, setQ] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'disposed'>('all');
 
   const rows = useMemo(
     () =>
@@ -45,6 +48,15 @@ export default function Assets() {
     (s, r) => (r.disposed || r.future ? s : { cost: s.cost + r.a.cost, acc: s.acc + r.acc, book: s.book + r.book, month: s.month + r.monthDep }),
     { cost: 0, acc: 0, book: 0, month: 0 },
   );
+  const filtered = useMemo(() => {
+    const n = normalize(q.trim());
+    return rows.filter((r) => {
+      if (statusFilter === 'active' && r.disposed) return false;
+      if (statusFilter === 'disposed' && !r.disposed) return false;
+      if (n && !normalize(`${r.a.name} ${r.a.ref} ${r.account?.name ?? ''}`).includes(n)) return false;
+      return true;
+    });
+  }, [rows, q, statusFilter]);
 
   const remove = (a: FixedAsset) =>
     confirmDelete({
@@ -55,24 +67,56 @@ export default function Assets() {
     });
 
   return (
-    <div>
+    <div className="pbk-page">
       <PageHeader
-        title="Aset Tetap"
-        subtitle="Daftar aset dengan penyusutan otomatis setiap akhir bulan"
-        meta={`${rows.length.toLocaleString('id-ID')} aset`}
+        title="Aset & Investasi"
         primaryAction={{ label: 'Tambah aset', icon: Plus, onSelect: () => setModal({}) }}
       />
-      <SummaryStrip
-        big
-        items={[
-          { label: 'Harga perolehan', money: tot.cost },
-          { label: 'Akumulasi penyusutan', money: -tot.acc },
-          { label: 'Nilai buku', money: tot.book },
-          { label: 'Penyusutan bulan ini', money: tot.month },
-        ]}
-      />
 
-      <div className="card">
+      <div className="pbk-kpi-grid" aria-label="Ringkasan aset tetap">
+        <div className="card pbk-kpi">
+          <strong className="pbk-kpi-val num money-val">{formatMoney(tot.cost)}</strong>
+          <span className="pbk-kpi-lbl">Harga perolehan</span>
+        </div>
+        <div className="card pbk-kpi">
+          <strong className={`pbk-kpi-val num money-val${tot.acc > 0 ? ' neg' : ''}`}>{tot.acc > 0 ? `−${formatMoney(tot.acc)}` : formatMoney(0)}</strong>
+          <span className="pbk-kpi-lbl">Akumulasi penyusutan</span>
+        </div>
+        <div className="card pbk-kpi">
+          <strong className="pbk-kpi-val num money-val pos">{formatMoney(tot.book)}</strong>
+          <span className="pbk-kpi-lbl">Nilai buku bersih</span>
+        </div>
+        <div className="card pbk-kpi">
+          <strong className="pbk-kpi-val num money-val">{formatMoney(tot.month)}</strong>
+          <span className="pbk-kpi-lbl">Penyusutan bulan ini</span>
+        </div>
+      </div>
+
+      <div className="card asset-card">
+        {rows.length > 0 && (
+          <div className="pbk-card-head">
+            <div className="pbk-card-lead">
+              <h2 className="pbk-card-title">Daftar aset tetap</h2>
+              <span className="pbk-card-sub">{filtered.length.toLocaleString('id-ID')} dari {rows.length.toLocaleString('id-ID')} aset</span>
+            </div>
+            <div className="pbk-card-controls">
+              <div className="pbk-search">
+                <TextInput value={q} onChange={setQ} icon={Search} placeholder="Cari aset atau kode…" clearable sunken aria-label="Cari aset" />
+              </div>
+              <Segmented
+                size="sm"
+                value={statusFilter}
+                onChange={setStatusFilter}
+                ariaLabel="Filter status aset"
+                options={[
+                  { value: 'all', label: 'Semua' },
+                  { value: 'active', label: 'Aktif' },
+                  { value: 'disposed', label: 'Dilepas' },
+                ]}
+              />
+            </div>
+          </div>
+        )}
         {rows.length === 0 ? (
           <EmptyState
             icon={Boxes}
@@ -84,6 +128,8 @@ export default function Assets() {
               </Button>
             }
           />
+        ) : filtered.length === 0 ? (
+          <EmptyState icon={Search} title="Tidak ada hasil" text="Ubah kata pencarian atau filter status aset." />
         ) : (
           <TableWrap label="Daftar aset tetap">
             <table className="table asset-table">
@@ -91,7 +137,7 @@ export default function Assets() {
                 <tr>
                   <th>Aset</th>
                   <th className="r ac-cost">Harga perolehan</th>
-                  <th className="ac-life">Umur dan metode</th>
+                  <th className="ac-life">Umur &amp; metode</th>
                   <th className="r ac-acc">Akum. penyusutan</th>
                   <th className="r">Nilai buku</th>
                   <th className="ac-prog">Tersusutkan</th>
@@ -100,8 +146,9 @@ export default function Assets() {
                 </tr>
               </thead>
               <tbody>
-                {rows.map(({ a, acc, book, fully, future, disposed, scheduledDisposal, account }) => {
+                {filtered.map(({ a, acc, book, fully, future, disposed, scheduledDisposal, account }) => {
                   const base = a.cost - a.residualValue;
+                  const pct = a.depreciable === false ? 0 : base > 0 ? Math.min(1, Math.max(0, acc / base)) : 1;
                   return (
                     <tr key={a.id} className="clickable asset-row" {...rowAction(() => setSched(a))}>
                       <td>
@@ -110,7 +157,7 @@ export default function Assets() {
                           <div className="col grow">
                             <strong className="truncate an-title">{a.name}</strong>
                             <span className="muted asset-sub">
-                              {account?.name}, {a.ref}
+                              {account?.name} · {a.ref}
                             </span>
                           </div>
                         </div>
@@ -133,12 +180,21 @@ export default function Assets() {
                           )}
                         </div>
                       </td>
-                      <td className="r num money-val ac-acc">({formatMoney(acc, { symbol: false })})</td>
+                      <td className="r num money-val ac-acc">{acc > 0 ? `(${formatMoney(acc, { symbol: false })})` : '–'}</td>
                       <td className="r num money-val">
                         <strong>{formatMoney(book, { symbol: false })}</strong>
                       </td>
                       <td className="ac-prog">
-                        {a.depreciable === false ? <span className="muted">—</span> : <Progress value={base > 0 ? acc / base : 1} thin color={account?.color} label={`${a.name} tersusutkan`} />}
+                        {a.depreciable === false ? (
+                          <span className="muted">—</span>
+                        ) : (
+                          <div className="asset-prog-wrap">
+                            <div className="asset-prog-bar">
+                              <Progress value={pct} thin color={account?.color} label={`${a.name} tersusutkan`} />
+                            </div>
+                            <span className="asset-prog-pct num">{Math.round(pct * 100)}%</span>
+                          </div>
+                        )}
                       </td>
                       <td className="ac-status">
                         {disposed ? (

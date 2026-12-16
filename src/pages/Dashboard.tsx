@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { FlaskConical, LayoutGrid, Plus, RotateCcw, Wallet } from '../lib/glyphs';
-import { useBooks, useToday } from '../hooks/useApp';
+import { useBooks, useToday, useWindowClass } from '../hooks/useApp';
 import { replaceData, useData } from '../store/data';
 import { buildSampleData } from '../store/sample';
 import { toast, usePrefs, useUI } from '../store/ui';
@@ -17,42 +17,23 @@ import { GettingStartedCard } from '../components/onboarding/GettingStartedCard'
 
 const sameLayout = (a: DashLayout, b: DashLayout) => JSON.stringify(a) === JSON.stringify(b);
 
-function useWidth<T extends HTMLElement>() {
-  const ref = useRef<T>(null);
-  const [w, setW] = useState(1200);
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    setW(el.clientWidth);
-    const ro = new ResizeObserver(([e]) => setW(Math.round(e.contentRect.width)));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-  return [ref, w] as const;
-}
-
 export default function Dashboard() {
   const navigate = useNavigate();
   const b = useBooks();
   const today = useToday();
+  const compactWidth = useWindowClass() === 'compact';
   const profile = useData((s) => s.data.profile);
   const saved = usePrefs((s) => s.dashboard);
   const setLayout = usePrefs((s) => s.setLayout);
   const compact = usePrefs((s) => s.compactNumbers);
-  const uiMode = usePrefs((s) => s.mode);
   const disabledMods = usePrefs((s) => s.nav.disabledModules);
-  const offWidgets = useMemo(() => {
-    const s = disabledWidgetIds(disabledMods ?? []);
-    if (uiMode === 'simple') s.add('stock');
-    return s;
-  }, [disabledMods, uiMode]);
+  const offWidgets = useMemo(() => disabledWidgetIds(disabledMods ?? []), [disabledMods]);
   const openTx = useUI((s) => s.openTx);
   const dashMonth = useUI((s) => s.dashMonth);
   const curMonth = today.slice(0, 7);
   const month = dashMonth ?? curMonth;
   const [draft, setDraft] = useState<DashLayout | null>(null);
   const [announce, setAnnounce] = useState('');
-  const [dashRef, width] = useWidth<HTMLDivElement>();
 
   const customizeOpen = draft !== null;
   const layout = draft ?? saved;
@@ -60,7 +41,7 @@ export default function Dashboard() {
     () => layout.order.filter((id) => !!WIDGETS[id]?.Component && !offWidgets.has(id)),
     [layout.order, offWidgets],
   );
-  const spans = useMemo(() => packSpans({ ...layout, order: visibleOrder }, width), [layout, visibleOrder, width]);
+  const spans = useMemo(() => packSpans({ ...layout, order: visibleOrder }, 1200), [layout, visibleOrder]);
 
   const from = month + '-01';
   const to = endOfMonth(from);
@@ -80,8 +61,8 @@ export default function Dashboard() {
   const pos = useMemo(() => positionAt(b, asOf), [b, asOf]);
   const prevPos = useMemo(() => positionAt(b, prevTo), [b, prevTo]);
   const ctx: DashData = useMemo(
-    () => ({ b, today, month, from, to, asOf, prevFrom, prevTo, isCurrent, prevEnd, prevFlow, series, startMonth, pos, prevPos, compact, width }),
-    [b, today, month, from, to, asOf, prevFrom, prevTo, isCurrent, prevEnd, prevFlow, series, startMonth, pos, prevPos, compact, width],
+    () => ({ b, today, month, from, to, asOf, prevFrom, prevTo, isCurrent, prevEnd, prevFlow, series, startMonth, pos, prevPos, compact, compactWidth }),
+    [b, today, month, from, to, asOf, prevFrom, prevTo, isCurrent, prevEnd, prevFlow, series, startMonth, pos, prevPos, compact, compactWidth],
   );
 
   const update = useCallback((fn: (l: DashLayout) => DashLayout) => setDraft((d) => (d ? fn(d) : d)), []);
@@ -113,7 +94,7 @@ export default function Dashboard() {
   const dirty = !!draft && !sameLayout(draft, saved);
   const isEmptyBook = b.data.transactions.length === 0;
   const firstName = profile.name?.trim().split(/\s+/)[0];
-  const greeting = firstName ? `Selamat datang kembali, ${firstName}!` : 'Selamat datang kembali!';
+  const greeting = firstName ? `Halo, ${firstName}!` : 'Halo!';
 
   const loadSample = () => {
     usePrefs.getState().set({ onboardingDismissed: true });
@@ -121,16 +102,7 @@ export default function Dashboard() {
     toast('Data contoh dimuat', { tone: 'success' });
   };
 
-  const isWideWidget = (id: WidgetId) => {
-    if (id === 'kpi' && uiMode === 'accountant') return true;
-    return sizeOf(layout, id) === 'xl';
-  };
-  const wideItems = useMemo(() => visibleOrder.filter(isWideWidget), [visibleOrder, layout, uiMode]);
-  const colItems = useMemo(() => visibleOrder.filter((id) => !isWideWidget(id)), [visibleOrder, layout, uiMode]);
-  const leftCol = useMemo(() => colItems.filter((_, i) => i % 2 === 0), [colItems]);
-  const rightCol = useMemo(() => colItems.filter((_, i) => i % 2 === 1), [colItems]);
-
-  const renderWidget = (id: WidgetId, idx: number, span = 12) => {
+  const renderWidget = (id: WidgetId, idx: number, span: number) => {
     const W = WIDGETS[id].Component;
     return (
       <WidgetFrame key={id} id={id} layout={layout} span={span} index={idx} onCustomize={openCustomize}>
@@ -140,7 +112,7 @@ export default function Dashboard() {
   };
 
   return (
-    <div className="dash" ref={dashRef}>
+    <div className="dash">
       <header className="dash-header">
         <h1 className="dash-greeting">{greeting}</h1>
         <Button size="sm" className="mn-customize-btn" icon={LayoutGrid} onClick={openCustomize}>
@@ -171,43 +143,32 @@ export default function Dashboard() {
         </div>
       ) : (
         <DashCtx.Provider value={ctx}>
-          {visibleOrder.length === 0 ? (
-            <div className="card">
-              <EmptyState
-                icon={LayoutGrid}
-                title="Dasbor kosong"
-                text="Semua panel disembunyikan. Aktifkan panel yang Anda perlukan atau pulihkan tata letak bawaan."
-                action={
-                  <div className="row justify-center">
-                    <Button variant="primary" icon={Plus} onClick={openCustomize}>
-                      Sesuaikan dasbor
-                    </Button>
-                    <Button icon={RotateCcw} onClick={() => setLayout(() => defaultLayout())}>
-                      Tata letak bawaan
-                    </Button>
-                  </div>
-                }
-              />
-            </div>
-          ) : (
-            <div className="dash-grid" key={month}>
-              {wideItems.length > 0 && (
-                <div className="dash-wide">
-                  {wideItems.map((id, i) => renderWidget(id, i, spans[visibleOrder.indexOf(id)] ?? 12))}
-                </div>
-              )}
-
-              <div className="dash-masonry">
-                <div className="dash-col">
-                  <GettingStartedCard />
-                  {leftCol.map((id, i) => renderWidget(id, i * 2))}
-                </div>
-                <div className="dash-col">
-                  {rightCol.map((id, i) => renderWidget(id, i * 2 + 1))}
-                </div>
+          <div className="dash-stack">
+            <GettingStartedCard />
+            {visibleOrder.length === 0 ? (
+              <div className="card">
+                <EmptyState
+                  icon={LayoutGrid}
+                  title="Dasbor kosong"
+                  text="Semua panel disembunyikan. Aktifkan panel yang Anda perlukan atau pulihkan tata letak bawaan."
+                  action={
+                    <div className="row justify-center">
+                      <Button variant="primary" icon={Plus} onClick={openCustomize}>
+                        Sesuaikan dasbor
+                      </Button>
+                      <Button icon={RotateCcw} onClick={() => setLayout(() => defaultLayout())}>
+                        Tata letak bawaan
+                      </Button>
+                    </div>
+                  }
+                />
               </div>
-            </div>
-          )}
+            ) : (
+              <div className="dash-grid">
+                {visibleOrder.map((id, i) => renderWidget(id, i, spans[i] ?? 12))}
+              </div>
+            )}
+          </div>
         </DashCtx.Provider>
       )}
 

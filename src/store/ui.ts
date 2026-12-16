@@ -3,7 +3,7 @@ import { persist } from 'zustand/middleware';
 import type { Transaction, TxType } from '../accounting/types';
 import { uid } from '../lib/format';
 import { defaultLayout, sanitizeLayout, type DashLayout } from '../app/dashboardLayout';
-import { defaultNavPrefs, sanitizeNavPrefs, type NavPrefs, type UiMode } from '../app/nav';
+import { defaultNavPrefs, sanitizeNavPrefs, type NavPrefs } from '../app/nav';
 import type { PresetKey } from '../accounting/periods';
 import type { WeekStart } from '../lib/week';
 import { createSafeJsonStorage } from './storage';
@@ -33,8 +33,6 @@ export interface PrefsState {
   dashboard: DashLayout;
   /** Favorit, menu tersembunyi, urutan & kelompok terlipat di sidebar */
   nav: NavPrefs;
-  /** Sederhana menyembunyikan halaman pembukuan teknis */
-  mode: UiMode;
   weekStart: WeekStart;
   /** Halaman yang dibuka pertama kali */
   landing: string;
@@ -59,7 +57,7 @@ interface Prefs extends PrefsState {
 
 /** Kunci preferensi yang ikut disimpan di berkas cadangan */
 export const BACKUP_PREF_KEYS: (keyof PrefsState)[] = [
-  'theme', 'density', 'reduceMotion', 'perfMode', 'dashboard', 'nav', 'mode', 'weekStart', 'landing', 'reportPreset', 'compactNumbers',
+  'theme', 'density', 'reduceMotion', 'perfMode', 'dashboard', 'nav', 'weekStart', 'landing', 'reportPreset', 'compactNumbers',
 ];
 
 const LANDINGS = ['/', '/transaksi', '/dompet', '/anggaran', '/hutang-piutang', '/persediaan', '/laporan'];
@@ -75,8 +73,6 @@ export function sanitizePrefs(raw: Record<string, unknown>): Partial<PrefsState>
   if (density) p.density = density;
   const perfMode = pick(raw.perfMode, ['auto', 'on', 'off'] as const);
   if (perfMode) p.perfMode = perfMode;
-  const mode = pick(raw.mode, ['simple', 'accountant'] as const);
-  if (mode) p.mode = mode;
   for (const k of ['sidebarCollapsed', 'reduceMotion', 'hideAmounts', 'compactNumbers', 'onboardingDismissed', 'backupDone'] as const) {
     if (typeof raw[k] === 'boolean') p[k] = raw[k];
   }
@@ -115,8 +111,6 @@ export const usePrefs = create<Prefs>()(
       hideAmounts: false,
       dashboard: defaultLayout(),
       nav: defaultNavPrefs(),
-      // Pengguna baru mulai dari Mode Sederhana (keuangan pribadi); pembukuan teknis tinggal dinyalakan di Tampilan.
-      mode: 'simple',
       weekStart: 1,
       landing: '/',
       reportPreset: 'ytd',

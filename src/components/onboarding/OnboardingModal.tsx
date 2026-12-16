@@ -1,21 +1,17 @@
 import { useEffect, useState } from 'react';
 import {
   Banknote,
-  BookOpen,
   Check,
   ChevronRight,
   FlaskConical,
   Landmark,
-  SlidersHorizontal,
   Smartphone,
-  Wallet,
 } from '../../lib/glyphs';
 import { SYS } from '../../accounting/coa';
 import type { AccountSubtype } from '../../accounting/types';
 import { formatMoney, todayISO } from '../../lib/format';
 import { createWallet, replaceData, updateProfile, updateWallet, useData } from '../../store/data';
 import { buildSampleData } from '../../store/sample';
-import type { UiMode } from '../../app/nav';
 import { toast, usePrefs, useUI } from '../../store/ui';
 import { LogoMark } from '../brand/Logo';
 import { Modal } from '../ui/Modal';
@@ -30,14 +26,12 @@ const WALLET_PRESETS: { id: WalletPresetId; label: string; subtype: AccountSubty
   { id: 'ewallet', label: 'Dompet Digital', subtype: 'ewallet', icon: 'smartphone', color: '#6b385a', glyph: Smartphone },
 ];
 
-const SIMPLE_NAV_PREVIEW = ['Dasbor', 'Akun', 'Transaksi', 'Laporan', 'Anggaran'];
-const ACCOUNTANT_NAV_PREVIEW = ['Dasbor', 'Akun', 'Transaksi', 'Jurnal Umum', 'Buku Besar', 'Neraca Saldo'];
+const NAV_PREVIEW = ['Dasbor', 'Akun', 'Transaksi', 'Laporan', 'Anggaran', 'Pembukuan'];
 
 export function OnboardingModal() {
   const profile = useData((s) => s.data.profile);
   const accounts = useData((s) => s.data.accounts);
   const txCount = useData((s) => s.data.transactions.length);
-  const modePref = usePrefs((s) => s.mode);
   const onboardingDismissed = usePrefs((s) => s.onboardingDismissed);
   const setPrefs = usePrefs((s) => s.set);
   const onboardingOpen = useUI((s) => s.onboardingOpen);
@@ -49,7 +43,6 @@ export function OnboardingModal() {
   const [step, setStep] = useState(0);
   const [name, setName] = useState('');
   const [entity, setEntity] = useState('');
-  const [mode, setMode] = useState<UiMode>('simple');
   const [preset, setPreset] = useState<WalletPresetId>('cash');
   const [walletName, setWalletName] = useState('');
   const [opening, setOpening] = useState<number | null>(null);
@@ -59,11 +52,10 @@ export function OnboardingModal() {
     setStep(0);
     setName(profile.name);
     setEntity(profile.entityName || 'Keuangan pribadi');
-    setMode(modePref);
     setPreset(isEmptyBook ? 'cash' : 'bank');
     setWalletName('');
     setOpening(null);
-  }, [open, profile.name, profile.entityName, modePref, isEmptyBook]);
+  }, [open, profile.name, profile.entityName, isEmptyBook]);
 
   const activePreset = WALLET_PRESETS.find((p) => p.id === preset) ?? WALLET_PRESETS[0];
   const resolvedEntity = entity.trim() || 'Keuangan pribadi';
@@ -80,7 +72,6 @@ export function OnboardingModal() {
     const cleanEntity = entity.trim();
     const openAmt = opening && opening > 0 ? opening : 0;
 
-    setPrefs({ mode });
     updateProfile(
       {
         name: cleanName,
@@ -122,7 +113,7 @@ export function OnboardingModal() {
   };
 
   const loadSample = () => {
-    setPrefs({ mode, onboardingDismissed: true });
+    setPrefs({ onboardingDismissed: true });
     replaceData(
       buildSampleData({
         ...profile,
@@ -135,8 +126,6 @@ export function OnboardingModal() {
     closeOnboarding();
     toast('Data contoh dimuat', { tone: 'success' });
   };
-
-  const navPreview = mode === 'simple' ? SIMPLE_NAV_PREVIEW : ACCOUNTANT_NAV_PREVIEW;
 
   return (
     <Modal
@@ -167,7 +156,7 @@ export function OnboardingModal() {
           {step === 0 && (
             <div className="onb-content" data-form>
               <h2 className="onb-title">Siapkan buku keuangan Anda</h2>
-              <p className="onb-desc">Semua data tersimpan lokal di perangkat Anda. Pilih tampilan yang paling cocok, bisa diubah kapan saja.</p>
+              <p className="onb-desc">Semua data tersimpan lokal di perangkat Anda. Seluruh fitur pencatatan, laporan, dan pembukuan siap digunakan langsung.</p>
 
               <div className="onb-fields">
                 <Field label="Nama panggilan" optional>
@@ -185,40 +174,6 @@ export function OnboardingModal() {
                     placeholder="Keuangan pribadi"
                   />
                 </Field>
-              </div>
-
-              <div className="onb-mode-wrap">
-                <span className="field-label">Mode tampilan</span>
-                <div className="onb-modes" role="radiogroup" aria-label="Mode tampilan">
-                  <button
-                    type="button"
-                    role="radio"
-                    aria-checked={mode === 'simple'}
-                    className={`onb-mode-card${mode === 'simple' ? ' active' : ''}`}
-                    onClick={() => setMode('simple')}
-                  >
-                    <span className="onb-mode-head">
-                      <Wallet aria-hidden />
-                      <strong>Pribadi</strong>
-                      <span className="onb-tag">Sederhana</span>
-                    </span>
-                    <span className="onb-mode-desc">Fokus pada Dasbor, Akun, Transaksi, Anggaran, dan Laporan tanpa jargon akuntansi.</span>
-                  </button>
-                  <button
-                    type="button"
-                    role="radio"
-                    aria-checked={mode === 'accountant'}
-                    className={`onb-mode-card${mode === 'accountant' ? ' active' : ''}`}
-                    onClick={() => setMode('accountant')}
-                  >
-                    <span className="onb-mode-head">
-                      <BookOpen aria-hidden />
-                      <strong>Pembukuan</strong>
-                      <span className="onb-tag">Akuntan</span>
-                    </span>
-                    <span className="onb-mode-desc">Tampilkan Jurnal Umum, Buku Besar, Neraca Saldo, Aset Tetap, dan Persediaan lengkap.</span>
-                  </button>
-                </div>
               </div>
             </div>
           )}
@@ -299,10 +254,6 @@ export function OnboardingModal() {
                     <dd>{name.trim()}</dd>
                   </div>
                 )}
-                <div>
-                  <dt>Mode</dt>
-                  <dd>{mode === 'simple' ? 'Pribadi (Sederhana)' : 'Pembukuan (Akuntan)'}</dd>
-                </div>
                 {(isEmptyBook || walletName.trim() || (opening ?? 0) > 0) && (
                   <div>
                     <dt>{isEmptyBook ? 'Dompet awal' : 'Dompet tambahan'}</dt>
@@ -352,10 +303,6 @@ export function OnboardingModal() {
                 <LogoMark size={18} />
                 <span>{resolvedEntity}</span>
               </div>
-              <span className="onb-pv-mode">
-                <SlidersHorizontal />
-                {mode === 'simple' ? 'Sederhana' : 'Akuntan'}
-              </span>
             </div>
 
             <div className="onb-pv-greet">{name.trim() ? `Halo, ${name.trim()}` : 'Dasbor'}</div>
@@ -367,7 +314,7 @@ export function OnboardingModal() {
             </div>
 
             <div className="onb-pv-nav">
-              {navPreview.map((item, i) => (
+              {NAV_PREVIEW.map((item, i) => (
                 <span key={item} className={`onb-pv-item${i === 0 ? ' active' : ''}`}>
                   {item}
                 </span>

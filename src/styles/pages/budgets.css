@@ -667,4 +667,156 @@
     justify-content: flex-end;
   }
 }
+
+/* Lembar Rincian Anggaran (BudgetBreakdownSheet) */
+.bsh-hero-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.bsh-hero-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.bsh-total {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  font-size: var(--fs-sm);
+}
+.bsh-total > strong {
+  font-family: var(--font-num);
+  font-size: 1.625rem;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+}
+.bsh-progress {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.bsh-pace-hint {
+  font-size: var(--fs-xs);
+}
+.bsh-section {
+  margin-top: var(--space-7);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.bsh-sec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.bsh-see-all {
+  font-size: var(--fs-xs);
+}
+.bsh-list {
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  overflow: clip;
+}
+.bsh-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  padding: 10px 14px;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+  transition: background-color var(--dur-1), transform var(--dur-1) var(--ease-out);
+}
+.bsh-item:last-child {
+  border-bottom: 0;
+}
+@media (hover: hover) and (pointer: fine) {
+  .bsh-item:hover {
+    background: var(--fill);
+  }
+}
+.bsh-item:active {
+  background: var(--fill-2);
+}
+.bsh-item-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.bsh-item-title {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--text);
+}
+.bsh-item-sub {
+  font-size: var(--fs-xs);
+}
+.bsh-item-amt {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+  flex: none;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.bsh-auto {
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+  font-weight: 500;
+}
+.bsh-chev {
+  color: var(--text-4);
+  flex: none;
+}
+.bsh-link-card,
+.bsh-ledger-link {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-5);
+  padding: 11px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  font-size: var(--fs-sm);
+  font-weight: 550;
+  transition: background-color var(--dur-1), border-color var(--dur-1);
+}
+@media (hover: hover) and (pointer: fine) {
+  .bsh-link-card:hover,
+  .bsh-ledger-link:hover {
+    background: var(--fill);
+    border-color: var(--line-2);
+  }
+}
+.bsh-link-title {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--text);
+}
+.bsh-ledger-link > span {
+  flex: 1;
+  min-width: 0;
+}
+.dsh-foot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 12px 18px calc(12px + var(--safe-bottom));
+  border-top: 1px solid var(--line);
+  background: var(--surface-2);
+  flex: none;
+}
 }

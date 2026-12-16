@@ -2,8 +2,8 @@
 @layer pages {
 .ledger-layout {
   display: grid;
-  grid-template-columns: 290px minmax(0, 1fr);
-  gap: var(--space-6);
+  grid-template-columns: 288px minmax(0, 1fr);
+  gap: var(--space-5);
   align-items: start;
 }
 .ledger-accounts {
@@ -15,19 +15,20 @@
   overflow: hidden;
 }
 .la-search {
-  padding: var(--space-4);
+  padding: 12px 12px 10px;
+  border-bottom: 1px solid var(--line);
 }
 .la-list {
   flex: 1;
   overflow-y: auto;
-  padding: 0 var(--space-2) var(--space-3);
+  padding: 6px 8px 10px;
 }
 .la-item {
   display: flex;
   align-items: center;
   gap: 9px;
   width: 100%;
-  padding: var(--space-2) var(--space-3);
+  padding: 7px 10px;
   border-radius: var(--radius);
   font-size: var(--fs-sm);
   text-align: left;
@@ -36,14 +37,15 @@
 .la-item:hover {
   background: var(--nav-hover);
 }
-/* Terpilih: latar lembut netral */
 .la-item.active {
   background: var(--nav-soft);
   color: var(--text);
   font-weight: 600;
+  box-shadow: inset 3px 0 0 var(--accent);
 }
 .la-item.active .la-bal {
-  color: var(--text-2);
+  color: var(--text);
+  font-weight: 600;
 }
 .la-item.archived {
   opacity: 0.55;
@@ -52,6 +54,10 @@
 .la-bal {
   font-size: var(--fs-xs);
   color: var(--text-3);
+}
+.la-bal {
+  flex: none;
+  padding-right: 2px;
 }
 .la-code {
   font-family: var(--font-mono);
@@ -63,14 +69,14 @@
 .lm-head {
   display: flex;
   align-items: center;
-  gap: var(--space-6);
-  padding: 18px 20px;
+  gap: var(--space-5);
+  padding: 16px 18px;
 }
 .lm-title {
-  font-size: 1.5rem;
-  font-weight: 600;
+  font-size: 1.25rem;
+  font-weight: 700;
   letter-spacing: -0.02em;
-  margin-bottom: var(--space-1);
+  margin-bottom: 4px;
 }
 .lm-badges {
   gap: var(--space-2);
@@ -79,62 +85,63 @@
 .lm-stats {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-3);
+  padding: 12px 18px;
+  background: var(--surface-2);
   border-top: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
 }
-.lm-stats > div {
+.lm-stat-tile {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: var(--space-4) var(--space-8);
-  font-size: var(--fs-xs);
-  color: var(--text-3);
-  /* Nominal dibatasi 12% lebar sel (cqi) agar tetap utuh saat huruf diperbesar. */
+  align-items: flex-start;
+  gap: 3px;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+  min-width: 0;
   container-type: inline-size;
 }
-.lm-stats > div + div {
-  border-left: 1px solid var(--line);
+.lm-stat-lbl {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-3);
 }
 .lm-stats .money-val {
   font-family: var(--font-num);
-  font-size: min(1.0625rem, 12cqi);
-  font-weight: 600;
+  font-size: min(1.0625rem, 13cqi);
+  font-weight: 700;
   color: var(--text);
 }
-/* Empat angka sebaris hanya bila tiap sel memuat nominal berukuran penuh; selebihnya 2 × 2. */
 @container ledger-main (width < 46rem) {
   .lm-stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .lm-stats > div:nth-child(odd) {
-    border-left: 0;
-  }
-  .lm-stats > div:nth-child(n + 3) {
-    border-top: 1px solid var(--line);
   }
 }
 .ledger-table {
   table-layout: fixed;
 }
 .ledger-table td {
-  height: 52px;
+  padding-block: 11px;
 }
 /* Lebar kolom dalam rem agar ikut membesar bersama ukuran huruf. */
 .ledger-table .lc-date {
   width: 6.75rem;
 }
 .ledger-table .lc-amt {
-  width: 8.25rem;
+  width: 8.5rem;
 }
 .ledger-table .lc-bal {
-  width: 9.125rem;
+  width: 9.25rem;
 }
 .ledger-table .lg-desc {
   white-space: normal;
 }
 .ledger-table .lg-empty {
-  height: auto;
-  padding: 1.5rem 14px;
+  padding: 1.75rem 14px;
   text-align: center;
 }
 .lg-desc > span {
@@ -143,7 +150,7 @@
 .lg-sub {
   font-size: var(--fs-xs);
   color: var(--text-3);
-  margin-top: 1px;
+  margin-top: 2px;
 }
 .strong-num {
   font-weight: 600;
@@ -152,25 +159,21 @@
   background: var(--surface-2);
   color: var(--text-2);
 }
-/* Daftar akun di samping hanya bila halaman cukup lebar untuk tabel mutasi; selebihnya di atasnya.
-   Batas dalam rem: saat huruf diperbesar, tata letak satu kolom dipakai lebih awal. */
 @container page (width < 56.25rem) {
   .ledger-layout {
     grid-template-columns: minmax(0, 1fr);
   }
   .ledger-accounts {
     position: static;
-    max-height: 320px;
+    max-height: 300px;
   }
 }
-
-/* Buku besar: kolom keterangan menjaga lebar minimum; tabel menggulir horizontal */
 @container page (width < 40rem) {
   .ledger-table {
     min-width: 45rem;
   }
-  .lm-stats > div {
-    padding-inline: var(--space-6);
+  .lm-stats {
+    padding: 12px 14px;
   }
 }
 }

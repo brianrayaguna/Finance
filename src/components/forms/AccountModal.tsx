@@ -12,7 +12,7 @@ import {
   updateWallet,
   useData,
 } from '../../store/data';
-import { confirm, usePrefs } from '../../store/ui';
+import { confirm } from '../../store/ui';
 import { confirmDelete, notify } from '../../store/history';
 import { isLocked } from '../../accounting/lock';
 import { addDays, formatDate, todayISO } from '../../lib/format';
@@ -82,7 +82,6 @@ export function AccountModal({
         ? `Periode sampai ${formatDate(lockDate!)} sudah dikunci`
         : null;
   const suggestedCode = editing ? editing.code : nextCode(accounts, subtype);
-  const simple = usePrefs((s) => s.mode) === 'simple';
   const kindLabel = kind === 'wallet' ? 'dompet' : kind === 'category' ? 'kategori' : 'akun';
   const title = `${editing ? 'Ubah' : 'Tambah'} ${kindLabel}`;
 
@@ -165,7 +164,7 @@ export function AccountModal({
       open={open}
       onClose={onClose}
       title={title}
-      subtitle={simple ? SUBTYPE_META[subtype].label : `${SUBTYPE_META[subtype].label}, saldo normal ${normalSide({ type: SUBTYPE_META[subtype].type, subtype }) === 'debit' ? 'debit' : 'kredit'}`}
+      subtitle={`${SUBTYPE_META[subtype].label} · saldo normal ${normalSide({ type: SUBTYPE_META[subtype].type, subtype }) === 'debit' ? 'debit' : 'kredit'}`}
       icon={<IconTile icon={icon} color={color} size="lg" solid />}
       size="lg"
       headerExtra={
@@ -183,10 +182,10 @@ export function AccountModal({
     >
       <div className="acc-form" onKeyDown={onEnter}>
         <div className="acc-fields">
-          <Field label="Nama" error={tried && nameErr}>
+          <Field label="Nama" error={tried && nameErr} className="span-2">
             <TextInput value={name} onChange={setName} placeholder={kind === 'wallet' ? 'mis. Bank BCA' : kind === 'category' ? 'mis. Kopi & Camilan' : 'Nama akun'} invalid={tried && !!nameErr} autoFocus data-field />
           </Field>
-          <Field label="Jenis">
+          <Field label="Jenis" className={kind === 'wallet' ? 'span-2' : undefined}>
             <Select value={subtype} onChange={onSubtype} options={subtypeOptions} disabled={!!editing?.system} />
           </Field>
           {kind !== 'wallet' && (
@@ -217,16 +216,18 @@ export function AccountModal({
             <ColorPicker value={color} onChange={setColor} />
           </Field>
         </div>
-        <Field label="Ikon">
-          <IconPicker
-            value={icon}
-            color={color}
-            onChange={(v) => {
-              setIcon(v);
-              setIconTouched(true);
-            }}
-          />
-        </Field>
+        <div className="acc-icon-panel">
+          <Field label="Ikon">
+            <IconPicker
+              value={icon}
+              color={color}
+              onChange={(v) => {
+                setIcon(v);
+                setIconTouched(true);
+              }}
+            />
+          </Field>
+        </div>
       </div>
     </Modal>
   );

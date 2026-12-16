@@ -4,7 +4,7 @@ import { SYS } from '../../accounting/coa';
 import { isLocked } from '../../accounting/lock';
 import { DEFAULT_LOCATION_ID, poLineRemaining } from '../../accounting/stock';
 import type { PurchaseOrder, StockFunding } from '../../accounting/types';
-import { addDays, formatDate, uid } from '../../lib/format';
+import { addDays, formatDate, formatMoney, uid } from '../../lib/format';
 import { addPurchaseOrder, receivePurchaseOrder, useData } from '../../store/data';
 import { notify } from '../../store/history';
 import { useToday } from '../../hooks/useApp';
@@ -61,8 +61,18 @@ export function StockPoModal({ onClose }: { onClose: () => void }) {
     onClose();
   };
 
+  const poTotal = lines.reduce((s, l) => s + (l.qty && l.unitCost ? l.qty * l.unitCost : 0), 0);
+
   return (
-    <Modal open title="Pesanan pembelian" onClose={onClose} size="lg" onSubmit={submit} submitLabel="Simpan">
+    <Modal
+      open
+      title="Pesanan pembelian"
+      onClose={onClose}
+      size="lg"
+      onSubmit={submit}
+      submitLabel="Simpan"
+      footerLeft={poTotal > 0 ? <span className="hint num money-val">Total estimasi {formatMoney(poTotal)}</span> : undefined}
+    >
       <div className="tx-grid mt-1">
         <Field label="Tanggal">
           <DatePicker value={date} onChange={setDate} />
@@ -86,7 +96,7 @@ export function StockPoModal({ onClose }: { onClose: () => void }) {
                 <Select value={l.itemId} onChange={(v) => setLine(l.key, { itemId: v })} options={itemOpts} />
               </Field>
               <Field label="Qty" error={tried && !(l.qty && l.qty > 0) ? 'Wajib' : null}>
-                <AmountInput variant="inline" value={l.qty} onChange={(v) => setLine(l.key, { qty: v })} />
+                <AmountInput variant="inline" prefix="" value={l.qty} onChange={(v) => setLine(l.key, { qty: v })} />
               </Field>
               <Field label="Harga" error={tried && !(l.unitCost && l.unitCost > 0) ? 'Wajib' : null}>
                 <AmountInput variant="inline" value={l.unitCost} onChange={(v) => setLine(l.key, { unitCost: v })} />

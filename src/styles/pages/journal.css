@@ -1,42 +1,47 @@
 /* Gaya halaman Jurnal Umum: dimuat bersama halaman yang di-lazy-load. */
 @layer pages {
 
-/* ═══════════ Journal / ledger ═══════════ */
+/* ═══════════ Jurnal ═══════════ */
 .journal-card {
   overflow: hidden;
 }
 .journal-table td {
-  height: 32px;
+  padding-block: 7px;
   border-bottom: 0;
 }
 .journal-table .jc-date {
-  width: 110px;
+  width: 112px;
 }
 .journal-table .jc-ref,
 .journal-table .jc-amt {
-  width: 150px;
+  width: 148px;
 }
 .journal-table .jc-no {
-  width: 60px;
+  width: 72px;
 }
 .journal-table .jc-code {
-  width: 90px;
+  width: 86px;
 }
 .je-ref {
   gap: var(--space-2);
 }
 /* Akun kredit menjorok ke kanan (konvensi penulisan jurnal) */
 .journal-table td.je-cr {
-  padding-left: 40px;
+  padding-left: 34px;
 }
-.closing-note {
-  margin: 0 2px 14px;
-  font-size: var(--fs-sm);
-  color: var(--text-3);
+.je-acc-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
 }
 .je-block {
   cursor: pointer;
+  border-bottom: 1px solid var(--line);
   transition: background var(--dur-1);
+}
+.je-block:last-of-type {
+  border-bottom: 0;
 }
 .je-block.static {
   cursor: default;
@@ -47,12 +52,14 @@
 .table .je-block tr:hover {
   background: transparent;
 }
+.journal-table .je-block tr:first-child td {
+  padding-top: 11px;
+}
 .journal-table .je-desc td {
-  height: 28px;
-  font-size: var(--fs-sm);
-  font-style: italic;
+  padding-top: 2px;
+  padding-bottom: 11px;
+  font-size: var(--fs-xs);
   color: var(--text-3);
-  padding-bottom: var(--space-2);
 }
 
 /* Jurnal umum di halaman sempit: tabel → kartu per jurnal (tanggal & bukti di atas, baris akun di bawah).
@@ -81,8 +88,8 @@
       grid-template-columns: auto minmax(0, 1fr) auto;
       column-gap: var(--space-3);
     }
-    .journal-table td {
-      height: auto;
+    .journal-table td,
+    .journal-table .je-block tr:first-child td {
       padding: 2px 0;
       border: 0;
       white-space: normal;
@@ -119,6 +126,7 @@
     }
     .journal-table .je-desc td {
       padding-top: var(--space-1);
+      padding-bottom: 0;
       font-size: var(--fs-xs);
     }
     .journal-table tfoot tr {

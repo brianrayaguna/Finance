@@ -112,10 +112,10 @@
    Di layar sentuh/sempit, area ketuk kontrol kecil diperluas hingga ≥ 44 px (pedoman iOS/Android)
    lewat elemen tak terlihat — tampilan tidak membesar. */
 @media (pointer: coarse), (width < 1024px) {
-  :is(.tb-btn, .tabbed-tab, .ms-btn, .ms-label, .close-btn, .card-link, .link-btn, .btn, .cat-legend button, .seg-item, .tx-select-toggle, .chip, .sb-icon) {
+  :is(.tb-btn, .tabbed-tab, .ms-btn, .ms-label, .close-btn, .card-link, .card-title-link, .link-btn, .btn, .mn-select-btn, .cz-mini-btn, .fav-del, .cat-legend :is(a, button), .seg-item, .tx-select-toggle, .chip, .sb-icon) {
     position: relative;
   }
-  :is(.tb-btn, .tabbed-tab, .ms-btn, .ms-label, .close-btn, .card-link, .link-btn, .btn, .cat-legend button, .seg-item, .tx-select-toggle, .chip, .sb-icon)::after,
+  :is(.tb-btn, .tabbed-tab, .ms-btn, .ms-label, .close-btn, .card-link, .card-title-link, .link-btn, .btn, .mn-select-btn, .cz-mini-btn, .fav-del, .cat-legend :is(a, button), .seg-item, .tx-select-toggle, .chip, .sb-icon)::after,
   .switch::before {
     content: '';
     position: absolute;

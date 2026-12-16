@@ -119,20 +119,41 @@ dialog[open] > .popover {
 
 /* ───────── Menu ───────── */
 .menu {
-  padding: 5px;
+  padding: 6px;
   min-width: 200px;
 }
 .menu-item {
   display: flex;
   align-items: center;
-  gap: var(--space-4);
+  gap: var(--space-3);
   width: 100%;
   min-height: 36px;
   padding: 0 var(--space-4);
   border-radius: var(--radius-sm);
   font-size: var(--fs-md);
   text-align: left;
-  transition: background-color var(--dur-1);
+  touch-action: manipulation;
+  transition: background-color var(--dur-1), color var(--dur-1), transform var(--dur-1) var(--ease-out);
+}
+.menu-item.has-sub {
+  min-height: 44px;
+  padding-block: 6px;
+}
+.menu-item-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.menu-item-label {
+  font-weight: 600;
+  color: var(--text);
+  line-height: 1.25;
+}
+.menu-item-sub {
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+  line-height: 1.25;
 }
 .menu-item .fi {
   font-size: var(--icon-sm);
@@ -143,27 +164,89 @@ dialog[open] > .popover {
   margin-left: auto;
   color: var(--text-2);
 }
+.menu-toggle {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  width: 28px;
+  min-height: 16px;
+  border-radius: var(--radius-pill);
+  background: var(--fill-3);
+  transition: background-color var(--dur-2) var(--ease);
+}
+.menu-toggle::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  min-height: 12px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(14, 15, 12, 0.24);
+  transition: transform var(--dur-2) var(--ease-spring);
+}
+.menu-toggle.on {
+  background: var(--accent);
+}
+.menu-toggle.on::after {
+  transform: translateX(12px);
+}
 .menu-item .menu-check,
-.menu-item:hover .menu-check,
 .menu-item.active .menu-check {
   color: var(--accent-ink);
 }
-.menu-item:hover,
+.menu-check-slot {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  flex: none;
+}
+.menu-item[role='menuitemradio'][aria-checked='true'] {
+  font-weight: 600;
+  color: var(--text);
+}
+.menu-item[role='menuitemradio'][aria-checked='true'] .fi:not(.menu-check) {
+  color: var(--text-2);
+}
 .menu-item.active,
 .menu-item[aria-expanded='true'] {
   background: var(--fill-2);
 }
-.menu-item:hover .fi,
-.menu-item.active .fi {
+.menu-item.active .fi,
+.menu-item[aria-expanded='true'] .fi {
   color: var(--text-2);
+}
+.menu-item:active:not(:disabled) {
+  transform: scale(0.985);
 }
 .menu-item.danger,
 .menu-item.danger .fi {
   color: var(--neg);
 }
-.menu-item.danger:hover,
 .menu-item.danger.active {
   background: var(--neg-soft);
+}
+@media (hover: hover) and (pointer: fine) {
+  .menu-item:hover {
+    background: var(--fill-2);
+  }
+  .menu-item:hover .fi {
+    color: var(--text-2);
+  }
+  .menu-item:hover .menu-check {
+    color: var(--accent-ink);
+  }
+  .menu-item.danger:hover {
+    background: var(--neg-soft);
+  }
+}
+@media (pointer: coarse) {
+  .menu-item {
+    min-height: 44px;
+  }
 }
 .menu-sep {
   height: 1px;
@@ -195,6 +278,215 @@ dialog[open] > .popover {
   font-size: 0.9375rem;
   margin-inline: auto -3px;
   color: var(--text-3);
+}
+.menu-item .menu-hint + .menu-sub-chev {
+  margin-left: -2px;
+}
+.sb-prof-menu .menu {
+  min-width: 0;
+  padding: 5px;
+}
+.sb-prof-menu .menu-item {
+  font-size: var(--fs-sm);
+  padding: 0 7px;
+  gap: 6px;
+}
+.sb-prof-menu .menu-item .fi {
+  font-size: 0.9375rem;
+}
+.sb-prof-menu .menu-toggle {
+  width: 26px;
+  min-height: 15px;
+}
+.sb-prof-menu .menu-toggle::after {
+  width: 11px;
+  min-height: 11px;
+}
+.sb-prof-menu .menu-toggle.on::after {
+  transform: translateX(11px);
+}
+.sb-prof-menu .menu-item.has-sub {
+  padding: 6px 7px;
+}
+.sb-prof-menu .menu-hint {
+  padding-left: var(--space-3);
+}
+.rem-pop {
+  max-width: min(340px, calc(100vw - 16px));
+}
+.rem-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 12px 14px 10px;
+  border-bottom: 1px solid var(--line);
+  flex: none;
+}
+.rem-head-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: var(--fs-sm);
+  color: var(--text);
+}
+.rem-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  min-height: 18px;
+  padding: 0 5px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.rem-mark-all {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--teal);
+  padding: 2px 6px;
+  border-radius: var(--radius-xs);
+}
+@media (hover: hover) and (pointer: fine) {
+  .rem-mark-all:hover {
+    background: var(--teal-soft);
+    color: var(--teal-ink);
+  }
+}
+.rem-list {
+  list-style: none;
+  margin: 0;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.rem-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 10px;
+  border-radius: var(--radius-sm);
+  text-align: left;
+  transition: background-color var(--dur-1);
+}
+.rem-item.is-unread {
+  background: var(--fill);
+}
+@media (hover: hover) and (pointer: fine) {
+  .rem-item:hover {
+    background: var(--fill-2);
+  }
+}
+.rem-item-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.rem-item-title {
+  font-size: var(--fs-sm);
+  font-weight: 550;
+  color: var(--text);
+  line-height: 1.3;
+}
+.rem-item-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+.rem-item-when.neg {
+  color: var(--neg);
+  font-weight: 600;
+}
+.rem-item-when.warn {
+  color: var(--warn-ink);
+  font-weight: 600;
+}
+.rem-unread-dot {
+  flex: none;
+  width: 7px;
+  min-height: 7px;
+  aspect-ratio: 1;
+  margin-top: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.rem-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 4px;
+  padding: 26px 18px;
+  color: var(--text-3);
+}
+.rem-empty .fi {
+  font-size: 1.375rem;
+  color: var(--pos);
+  margin-bottom: 2px;
+}
+.rem-empty strong {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--text);
+}
+.rem-empty p {
+  font-size: var(--fs-xs);
+  line-height: 1.45;
+  max-width: 220px;
+}
+.card-dd-menu {
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 8%, transparent), 0 10px 28px -6px rgba(24, 24, 22, 0.12), 0 2px 6px rgba(24, 24, 22, 0.04);
+}
+:root[data-theme='dark'] .card-dd-menu {
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1), 0 14px 34px -6px rgba(0, 0, 0, 0.56);
+}
+.card-dd-menu .menu {
+  min-width: 0;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.card-dd-menu .menu-item {
+  min-height: 33px;
+  font-size: var(--fs-sm);
+  font-weight: 450;
+  color: var(--text-2);
+  padding: 0 9px;
+  gap: 8px;
+  border-radius: var(--radius-sm);
+}
+.card-dd-menu .menu-item .fi {
+  font-size: 0.875rem;
+}
+.card-dd-menu .menu-item .menu-check {
+  font-size: 0.8125rem;
+}
+.card-dd-menu .menu-item[role='menuitemradio'][aria-checked='true'] {
+  background: var(--fill);
+  color: var(--text);
+  font-weight: 600;
+}
+.card-dd-menu .menu-item[role='menuitemradio'][aria-checked='true'] .fi:not(.menu-check) {
+  color: var(--text);
+}
+.card-dd-menu .menu-hint {
+  padding-left: var(--space-3);
 }
 
 /* ───────── Dialog & Modal ───────── */
@@ -233,10 +525,10 @@ dialog[open] > .popover {
   position: fixed;
   inset: 0;
   background: var(--overlay);
-  animation: dlg-fade-in 200ms ease-out both;
+  animation: dlg-fade-in 200ms var(--ease-out) both;
 }
 .is-closing .modal-backdrop {
-  animation: dlg-fade-out 180ms ease-in both;
+  animation: dlg-fade-out 150ms var(--ease-out) both;
 }
 .sheet-backdrop {
   background: color-mix(in srgb, var(--overlay) 55%, transparent);
@@ -245,17 +537,17 @@ dialog[open] > .popover {
   background: color-mix(in srgb, var(--overlay) 70%, transparent);
 }
 .is-closing .modal {
-  animation: modal-out 170ms cubic-bezier(0.4, 0, 1, 1) both;
+  animation: modal-out 150ms var(--ease-out) both;
 }
 .is-closing .modal-drawer,
 .is-closing .sheet {
-  animation: sheet-out 180ms cubic-bezier(0.4, 0, 1, 1) both;
+  animation: sheet-out 160ms var(--ease-out) both;
 }
 .palette {
-  animation: palette-in 200ms cubic-bezier(0.2, 0.9, 0.25, 1) both;
+  animation: palette-in 200ms var(--ease-out) both;
 }
 .is-closing .palette {
-  animation: dlg-fade-out 140ms ease-in both;
+  animation: dlg-fade-out 130ms var(--ease-out) both;
 }
 .is-closing :is(.modal, .sheet, .palette, .modal-backdrop) {
   pointer-events: none;
@@ -412,10 +704,10 @@ dialog[open] > .popover {
     place-items: end center;
   }
   .modal {
-    animation: modal-up 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: modal-up 260ms var(--ease-out) both;
   }
   .is-closing .modal {
-    animation: modal-down 200ms cubic-bezier(0.4, 0, 1, 1) both;
+    animation: modal-down 170ms var(--ease-out) both;
   }
   .modal,
   .modal-sm,

@@ -404,7 +404,7 @@
   inset: 0;
   clip-path: inset(0 var(--cut, 100%) 0 0 round 999px);
   background: var(--c, var(--bar-accent));
-  transition: clip-path 800ms var(--ease-out), background-color var(--dur-2);
+  transition: clip-path 400ms var(--ease-out), background-color var(--dur-2);
 }
 .progress.thin {
   min-height: 6px;
@@ -511,11 +511,13 @@
   font-size: 1.1875rem;
   font-weight: 600;
   letter-spacing: -0.02em;
+  text-wrap: balance;
 }
 .empty p {
   font-size: var(--fs-md);
   color: var(--text-3);
   max-width: 380px;
+  text-wrap: pretty;
 }
 .empty .btn {
   margin-top: var(--space-6);

@@ -18,7 +18,6 @@ import {
   LayoutDashboard,
   Flag,
   Star,
-  BookOpenCheck,
   type Glyph,
 } from '../../lib/glyphs';
 import { ALL_NAV } from '../../app/nav';
@@ -112,24 +111,16 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
       f();
     };
 
-    const simple = prefs.mode === 'simple';
     const actions: [string, string, Glyph, string, () => void][] = [
       ['a-exp', 'Catat pengeluaran', ArrowUpRight, 'var(--neg)', () => openTx({ type: 'expense' })],
       ['a-inc', 'Catat pemasukan', ArrowDownLeft, 'var(--pos)', () => openTx({ type: 'income' })],
       ['a-trf', 'Transfer antar akun', ArrowLeftRight, 'var(--info)', () => openTx({ type: 'transfer' })],
       ['a-pay', 'Catat hutang baru', Handshake, 'var(--tone-payable)', () => openTx({ type: 'payable_new' })],
       ['a-rec', 'Catat piutang baru', HandCoins, 'var(--tone-receivable)', () => openTx({ type: 'receivable_new' })],
-      ...(simple ? [] : [['a-jrn', 'Buat jurnal umum', NotebookPen, 'var(--accent-ink)', () => openTx({ type: 'journal' })] as [string, string, Glyph, string, () => void]]),
+      ['a-jrn', 'Buat jurnal umum', NotebookPen, 'var(--accent-ink)', () => openTx({ type: 'journal' })],
       ['a-goal', 'Tambah target tabungan', Flag, 'var(--accent-ink)', () => nav('/anggaran#target')],
       ['a-dash', 'Sesuaikan dasbor (panel & tata letak)', LayoutDashboard, 'var(--accent-ink)', () => nav('/?sesuaikan=1')],
       ['a-xls', 'Ekspor laporan keuangan (Excel)', FileSpreadsheet, 'var(--pos)', () => nav('/laporan?ekspor=1')],
-      [
-        'a-mode',
-        simple ? 'Beralih ke mode Akuntan' : 'Beralih ke mode Sederhana',
-        BookOpenCheck,
-        'var(--text-2)',
-        () => prefs.set({ mode: simple ? 'accountant' : 'simple' }),
-      ],
       ['a-theme', prefs.theme === 'dark' ? 'Beralih ke tema terang' : 'Beralih ke tema gelap', prefs.theme === 'dark' ? Sun : Moon, 'var(--text-2)', () => prefs.set({ theme: prefs.theme === 'dark' ? 'light' : 'dark' })],
       ['a-priv', prefs.hideAmounts ? 'Tampilkan nominal' : 'Sembunyikan nominal', prefs.hideAmounts ? Eye : EyeOff, 'var(--text-2)', () => prefs.set({ hideAmounts: !prefs.hideAmounts })],
       ['a-side', prefs.sidebarCollapsed ? 'Tampilkan bilah sisi' : 'Ciutkan bilah sisi', PanelLeft, 'var(--text-2)', () => prefs.set({ sidebarCollapsed: !prefs.sidebarCollapsed })],

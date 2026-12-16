@@ -13,6 +13,7 @@
   font-weight: 650;
   letter-spacing: -0.025em;
   color: var(--text);
+  text-wrap: balance;
 }
 .dash-empty-text {
   margin: 0;
@@ -20,6 +21,7 @@
   font-size: var(--fs-md);
   line-height: 1.55;
   color: var(--text-3);
+  text-wrap: pretty;
 }
 .dash-empty-actions {
   display: flex;
@@ -29,12 +31,12 @@
   margin-top: var(--space-4);
 }
 
-/* ───────── Kartu Monarch (Anggaran, Pengeluaran, Kekayaan Bersih, Transaksi, Tagihan, Target) ───────── */
+/* ───────── Kartu Monarch (dipakai juga di Laporan, Transaksi, Dompet, Tagihan) ───────── */
 .mn-card {
   display: flex;
   flex-direction: column;
   padding: 0;
-  overflow: hidden;
+  overflow: clip;
   background: var(--surface);
   color: var(--text);
 }
@@ -79,71 +81,109 @@
   flex: none;
   display: inline-flex;
   align-items: center;
-  gap: var(--space-3);
-  min-height: 32px;
-  padding: 0 10px 0 12px;
+  gap: var(--space-2);
+  min-height: 30px;
+  padding: 0 9px 0 11px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--line-2);
   background: var(--surface);
-  font-size: var(--fs-sm);
+  font-size: var(--fs-xs);
   font-weight: 500;
-  color: var(--text);
+  color: var(--text-2);
   white-space: nowrap;
-  transition: background var(--dur-1), border-color var(--dur-1);
+  transition: background-color var(--dur-1), border-color var(--dur-1), color var(--dur-1), transform var(--dur-1) var(--ease-out);
 }
 :root[data-theme='dark'] .mn-select-btn {
   background: var(--surface-2);
 }
-.mn-select-btn:hover {
+@media (hover: hover) and (pointer: fine) {
+  .mn-select-btn:hover {
+    background: var(--surface-2);
+    border-color: var(--line-strong);
+  }
+  :root[data-theme='dark'] .mn-select-btn:hover {
+    background: var(--surface-3);
+  }
+}
+.mn-select-btn:active {
+  transform: scale(0.97);
+}
+.mn-select-btn[aria-expanded='true'],
+:root[data-theme='dark'] .mn-select-btn[aria-expanded='true'] {
   background: var(--surface-2);
   border-color: var(--line-strong);
+  color: var(--text);
 }
-:root[data-theme='dark'] .mn-select-btn:hover {
+:root[data-theme='dark'] .mn-select-btn[aria-expanded='true'] {
   background: var(--surface-3);
+}
+.mn-select-btn.is-active,
+:root[data-theme='dark'] .mn-select-btn.is-active {
+  background: var(--accent-softer);
+  border-color: var(--accent-line);
+  color: var(--accent-ink);
+  font-weight: 600;
 }
 .mn-select-chev {
   font-size: var(--icon-xs);
   color: var(--text-3);
+  transition: transform var(--dur-2) var(--ease-out), color var(--dur-1) var(--ease);
+}
+.mn-select-btn[aria-expanded='true'] .mn-select-chev {
+  transform: rotate(180deg);
+  color: var(--text-2);
+}
+.mn-select-btn.is-active .mn-select-chev {
+  color: var(--accent-ink);
+}
+.mn-row-chev {
+  font-size: var(--icon-xs);
+  color: var(--text-4);
+  flex: none;
+  transition: transform var(--dur-2) var(--ease-out), color var(--dur-1) var(--ease);
+}
+.mn-st-ico {
+  font-size: var(--icon-xs);
+  flex: none;
 }
 
 /* Kekayaan bersih */
-.mn-nw-headline {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 4px var(--space-3);
-}
 .mn-nw-val {
-  display: flex;
+  display: inline-flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: 2px 6px;
-  margin: 0;
   font-family: var(--font-num);
-  font-size: 1.0625rem;
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  font-size: 0.9375rem;
+  font-weight: 650;
+  letter-spacing: -0.018em;
   line-height: 1.35;
-  color: var(--text);
+  color: inherit;
 }
 @container (width < 380px) {
   .mn-nw-val {
-    font-size: 0.96875rem;
+    font-size: 0.875rem;
   }
 }
 .mn-nw-val.is-neg {
   color: var(--neg);
 }
 .mn-nw-suffix {
-  font-weight: 650;
+  font-weight: 600;
+}
+.mn-nw-sub {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px var(--space-3);
 }
 .mn-nw-delta {
-  font-size: var(--fs-sm);
-  font-weight: 650;
+  font-size: var(--fs-xs);
+  font-weight: 600;
   white-space: nowrap;
 }
 .mn-nw-meta {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   flex-wrap: wrap;
   gap: var(--space-2);
@@ -154,6 +194,17 @@
   color: var(--text-2);
   font-weight: 600;
 }
+.mn-nw-meta-link {
+  border-radius: var(--radius-xs);
+  transition: color var(--dur-1);
+}
+@media (hover: hover) and (pointer: fine) {
+  .mn-nw-meta-link:hover {
+    color: var(--text);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+}
 .mn-chart {
   margin: 0 -6px;
 }
@@ -161,19 +212,25 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: var(--space-7);
-  padding-top: var(--space-3);
-  font-size: var(--fs-xs);
+  gap: var(--space-5);
+  padding-top: var(--space-2);
+  font-size: 0.71875rem;
   font-weight: 500;
   color: var(--text-3);
 }
 .mn-spend-legend span {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: 5px;
+}
+.mn-lg-cur-lbl {
+  color: var(--chart-spend);
 }
 .mn-lg-prev,
-.mn-lg-cur {
+.mn-lg-cur,
+.mn-lg-inc,
+.mn-lg-exp,
+.mn-lg-net {
   display: inline-block;
   width: 12px;
   min-height: 2.5px;
@@ -185,8 +242,46 @@
 .mn-lg-cur {
   background: var(--chart-spend);
 }
+.mn-lg-inc {
+  background: var(--chart-inc);
+}
+.mn-lg-exp {
+  background: var(--chart-exp);
+}
+.mn-lg-net {
+  background: var(--chart-net);
+}
+.mn-spend-cat-wrap {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  min-height: 204px;
+}
+.mn-spend-cat-wrap .cat-legend {
+  flex: 1 1 160px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.mn-cat-dot-svg {
+  width: 8px;
+  min-height: 8px;
+  aspect-ratio: 1;
+  flex: none;
+}
+@container (width < 390px) {
+  .mn-spend-cat-wrap {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .mn-spend-cat-wrap .chart-fig {
+    display: flex;
+    justify-content: center;
+  }
+}
 
-/* Kosong seragam ala Monarch */
+/* Kosong seragam */
 .mn-empty {
   display: flex;
   flex-direction: column;
@@ -205,6 +300,7 @@
   font-size: var(--fs-md);
   font-weight: 650;
   color: var(--text);
+  text-wrap: balance;
 }
 .mn-empty p {
   margin: 0 0 var(--space-3);
@@ -212,107 +308,152 @@
   font-size: var(--fs-sm);
   line-height: 1.5;
   color: var(--text-3);
+  text-wrap: pretty;
 }
 
-/* ───────── Kartu Anggaran Monarch di Dasbor ───────── */
-.mn-budget-list {
+/* ───────── Kartu Anggaran di Dasbor ───────── */
+.mn-budget-list,
+.mn-tx-list,
+.mn-rec-list,
+.mn-goal-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
   display: flex;
   flex-direction: column;
+}
+.mn-budget-list > li,
+.mn-tx-list > li,
+.mn-rec-list > li,
+.mn-goal-list > li {
+  border-bottom: 1px solid var(--line);
+}
+.mn-budget-list > li:last-child,
+.mn-tx-list > li:last-child,
+.mn-rec-list > li:last-child,
+.mn-goal-list > li:last-child {
+  border-bottom: 0;
 }
 .mn-budget-row {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: 6px;
   width: 100%;
-  padding: 15px 0;
+  padding: 11px 20px;
   text-align: left;
-  border-bottom: 1px solid var(--line);
-  transition: opacity var(--dur-1);
+  transition: background-color var(--dur-1) var(--ease), transform var(--dur-1) var(--ease-out);
 }
-.mn-budget-row:first-child {
-  padding-top: 2px;
+@media (hover: hover) and (pointer: fine) {
+  .mn-budget-row:hover,
+  .mn-tx-row:hover,
+  .mn-rec-row:hover,
+  .mn-goal-row:hover {
+    background: var(--fill);
+  }
+  .mn-budget-row:hover .mn-row-chev,
+  .mn-tx-row:hover .mn-row-chev,
+  .mn-rec-row:hover .mn-row-chev,
+  .mn-goal-row:hover .mn-row-chev {
+    color: var(--text-2);
+    transform: translateX(2px);
+  }
 }
-.mn-budget-row:last-child {
-  border-bottom: 0;
-  padding-bottom: 2px;
+.mn-budget-row:active,
+.mn-tx-row:active,
+.mn-rec-row:active,
+.mn-goal-row:active {
+  background: var(--fill-2);
+  transform: scale(0.992);
 }
-.mn-budget-row:hover {
-  opacity: 0.85;
+.mn-budget-row:focus-visible,
+.mn-tx-row:focus-visible,
+.mn-rec-row:focus-visible,
+.mn-goal-row:focus-visible {
+  box-shadow: none;
+  outline: 2px solid var(--teal);
+  outline-offset: -2px;
 }
 .mn-budget-top,
 .mn-budget-bot {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 4px var(--space-3);
 }
+.mn-budget-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.mn-budget-end {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: none;
+}
 .mn-budget-name {
-  font-size: var(--fs-md);
-  font-weight: 600;
+  font-size: var(--fs-sm);
+  font-weight: 550;
   color: var(--text);
 }
 .mn-budget-cap {
-  font-size: var(--fs-sm);
+  font-size: var(--fs-xs);
   color: var(--text-3);
   white-space: nowrap;
 }
 .mn-budget-spent,
 .mn-budget-rem {
-  font-size: var(--fs-sm);
+  font-size: var(--fs-xs);
   white-space: nowrap;
+}
+.mn-budget-rem {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
 .mn-budget-spent {
   color: var(--text-2);
 }
 .mn-budget-spent strong {
   color: var(--text);
-  font-weight: 650;
+  font-weight: 600;
 }
 .mn-budget-rem strong {
-  font-weight: 650;
+  font-weight: 600;
 }
 
-/* ───────── Baris Transaksi 1-Baris Horizontal Monarch di Dasbor ───────── */
-.mn-tx-list {
-  display: flex;
-  flex-direction: column;
-}
+/* ───────── Baris Transaksi 1-Baris Horizontal di Dasbor ───────── */
 .mn-tx-row {
   display: grid;
   grid-template-columns: auto minmax(0, 1.15fr) minmax(0, 0.9fr) auto auto;
   align-items: center;
   gap: var(--space-3);
   width: 100%;
-  min-height: 48px;
-  padding: 8px 20px;
+  min-height: 41px;
+  padding: 6px 20px;
   text-align: left;
-  border-bottom: 1px solid var(--line);
-  transition: background var(--dur-1);
-}
-.mn-tx-row:last-child {
-  border-bottom: 0;
-}
-.mn-tx-row:hover {
-  background: var(--fill);
+  transition: background-color var(--dur-1) var(--ease), transform var(--dur-1) var(--ease-out);
 }
 .mn-tx-name {
   font-size: var(--fs-sm);
-  font-weight: 550;
+  font-weight: 500;
   color: var(--text);
 }
 .mn-tx-cat {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: var(--fs-sm);
+  font-size: var(--fs-xs);
   color: var(--text-2);
   min-width: 0;
 }
 .mn-tx-cat-dot {
   flex: none;
-  width: 8px;
-  min-height: 8px;
+  width: 7px;
+  min-height: 7px;
   aspect-ratio: 1;
   border-radius: 50%;
   background: var(--c, var(--text-4));
@@ -327,10 +468,6 @@
 .mn-tx-amt.pos {
   color: var(--pos);
 }
-.mn-tx-chev {
-  font-size: var(--icon-xs);
-  color: var(--text-4);
-}
 @container (width < 410px) {
   .mn-tx-row {
     grid-template-columns: auto minmax(0, 1fr) auto auto;
@@ -340,27 +477,16 @@
   }
 }
 
-/* ───────── Tagihan Rutin Monarch di Dasbor ───────── */
-.mn-rec-list {
-  display: flex;
-  flex-direction: column;
-}
+/* ───────── Tagihan Rutin di Dasbor ───────── */
 .mn-rec-row {
   display: flex;
   align-items: center;
-  gap: var(--space-4);
+  gap: var(--space-3);
   width: 100%;
-  min-height: 54px;
-  padding: 10px 20px;
+  min-height: 46px;
+  padding: 8px 20px;
   text-align: left;
-  border-bottom: 1px solid var(--line);
-  transition: background var(--dur-1);
-}
-.mn-rec-row:last-child {
-  border-bottom: 0;
-}
-.mn-rec-row:hover {
-  background: var(--fill);
+  transition: background-color var(--dur-1) var(--ease), transform var(--dur-1) var(--ease-out);
 }
 .mn-rec-info {
   display: flex;
@@ -370,8 +496,8 @@
   gap: 1px;
 }
 .mn-rec-title {
-  font-size: var(--fs-md);
-  font-weight: 600;
+  font-size: var(--fs-sm);
+  font-weight: 550;
   color: var(--text);
 }
 .mn-rec-sub {
@@ -400,28 +526,15 @@
   font-weight: 600;
 }
 
-/* ───────── Target Monarch di Dasbor ───────── */
-.mn-goal-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-}
+/* ───────── Target di Dasbor ───────── */
 .mn-goal-row {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
   width: 100%;
-  padding: 4px 0 12px;
+  padding: 12px 20px;
   text-align: left;
-  border-bottom: 1px solid var(--line);
-  transition: opacity var(--dur-1);
-}
-.mn-goal-row:last-child {
-  border-bottom: 0;
-  padding-bottom: 0;
-}
-.mn-goal-row:hover {
-  opacity: 0.85;
+  transition: background-color var(--dur-1) var(--ease), transform var(--dur-1) var(--ease-out);
 }
 .mn-goal-top {
   display: flex;
@@ -509,11 +622,17 @@
   gap: var(--space-7);
 }
 .cat-legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
   width: 100%;
   min-width: 0;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 2px 10px;
+}
+.cat-legend > li {
+  min-width: 0;
 }
 .cat-leg {
   display: flex;
@@ -523,10 +642,15 @@
   border-radius: var(--radius-sm);
   font-size: var(--fs-sm);
   text-align: left;
-  transition: opacity var(--dur-2), background var(--dur-1);
+  transition: opacity var(--dur-2), background-color var(--dur-1), transform var(--dur-1) var(--ease-out);
 }
-.cat-leg:hover {
-  background: var(--fill);
+@media (hover: hover) and (pointer: fine) {
+  .cat-leg:hover {
+    background: var(--fill);
+  }
+}
+.cat-leg:active {
+  transform: scale(0.98);
 }
 .cat-leg.dim {
   opacity: 0.4;
@@ -546,13 +670,35 @@
   background: var(--surface-2);
   border: 1px solid var(--line);
 }
+.dp-box-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.dp-box-link {
+  transition: border-color var(--dur-1), background-color var(--dur-1), transform var(--dur-1) var(--ease-out);
+}
+@media (hover: hover) and (pointer: fine) {
+  .dp-box-link:hover {
+    border-color: var(--line-strong);
+    background: var(--surface-3);
+  }
+  .dp-box-link:hover .mn-row-chev {
+    color: var(--text-2);
+    transform: translateX(2px);
+  }
+}
+.dp-box-link:active {
+  transform: scale(0.985);
+}
 .dp-val {
   font-family: var(--font-num);
   font-size: 1.125rem;
   font-weight: 650;
   letter-spacing: -0.018em;
 }
-@container page (width < 340px) {
+@container (width < 340px) {
   .dp-box {
     padding: var(--space-4) var(--space-5);
   }
@@ -561,22 +707,43 @@
   }
 }
 .health {
+  list-style: none;
+  margin: 0;
+  padding: 0;
   display: flex;
   flex-direction: column;
+}
+.health > li {
+  border-bottom: 1px solid var(--line);
+}
+.health > li:last-child {
+  border-bottom: 0;
 }
 .health-item {
   display: flex;
   align-items: center;
-  gap: var(--space-5);
+  gap: var(--space-4);
   padding: 11px 0;
-  border-bottom: 1px solid var(--line);
 }
-.health-item:first-child {
-  padding-top: 2px;
+.health-link {
+  margin: 0 -8px;
+  padding: 10px 8px;
+  width: calc(100% + 16px);
+  border-radius: var(--radius);
+  transition: background-color var(--dur-1), transform var(--dur-1) var(--ease-out);
 }
-.health-item:last-child {
-  border-bottom: 0;
-  padding-bottom: 0;
+@media (hover: hover) and (pointer: fine) {
+  .health-link:hover {
+    background: var(--fill);
+  }
+  .health-link:hover .mn-row-chev {
+    color: var(--text-2);
+    transform: translateX(2px);
+  }
+}
+.health-link:active {
+  background: var(--fill-2);
+  transform: scale(0.992);
 }
 .h-dot {
   width: 9px;

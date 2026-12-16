@@ -28,7 +28,7 @@ import type { PurchaseOrder, StockItem, StockMoveType } from '../accounting/type
 import { formatDate, formatMoney } from '../lib/format';
 import { rowAction } from '../lib/focus';
 import { PageHeader, PageTabs } from '../components/layout/Page';
-import { Badge, Button, EmptyState, IconTile, Money, TextInput, TableWrap } from '../components/ui/primitives';
+import { Badge, Button, EmptyState, IconTile, TextInput, TableWrap } from '../components/ui/primitives';
 import { Menu } from '../components/ui/Popover';
 import { StockCategoryModal } from '../components/forms/StockCategoryModal';
 import { StockMoveModal } from '../components/forms/StockMoveModal';
@@ -154,92 +154,97 @@ export default function Stock() {
   };
 
   return (
-    <div className="stock-page">
+    <div className="stock-page pbk-page">
       <PageHeader
         title="Persediaan"
-        subtitle="Stok barang dengan jurnal perpetual (rata-rata tertimbang)"
+        tabs={
+          <PageTabs
+            value={tab}
+            onChange={setTab}
+            ariaLabel="Bagian persediaan"
+            tabs={[
+              { value: 'items', label: 'Barang', count: low.length || undefined },
+              { value: 'moves', label: 'Mutasi' },
+              { value: 'locations', label: 'Lokasi' },
+              { value: 'orders', label: 'Pesanan' },
+            ]}
+          />
+        }
         secondaryActions={[
-          { label: 'Masuk stok', icon: Download, onSelect: () => openMove('in') },
-          { label: 'Keluar stok', icon: Upload, onSelect: () => openMove('out') },
-          { label: 'Opname', icon: Scale, onSelect: () => openMove('adjust') },
-          { label: 'Transfer lokasi', icon: ArrowLeftRight, onSelect: () => openMove('transfer') },
+          {
+            label: 'Catat mutasi',
+            icon: ArrowLeftRight,
+            menu: [
+              { label: 'Masuk stok', icon: Download, onSelect: () => openMove('in') },
+              { label: 'Keluar stok', icon: Upload, onSelect: () => openMove('out') },
+              { label: 'Opname stok', icon: Scale, onSelect: () => openMove('adjust') },
+              { label: 'Transfer lokasi', icon: ArrowLeftRight, onSelect: () => openMove('transfer') },
+            ],
+          },
         ]}
         primaryAction={{ label: 'Tambah barang', icon: Plus, onSelect: () => setItemModal({}) }}
       />
 
-      <div className="sum-strip big">
-        <div>
-          <span>Nilai persediaan</span>
-          <Money value={value} />
+      <div className="pbk-kpi-grid" aria-label="Ringkasan persediaan">
+        <div className="card pbk-kpi">
+          <strong className="pbk-kpi-val num money-val">{formatMoney(value)}</strong>
+          <span className="pbk-kpi-lbl">Nilai persediaan</span>
         </div>
-        <div>
-          <span>SKU aktif</span>
-          <strong className="num money-val">{activeItems.length}</strong>
+        <div className="card pbk-kpi">
+          <strong className="pbk-kpi-val num">{activeItems.length.toLocaleString('id-ID')}</strong>
+          <span className="pbk-kpi-lbl">SKU aktif</span>
         </div>
-        <div
-          role="button"
-          tabIndex={0}
-          className={filterLow ? 'stock-kpi-on' : undefined}
+        <button
+          type="button"
+          className={`card pbk-kpi is-btn${filterLow ? ' is-active' : ''}`}
           aria-pressed={filterLow}
           onClick={toggleLowFilter}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              toggleLowFilter();
-            }
-          }}
         >
-          <span>Stok rendah</span>
-          <strong className={`num money-val ${low.length ? 'neg' : ''}`}>{low.length}</strong>
-        </div>
-        <div>
-          <span>Mutasi</span>
-          <strong className="num money-val">{data.stockMoves.length}</strong>
+          <strong className={`pbk-kpi-val num${low.length ? ' neg' : ' pos'}`}>{low.length.toLocaleString('id-ID')}</strong>
+          <span className="pbk-kpi-lbl">Stok rendah{filterLow ? ' · Aktif' : ''}</span>
+        </button>
+        <div className="card pbk-kpi">
+          <strong className="pbk-kpi-val num">{data.stockMoves.length.toLocaleString('id-ID')}</strong>
+          <span className="pbk-kpi-lbl">Total mutasi</span>
         </div>
       </div>
 
-      <PageTabs
-        value={tab}
-        onChange={setTab}
-        ariaLabel="Bagian persediaan"
-        tabs={[
-          { value: 'items', label: 'Barang', count: low.length || undefined },
-          { value: 'moves', label: 'Mutasi' },
-          { value: 'locations', label: 'Lokasi' },
-          { value: 'orders', label: 'Pesanan' },
-        ]}
-      />
-
       {tab === 'items' && (
-        <div className="card">
+        <div className="card stock-card">
           {activeItems.length > 0 && (
-            <div className="list-toolbar">
-              <div className="lt-row">
-                <div className="fb-search grow">
-                  <TextInput
-                    value={scan}
-                    onChange={setScan}
-                    icon={Search}
-                    placeholder="Cari nama, SKU, atau barcode…"
-                    clearable
-                    sunken
-                    aria-label="Cari barang"
-                  />
+            <>
+              <div className="pbk-card-head">
+                <div className="pbk-card-lead">
+                  <h2 className="pbk-card-title">Katalog barang</h2>
+                  <span className="pbk-card-sub">{filteredItems.length.toLocaleString('id-ID')} barang</span>
                 </div>
-                {matchedScan && (
-                  <Button
-                    size="sm"
-                    variant="primary"
-                    onClick={() => {
-                      openMove('out', matchedScan.id);
-                      setScan('');
-                    }}
-                  >
-                    Keluar
-                  </Button>
-                )}
+                <div className="pbk-card-controls">
+                  <div className="pbk-search">
+                    <TextInput
+                      value={scan}
+                      onChange={setScan}
+                      icon={Search}
+                      placeholder="Cari nama, SKU, atau barcode…"
+                      clearable
+                      sunken
+                      aria-label="Cari barang"
+                    />
+                  </div>
+                  {matchedScan && (
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      onClick={() => {
+                        openMove('out', matchedScan.id);
+                        setScan('');
+                      }}
+                    >
+                      Keluar stok
+                    </Button>
+                  )}
+                </div>
               </div>
-              <div className="lt-row stock-cat-chips" role="toolbar" aria-label="Filter kategori">
+              <div className="pbk-chip-bar stock-cat-chips" role="toolbar" aria-label="Filter kategori">
                 {(['all', 'none'] as const).map((k) => (
                   <button key={k} type="button" className={`chip${catFilter === k ? ' on' : ''}`} onClick={() => setCatFilter(k)}>
                     {k === 'all' ? 'Semua' : 'Tanpa kategori'}
@@ -251,7 +256,6 @@ export default function Stock() {
                     type="button"
                     className={`chip${catFilter === c.id ? ' on' : ''}`}
                     onClick={() => setCatFilter(c.id)}
-                    style={{ '--cc': c.color } as React.CSSProperties}
                   >
                     <IconTile icon={c.icon} color={c.color} size="xs" round />
                     {c.name}
@@ -266,7 +270,7 @@ export default function Stock() {
                   <Plus /> Kategori
                 </button>
               </div>
-            </div>
+            </>
           )}
           {activeItems.length === 0 ? (
             <EmptyState
@@ -330,7 +334,7 @@ export default function Stock() {
       )}
 
       {tab === 'moves' && (
-        <div className="card">
+        <div className="card stock-card">
           {data.stockMoves.length === 0 ? (
             <EmptyState
               icon={NotebookPen}
@@ -339,7 +343,14 @@ export default function Stock() {
               action={<Button variant="primary" icon={Download} onClick={() => openMove('in')}>Masuk stok</Button>}
             />
           ) : (
-            <StockTable label="Mutasi stok" cols={[['Tanggal'], ['Jenis'], ['Barang'], ['Qty', 'r'], ['Biaya', 'r'], ['Bukti']]}>
+            <>
+              <div className="pbk-card-head">
+                <div className="pbk-card-lead">
+                  <h2 className="pbk-card-title">Riwayat mutasi stok</h2>
+                  <span className="pbk-card-sub">{sortedMoves.length.toLocaleString('id-ID')} mutasi</span>
+                </div>
+              </div>
+              <StockTable label="Mutasi stok" cols={[['Tanggal'], ['Jenis'], ['Barang'], ['Qty', 'r'], ['Biaya', 'r'], ['Bukti']]}>
               {sortedMoves.map((m) => {
                 const it = itemById.get(m.itemId);
                 const label = m.type === 'adjust' ? (m.adjustSign === -1 ? 'Opname −' : 'Opname +') : MOVE_LABEL[m.type];
@@ -373,13 +384,14 @@ export default function Stock() {
                   </tr>
                 );
               })}
-            </StockTable>
+              </StockTable>
+            </>
           )}
         </div>
       )}
 
       {tab === 'locations' && (
-        <div className="card">
+        <div className="card stock-card">
           {activeLocations.length === 0 ? (
             <EmptyState
               icon={Building2}
@@ -389,8 +401,11 @@ export default function Stock() {
             />
           ) : (
             <>
-              <div className="card-head stock-card-head">
-                <span className="muted">Gudang &amp; lokasi penyimpanan</span>
+              <div className="pbk-card-head">
+                <div className="pbk-card-lead">
+                  <h2 className="pbk-card-title">Gudang &amp; lokasi penyimpanan</h2>
+                  <span className="pbk-card-sub">{activeLocations.length} lokasi</span>
+                </div>
                 <Button size="sm" variant="ghost" icon={Plus} onClick={() => setLocModal(true)}>Tambah lokasi</Button>
               </div>
               <StockTable label="Lokasi stok" cols={[['Nama'], ['SKU dengan stok', 'r']]}>
@@ -434,7 +449,7 @@ export default function Stock() {
       )}
 
       {tab === 'orders' && (
-        <div className="card">
+        <div className="card stock-card">
           {data.purchaseOrders.length === 0 ? (
             <EmptyState
               icon={NotebookPen}
@@ -444,8 +459,11 @@ export default function Stock() {
             />
           ) : (
             <>
-              <div className="card-head stock-card-head">
-                <span className="muted">Pesanan pembelian (PO)</span>
+              <div className="pbk-card-head">
+                <div className="pbk-card-lead">
+                  <h2 className="pbk-card-title">Pesanan pembelian (PO)</h2>
+                  <span className="pbk-card-sub">{data.purchaseOrders.length} pesanan</span>
+                </div>
                 <Button size="sm" variant="primary" icon={Plus} onClick={() => setPoModal(true)} disabled={!activeItems.length}>Buat PO</Button>
               </div>
               <StockTable label="Pesanan pembelian" cols={[['Bukti'], ['Tanggal'], ['Pemasok'], ['Status'], ['Baris', 'r']]}>

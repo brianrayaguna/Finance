@@ -1,9 +1,8 @@
-import { CircleCheck, TriangleAlert } from '../../lib/glyphs';
-import { TableWrap } from '../ui/primitives';
-import type { Report, ReportColumn, ReportRow } from '../../accounting/types';
+import { ChevronRight, CircleCheck, TriangleAlert } from '../../lib/glyphs';
+import { IconTile, TableWrap } from '../ui/primitives';
+import type { Account, Report, ReportColumn, ReportRow } from '../../accounting/types';
 import { formatAccounting, formatDate, todayISO } from '../../lib/format';
 import { rowAction } from '../../lib/focus';
-import { usePrefs } from '../../store/ui';
 
 function fmtCell(v: number | null | undefined, col: ReportColumn | undefined, row: ReportRow): string {
   if (v === null || v === undefined) return '';
@@ -22,15 +21,32 @@ function derived(row: ReportRow, col: ReportColumn): string {
   return `${p < 0 ? '(' : ''}${Math.abs(p).toFixed(1).replace('.', ',')}%${p < 0 ? ')' : ''}`;
 }
 
-export function ReportView({ report, entity, onAccount }: { report: Report; entity: string; onAccount?: (id: string) => void }) {
+export function ReportView({
+  report,
+  entity,
+  accounts,
+  onAccount,
+}: {
+  report: Report;
+  entity: string;
+  accounts?: Map<string, Account>;
+  onAccount?: (id: string) => void;
+}) {
   const valueCols = report.columns;
-  // Mode Sederhana: kode akun tidak bermakna bagi pengguna, baris laporan cukup nama akun.
-  const showCodes = usePrefs((s) => s.mode) !== 'simple';
+  const showCodes = true;
   const multiHeader = report.columns.some((c) => c.sub) && report.id === 'worksheet';
+  const showIcons = !!accounts && report.id !== 'worksheet';
 
   return (
-    <div className={`paper${report.columns.length > 3 ? ' wide' : ''}`}>
-      <div className="paper-head">
+    <section className={`card mn-card rep-sheet-card paper${report.columns.length > 3 ? ' wide' : ''}`} aria-label={report.title}>
+      <div className="mn-head no-print">
+        <div className="mn-head-inline">
+          <h2 className="card-title">{report.title}</h2>
+          <span className="mn-head-sub">{report.subtitle}</span>
+        </div>
+        <span className="rep-unit-tag">Dalam Rupiah</span>
+      </div>
+      <div className="paper-head print-only">
         <div className="ph-entity">{entity}</div>
         <div className="ph-title">{report.title}</div>
         <div className="ph-period">{report.subtitle}</div>
@@ -63,7 +79,7 @@ export function ReportView({ report, entity, onAccount }: { report: Report; enti
               </>
             ) : (
               <tr>
-                <th className="st-label">{report.id === 'trial-balance' ? 'Akun' : ''}</th>
+                <th className="st-label">{report.id === 'trial-balance' ? 'Akun' : 'Keterangan'}</th>
                 {valueCols.map((c, i) => (
                   <th key={i} className="r">
                     <span>{c.label}</span>
@@ -82,11 +98,19 @@ export function ReportView({ report, entity, onAccount }: { report: Report; enti
                   </tr>
                 );
               const clickable = !!r.accountId && !!onAccount;
+              const acc = showIcons && r.kind === 'account' && r.accountId ? accounts.get(r.accountId) : undefined;
+              const showCode = !!r.code && ((showCodes && r.kind === 'account') || report.id === 'aging-ar' || report.id === 'aging-ap');
               return (
                 <tr key={r.key} className={`k-${r.kind}${clickable ? ' clickable' : ''}${r.italic ? ' italic' : ''}`} {...rowAction(clickable ? () => onAccount!(r.accountId!) : undefined)}>
                   <td className="st-label" style={{ '--indent': r.indent } as React.CSSProperties}>
-                    {r.code && ((showCodes && r.kind === 'account') || report.id === 'aging-ar' || report.id === 'aging-ap') && <span className="st-code">{r.code}</span>}
-                    {r.label}
+                    <span className="st-label-inner">
+                      {acc && <IconTile icon={acc.icon} color={acc.color} size="xs" />}
+                      <span className="st-label-txt">
+                        {showCode && <span className="st-code">{r.code}</span>}
+                        {r.label}
+                      </span>
+                      {clickable && <ChevronRight className="st-row-chev no-print" aria-hidden />}
+                    </span>
                   </td>
                   {valueCols.map((c, i) => {
                     const txt = c.of ? derived(r, c) : fmtCell(r.values[i], c, r);
@@ -119,7 +143,7 @@ export function ReportView({ report, entity, onAccount }: { report: Report; enti
           ))}
         </div>
       )}
-      <div className="paper-sign">Disusun pada {formatDate(todayISO(), 'long')}</div>
-    </div>
+      <div className="paper-sign print-only">Disusun pada {formatDate(todayISO(), 'long')}</div>
+    </section>
   );
 }

@@ -212,7 +212,17 @@ export const AmountInput = forwardRef<HTMLInputElement, Props>(function AmountIn
   if (variant === 'inline') {
     return (
       <div className={`input amount-inline ${isInvalid ? 'invalid' : ''} ${className}`}>
+        {prefix && (
+          <span className="input-affix amount-inline-prefix" aria-hidden>
+            {prefix}
+          </span>
+        )}
         {input}
+        {suffix && (
+          <span className="input-affix" aria-hidden>
+            {suffix}
+          </span>
+        )}
         {calc !== null && <span className="input-affix calc-result">= {formatMoney(calc, { symbol: false })}</span>}
       </div>
     );

@@ -225,25 +225,19 @@ textarea:focus-visible {
   flex: 1;
 }
 
-/* Transisi halaman: CSS murni (compositor), tanpa JS per frame. Tanpa fill-mode agar
-   tidak ada transform yang tertinggal (transform membuat containing block untuk position:fixed). */
-.route {
-  animation: route-in 240ms cubic-bezier(0.16, 1, 0.3, 1);
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion='reduce']):not([data-perf='lite']) .route {
+    animation: route-in 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  :root:not([data-motion='reduce']):not([data-perf='lite']) [data-enter] {
+    animation: enter-rise 240ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+    animation-delay: var(--enter-delay, 0ms);
+  }
 }
-/* Halaman hanya memudar; kartu/widget di dalamnya yang naik ([data-enter]). Bila halaman ikut
-   bergeser, dua gerakan dengan kurva berbeda bertumpuk dan terasa goyang. */
 @keyframes route-in {
   from {
     opacity: 0;
   }
-}
-
-/* Animasi masuk item (kartu, widget, baris) — lihat src/lib/motion.ts `enter()`.
-   CSS murni: transform + opacity dijalankan compositor, tetap mulus walau main thread sibuk merender.
-   Fill `backwards` saja: menahan keadaan awal selama jeda, tanpa transform yang tertinggal sesudahnya. */
-[data-enter] {
-  animation: enter-rise 260ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
-  animation-delay: var(--enter-delay, 0ms);
 }
 @keyframes enter-rise {
   from {
@@ -316,9 +310,6 @@ textarea:focus-visible {
 :root[data-perf='lite'] .card,
 :root[data-perf='lite'] .widget {
   box-shadow: none !important;
-}
-:root[data-perf='lite'] .route {
-  animation: none !important;
 }
 /* Ponsel & layar sentuh: token --glass disamakan dengan --canvas agar latar topbar solid 100%. */
 @media (pointer: coarse), (width < 1024px) {

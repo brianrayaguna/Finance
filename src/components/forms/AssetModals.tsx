@@ -60,6 +60,7 @@ export function AssetModal({ editing, onClose }: { editing?: FixedAsset; onClose
           : null,
   };
   const monthly = depreciable && cost && lifeN ? (cost - (residual ?? 0)) / lifeN : 0;
+  const yearly = monthly * 12;
 
   const submit = () => {
     setTried(true);
@@ -103,86 +104,113 @@ export function AssetModal({ editing, onClose }: { editing?: FixedAsset; onClose
       submitLabel={editing ? 'Simpan' : 'Tambahkan aset'}
       footerLeft={monthly > 0 ? <span className="hint">≈ {formatMoney(monthly)} / bulan (garis lurus)</span> : undefined}
     >
-      <div className="tx-grid asset-form">
-        <Field label="Nama aset" error={tried && errs.name} className="span-2">
-          <TextInput value={name} onChange={setName} placeholder="mis. Laptop kerja" autoFocus data-field invalid={tried && !!errs.name} />
-        </Field>
-        <Field label="Kelompok aset" error={tried && errs.account}>
-          <Select value={accountId} onChange={setAccountId} options={assetAccounts} placeholder="Pilih…" advance invalid={tried && !!errs.account} />
-        </Field>
-        <Field label="Tanggal perolehan" error={tried && errs.date}>
-          <DatePicker
-            value={date}
-            onChange={setDate}
-            advance
-            min={!lockedExisting && lockDate ? addDays(lockDate, 1) : undefined}
-            max={editing?.disposal?.date}
-            invalid={tried && !!errs.date}
-          />
-        </Field>
-        <Field label="Harga perolehan" error={tried && errs.cost}>
-          <AmountInput variant="inline" value={cost} onChange={setCost} invalid={tried && !!errs.cost} />
-        </Field>
-        <Field label="Disusutkan" className="span-2" hint="Matikan untuk aset yang tidak berkurang nilainya karena pemakaian, seperti tanah.">
-          <Switch checked={depreciable} onChange={setDepreciable} label="Disusutkan" />
-        </Field>
-        {depreciable && (
-          <>
-            <Field label="Nilai sisa (residu)" optional error={tried && errs.residual}>
-              <AmountInput variant="inline" value={residual} onChange={setResidual} invalid={tried && !!errs.residual} />
+      <div className="form-sections asset-form">
+        <section className="form-section" aria-label="Identitas dan perolehan aset">
+          <div className="form-sec-head">
+            <h3 className="form-sec-title">Identitas &amp; perolehan</h3>
+          </div>
+          <div className="tx-grid">
+            <Field label="Nama aset" error={tried && errs.name} className="span-2">
+              <TextInput value={name} onChange={setName} placeholder="mis. Laptop kerja" autoFocus data-field invalid={tried && !!errs.name} />
             </Field>
-            <Field label="Umur ekonomis (bulan)" error={tried && errs.life} hint={lifeN ? lifeLabel(lifeN) : undefined}>
-              <TextInput
-                value={life}
-                onChange={(v) => setLife(v.replace(/\D/g, '').slice(0, 3))}
-                inputMode="numeric"
-                data-field
-                className="num"
-                suffix="bulan"
-                invalid={tried && !!errs.life}
+            <Field label="Kelompok aset" error={tried && errs.account}>
+              <Select value={accountId} onChange={setAccountId} options={assetAccounts} placeholder="Pilih…" advance invalid={tried && !!errs.account} />
+            </Field>
+            <Field label="Tanggal perolehan" error={tried && errs.date}>
+              <DatePicker
+                value={date}
+                onChange={setDate}
+                advance
+                min={!lockedExisting && lockDate ? addDays(lockDate, 1) : undefined}
+                max={editing?.disposal?.date}
+                invalid={tried && !!errs.date}
               />
             </Field>
-            <Field label="Pilihan umur">
-              <div className="row life-chips">
-                {[24, 48, 60, 96, 240].map((m) => (
-                  <button key={m} type="button" className="chip" aria-pressed={lifeN === m} onClick={() => setLife(String(m))}>
-                    {m / 12} th
-                  </button>
-                ))}
-              </div>
+            <Field label="Harga perolehan" error={tried && errs.cost}>
+              <AmountInput variant="inline" value={cost} onChange={setCost} invalid={tried && !!errs.cost} />
             </Field>
-            <Field label="Metode penyusutan" className="span-2">
+            <Field label="Sumber perolehan">
               <Segmented
                 block
-                value={method}
-                onChange={setMethod}
-                ariaLabel="Metode penyusutan"
+                size="sm"
+                value={funding}
+                onChange={setFunding}
+                ariaLabel="Sumber perolehan aset"
                 options={[
-                  { value: 'straight_line', label: 'Garis lurus' },
-                  { value: 'declining_balance', label: 'Saldo menurun ganda' },
+                  { value: 'wallet', label: 'Dibeli' },
+                  { value: 'opening', label: 'Saldo awal' },
                 ]}
               />
             </Field>
-          </>
-        )}
-        <Field label="Sumber perolehan" className="span-2">
-          <Segmented
-            block
-            size="sm"
-            value={funding}
-            onChange={setFunding}
-            ariaLabel="Sumber perolehan aset"
-            options={[
-              { value: 'wallet', label: 'Dibeli dari dompet / rekening' },
-              { value: 'opening', label: 'Sudah dimiliki (saldo awal)' },
-            ]}
-          />
-        </Field>
-        {funding === 'wallet' && (
-          <Field label="Dibayar dari" error={tried && errs.wallet} className="span-2">
-            <Select value={wallet} onChange={setWallet} options={wallets} placeholder="Pilih akun…" invalid={tried && !!errs.wallet} />
-          </Field>
-        )}
+            {funding === 'wallet' && (
+              <Field label="Dibayar dari" error={tried && errs.wallet} className="span-2">
+                <Select value={wallet} onChange={setWallet} options={wallets} placeholder="Pilih akun…" invalid={tried && !!errs.wallet} />
+              </Field>
+            )}
+          </div>
+        </section>
+
+        <section className="form-section" aria-label="Pengaturan penyusutan">
+          <div className="form-sec-head">
+            <h3 className="form-sec-title">Penyusutan</h3>
+            {monthly > 0 && <span className="form-sec-meta num money-val">≈ {formatMoney(monthly)} / bln</span>}
+          </div>
+          <label className="form-toggle-card">
+            <span className="form-toggle-copy">
+              <span className="form-toggle-title">Susutkan secara otomatis</span>
+              <span className="form-toggle-desc">Matikan untuk aset yang nilainya tidak menyusut karena pemakaian, seperti tanah.</span>
+            </span>
+            <Switch checked={depreciable} onChange={setDepreciable} label="Disusutkan" />
+          </label>
+          {depreciable && (
+            <>
+              <div className="tx-grid">
+                <Field label="Umur ekonomis" error={tried && errs.life} hint={lifeN ? `Setara ${lifeLabel(lifeN)}` : undefined}>
+                  <TextInput
+                    value={life}
+                    onChange={(v) => setLife(v.replace(/\D/g, '').slice(0, 3))}
+                    inputMode="numeric"
+                    data-field
+                    className="num"
+                    suffix="bulan"
+                    invalid={tried && !!errs.life}
+                  />
+                  <div className="row life-chips">
+                    {[24, 48, 60, 96, 240].map((m) => (
+                      <button key={m} type="button" className="chip" aria-pressed={lifeN === m} onClick={() => setLife(String(m))}>
+                        {m / 12} th
+                      </button>
+                    ))}
+                  </div>
+                </Field>
+                <Field label="Nilai sisa (residu)" optional error={tried && errs.residual} hint="Nilai perkiraan di akhir masa pakai">
+                  <AmountInput variant="inline" value={residual} onChange={setResidual} invalid={tried && !!errs.residual} />
+                </Field>
+                <Field label="Metode penyusutan" className="span-2">
+                  <Segmented
+                    block
+                    value={method}
+                    onChange={setMethod}
+                    ariaLabel="Metode penyusutan"
+                    options={[
+                      { value: 'straight_line', label: 'Garis lurus' },
+                      { value: 'declining_balance', label: 'Saldo menurun ganda' },
+                    ]}
+                  />
+                </Field>
+              </div>
+              {monthly > 0 && (
+                <div className="form-preview-strip">
+                  <span className="fp-label">Estimasi beban penyusutan ({method === 'straight_line' ? 'garis lurus' : 'rata-rata'})</span>
+                  <span className="fp-val num money-val">
+                    {formatMoney(monthly)} / bln
+                    <span className="fp-sub">({formatMoney(yearly)} / th)</span>
+                  </span>
+                </div>
+              )}
+            </>
+          )}
+        </section>
       </div>
     </Modal>
   );
