@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Plus,
@@ -10,8 +10,10 @@ import {
   Archive,
   ArchiveRestore,
   Wallet,
+  ChevronDown,
   ChevronRight,
   ChartLine,
+  Download,
 } from '../lib/glyphs';
 import { useBooks, useToday } from '../hooks/useApp';
 import { usePrefs, useUI } from '../store/ui';
@@ -21,12 +23,24 @@ import { SUBTYPE_META, SYS } from '../accounting/coa';
 import { isLocked } from '../accounting/lock';
 import { accountBalanceSeries, monthlySeries, positionAt, walletBalances } from '../accounting/reports';
 import type { Account, AccountSubtype, Transaction } from '../accounting/types';
-import { addDays, addMonths, endOfMonth, formatDate, formatMoney, formatMonth, formatPercent, round2, isZero, startOfMonth } from '../lib/format';
+import {
+  addDays,
+  addMonths,
+  endOfMonth,
+  formatDate,
+  formatMoney,
+  formatMonth,
+  formatPercent,
+  round2,
+  isZero,
+  startOfMonth,
+} from '../lib/format';
 import { useSubmitRef } from '../lib/focus';
 import { isImeComposing } from '../lib/layers';
+import { saveFile } from '../lib/saveFile';
 import { AnimatedMoney, Button, EmptyState, Field, IconTile } from '../components/ui/primitives';
 import { Menu } from '../components/ui/Popover';
-import { Tooltip } from '../components/ui/Tooltip';
+import { CardDropdown } from '../components/dashboard/core';
 import { TrendArea } from '../components/charts/Charts';
 import { Modal } from '../components/ui/Modal';
 import { AmountInput } from '../components/ui/AmountInput';
@@ -35,20 +49,35 @@ import { useAccountModal } from '../components/forms/AccountModal';
 import { TxRow } from '../components/tx/TxRow';
 import '../styles/pages/wallets.css';
 
-const WALLET_GROUPS: { id: string; label: string; subtypes: AccountSubtype[] }[] = [
-  { id: 'bank', label: 'Rekening Bank', subtypes: ['bank'] },
-  { id: 'ewallet', label: 'Dompet Digital', subtypes: ['ewallet'] },
-  { id: 'investment', label: 'Investasi', subtypes: ['investment'] },
-  { id: 'credit', label: 'Kartu & Kredit', subtypes: ['credit_card'] },
-  { id: 'cash', label: 'Kas Tunai', subtypes: ['cash'] },
+type GroupId = 'bank' | 'ewallet' | 'cash' | 'investment' | 'credit';
+
+const WALLET_GROUPS: { id: GroupId; label: string; subtypes: AccountSubtype[]; isLiability?: boolean; tone: string }[] = [
+  { id: 'bank', label: 'Rekening Bank', subtypes: ['bank'], tone: 'var(--pos)' },
+  { id: 'ewallet', label: 'Dompet Digital', subtypes: ['ewallet'], tone: 'var(--teal)' },
+  { id: 'cash', label: 'Kas Tunai', subtypes: ['cash'], tone: 'var(--warn)' },
+  { id: 'investment', label: 'Investasi', subtypes: ['investment'], tone: 'var(--accent)' },
+  { id: 'credit', label: 'Kartu & Kredit', subtypes: ['credit_card'], isLiability: true, tone: 'var(--neg)' },
 ];
 
 const NW_RANGES = [
-  { key: 3, label: '3B' },
-  { key: 6, label: '6B' },
-  { key: 12, label: '1T' },
+  { key: 3, label: '3 bulan' },
+  { key: 6, label: '6 bulan' },
+  { key: 12, label: '1 tahun' },
   { key: 0, label: 'Semua' },
 ] as const;
+
+type HeroMetric = 'netWorth' | 'assets' | 'liabilities';
+
+const HERO_METRICS: { key: HeroMetric; label: string; kicker: string; color: string }[] = [
+  { key: 'netWorth', label: 'Performa kekayaan bersih', kicker: 'Kekayaan bersih', color: 'var(--chart-nw)' },
+  { key: 'assets', label: 'Total aset', kicker: 'Total aset', color: 'var(--pos)' },
+  { key: 'liabilities', label: 'Total liabilitas', kicker: 'Total liabilitas', color: 'var(--neg)' },
+];
+
+const csvCell = (v: string | number) => {
+  const s = String(v);
+  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+};
 
 export default function Wallets() {
   const b = useBooks();
@@ -58,13 +87,13 @@ export default function Wallets() {
   const editTx = useUI((s) => s.editTx);
   const simple = usePrefs((s) => s.mode) === 'simple';
   const modal = useAccountModal();
+  const [metric, setMetric] = useState<HeroMetric>('netWorth');
   const [rangeKey, setRangeKey] = useState<number>(12);
+  const [summaryMode, setSummaryMode] = useState<'totals' | 'percent'>('totals');
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
   const [showArchived, setShowArchived] = useState(false);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [drawerId, setDrawerId] = useState<string | null>(null);
   const [recon, setRecon] = useState<Account | null>(null);
-  const inspectorRef = useRef<HTMLElement>(null);
 
   const list = useMemo(() => walletBalances(b, today), [b, today]);
   const active = useMemo(() => list.filter((w) => !w.account.archived), [list]);
@@ -93,257 +122,429 @@ export default function Wallets() {
   const pos = useMemo(() => positionAt(b, today), [b, today]);
   const prevEnd = useMemo(() => endOfMonth(addMonths(today.slice(0, 7), -1) + '-01'), [today]);
   const prevPos = useMemo(() => positionAt(b, prevEnd), [b, prevEnd]);
-  const nwDelta = round2(pos.netWorth - prevPos.netWorth);
-  const nwPct = Math.abs(prevPos.netWorth) > 0.005 ? nwDelta / Math.abs(prevPos.netWorth) : null;
+
+  const activeMetric = HERO_METRICS.find((m) => m.key === metric) ?? HERO_METRICS[0];
+  const heroVal = metric === 'assets' ? pos.assets : metric === 'liabilities' ? pos.liabilities : pos.netWorth;
+  const prevHeroVal = metric === 'assets' ? prevPos.assets : metric === 'liabilities' ? prevPos.liabilities : prevPos.netWorth;
+  const heroDelta = round2(heroVal - prevHeroVal);
+  const heroPct = Math.abs(prevHeroVal) > 0.005 ? heroDelta / Math.abs(prevHeroVal) : null;
+  const deltaGood = metric === 'liabilities' ? heroDelta < 0 : heroDelta > 0;
 
   const nwSeries = useMemo(() => monthlySeries(b, today.slice(0, 7), 24, today), [b, today]);
-  const nwData = useMemo(() => {
+  const chartData = useMemo(() => {
     const sliced = rangeKey > 0 ? nwSeries.slice(-rangeKey) : nwSeries;
-    const firstNonZero = sliced.findIndex((s) => Math.abs(s.netWorth) > 0.004 || Math.abs(s.assets) > 0.004);
+    const firstNonZero = sliced.findIndex((s) => Math.abs(s.netWorth) > 0.004 || Math.abs(s.assets) > 0.004 || Math.abs(s.liabilities) > 0.004);
     if (firstNonZero < 0) return [];
     const trimmed = firstNonZero > 0 ? sliced.slice(Math.max(0, firstNonZero - 1)) : sliced;
-    return trimmed.map((s) => ({ label: s.label, full: formatMonth(s.month), nw: s.netWorth }));
-  }, [nwSeries, rangeKey]);
+    return trimmed.map((s) => ({
+      label: s.label,
+      full: formatMonth(s.month),
+      val: metric === 'assets' ? s.assets : metric === 'liabilities' ? s.liabilities : s.netWorth,
+    }));
+  }, [nwSeries, rangeKey, metric]);
 
-  const selectedEntry = useMemo(() => {
-    if (selectedId) {
-      const hit = list.find((w) => w.account.id === selectedId);
-      if (hit) return hit;
-    }
-    return groupedActive[0]?.items[0] ?? active[0] ?? archived[0] ?? null;
-  }, [selectedId, list, groupedActive, active, archived]);
+  const summary = useMemo(() => {
+    const assetGroups = groupedActive
+      .filter((g) => !g.isLiability)
+      .map((g) => ({ id: g.id, label: g.label, value: Math.max(0, g.total), tone: g.tone }));
+    const walletAssetsTotal = round2(assetGroups.reduce((s, g) => s + g.value, 0));
+    const otherAssets = round2(Math.max(0, pos.assets - walletAssetsTotal));
+    const allAssetRows = otherAssets > 0.5 ? [...assetGroups, { id: 'other' as const, label: 'Aset & piutang lain', value: otherAssets, tone: 'var(--text-4)' }] : assetGroups;
+    const assetsTotal = round2(allAssetRows.reduce((s, g) => s + g.value, 0));
 
-  const selectedSeries = useMemo(() => {
-    if (!selectedEntry) return [];
-    const liab = selectedEntry.account.subtype === 'credit_card';
-    const raw = accountBalanceSeries(b, selectedEntry.account.id, 30, today);
+    const creditTotal = round2(
+      groupedActive
+        .filter((g) => g.isLiability)
+        .reduce((s, g) => s + Math.max(0, g.total), 0),
+    );
+    const otherLiab = round2(Math.max(0, pos.liabilities - creditTotal));
+    const liabRows: { id: 'credit' | 'other_liab'; label: string; value: number; tone: string }[] = [];
+    if (creditTotal > 0.5) liabRows.push({ id: 'credit', label: 'Kartu & Kredit', value: creditTotal, tone: 'var(--neg)' });
+    if (otherLiab > 0.5) liabRows.push({ id: 'other_liab', label: 'Hutang tercatat', value: otherLiab, tone: 'var(--accent)' });
+    const liabTotal = round2(liabRows.reduce((s, g) => s + g.value, 0));
+    return { assetRows: allAssetRows, assetsTotal, liabRows, liabTotal };
+  }, [groupedActive, pos.assets, pos.liabilities]);
+
+  const drawerEntry = useMemo(() => (drawerId ? list.find((w) => w.account.id === drawerId) ?? null : null), [drawerId, list]);
+
+  const drawerSeries = useMemo(() => {
+    if (!drawerEntry) return [];
+    const liab = drawerEntry.account.subtype === 'credit_card';
+    const raw = accountBalanceSeries(b, drawerEntry.account.id, 30, today);
     const vals = liab ? raw.map((v) => -v) : raw;
     return vals.map((val, idx) => {
       const d = addDays(today, -(vals.length - 1 - idx));
       return { label: d.slice(8, 10) + '/' + d.slice(5, 7), full: formatDate(d, 'long'), val };
     });
-  }, [b, selectedEntry, today]);
+  }, [b, drawerEntry, today]);
 
-  const selectedTxs = useMemo(() => {
-    if (!selectedEntry) return [];
-    const id = selectedEntry.account.id;
+  const drawerTxs = useMemo(() => {
+    if (!drawerEntry) return [];
+    const id = drawerEntry.account.id;
     return b.data.transactions
       .filter((t) => t.accountId === id || t.toAccountId === id || t.lines?.some((l) => l.accountId === id))
       .sort((x, y) => (x.date < y.date ? 1 : x.date > y.date ? -1 : (y.time ?? '').localeCompare(x.time ?? '') || y.createdAt - x.createdAt))
       .slice(0, 6);
-  }, [b.data.transactions, selectedEntry]);
-
-  const handleSelectWallet = (id: string) => {
-    setSelectedId(id);
-    const docked = Boolean(inspectorRef.current && inspectorRef.current.offsetParent !== null);
-    if (!docked) setDrawerOpen(true);
-  };
+  }, [b.data.transactions, drawerEntry]);
 
   const toggleGroup = (id: string) => setCollapsedGroups((prev) => ({ ...prev, [id]: !prev[id] }));
 
   const toggleArchive = (a: Account) => {
     const next = !a.archived;
-    const hid = updateAccount(a.id, { archived: next }, next ? 'Arsipkan dompet' : 'Aktifkan dompet');
+    const hid = updateAccount(a.id, { archived: next }, next ? 'Arsipkan akun' : 'Aktifkan akun');
     if (hid) notify(`${a.name} ${next ? 'diarsipkan' : 'diaktifkan'}`, hid);
   };
 
-  const renderWalletRow = (w: (typeof list)[number]) => {
+  const exportCsv = () => {
+    const lines = [
+      ['Kode', 'Nama Akun', 'Jenis', 'Status', 'Saldo'].join(','),
+      ...list.map((w) =>
+        [
+          csvCell(w.account.code),
+          csvCell(w.account.name),
+          csvCell(SUBTYPE_META[w.account.subtype].label),
+          csvCell(w.account.archived ? 'Diarsipkan' : 'Aktif'),
+          csvCell(w.account.subtype === 'credit_card' ? -w.balance : w.balance),
+        ].join(','),
+      ),
+    ];
+    const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    void saveFile({ kind: 'report', name: `akun-${today}.csv`, mime: 'text/csv;charset=utf-8', blob });
+  };
+
+  const activeRange = NW_RANGES.find((r) => r.key === rangeKey) ?? NW_RANGES[2];
+
+  const renderAccountRow = (w: (typeof list)[number]) => {
     const a = w.account;
     const liab = a.subtype === 'credit_card';
     const shown = liab ? Math.abs(w.balance) : w.balance;
     const overpaid = liab && w.balance < 0;
     const count = monthCounts.get(a.id) ?? 0;
-    const isSelected = selectedEntry?.account.id === a.id;
+    const isNeg = liab ? !overpaid && shown > 0 : shown < 0;
     return (
       <button
         key={a.id}
         type="button"
-        className={`wl-row${isSelected ? ' active' : ''}${a.archived ? ' archived' : ''}`}
-        onClick={() => handleSelectWallet(a.id)}
+        className={`acc-row${a.archived ? ' archived' : ''}`}
+        onClick={() => setDrawerId(a.id)}
       >
-        <IconTile icon={a.icon} color={a.color} solid size="sm" />
-        <div className="wl-row-main">
-          <div className="wl-row-name truncate">
+        <IconTile icon={a.icon} color={a.color} solid size="md" />
+        <div className="acc-row-main">
+          <div className="acc-row-name truncate">
             {a.name}
-            {!simple && <span className="wl-row-code"> {a.code}</span>}
+            {!simple && <span className="acc-row-code"> {a.code}</span>}
           </div>
-          <div className="wl-row-sub truncate">
-            {count > 0 ? `${count} mutasi bulan ini` : SUBTYPE_META[a.subtype].label}
-          </div>
+          <div className="acc-row-sub truncate">{SUBTYPE_META[a.subtype].label}</div>
         </div>
-        <div className="wl-row-bal">
-          <strong className={(liab ? !overpaid && shown > 0 : shown < 0) ? 'neg' : ''}>
+        <div className="acc-row-end">
+          <strong className={`num money-val${isNeg ? ' neg' : ''}`}>
             <AnimatedMoney value={shown} />
           </strong>
-          {liab && <span className="wl-row-tag">{overpaid ? 'Lebih bayar' : 'Tagihan'}</span>}
+          <span className="acc-row-meta">
+            {liab ? (overpaid ? 'Lebih bayar' : 'Tagihan') : count > 0 ? `${count} mutasi bulan ini` : 'Belum ada mutasi'}
+          </span>
         </div>
+        <ChevronRight className="acc-row-chev" aria-hidden />
       </button>
     );
   };
 
-  const inspectorNode = selectedEntry ? (
-    <WalletInspector
-      entry={selectedEntry}
-      series={selectedSeries}
-      recentTxs={selectedTxs}
-      acc={b.acc}
-      txById={b.txById}
-      simple={simple}
-      onEdit={(a) => modal.openEdit('wallet', a)}
-      onTransfer={(a) => openTx({ type: 'transfer', accountId: a.id })}
-      onReconcile={(a) => setRecon(a)}
-      onLedger={(a) => nav(`/buku-besar?akun=${a.id}`)}
-      onToggleArchive={toggleArchive}
-      onOpenTx={(t) => {
-        setDrawerOpen(false);
-        editTx(t);
-      }}
-    />
-  ) : (
-    <div className="md-insp-empty">
-      <Wallet aria-hidden />
-      <span>Pilih dompet untuk melihat grafik saldo dan mutasi terakhir.</span>
-    </div>
-  );
-
   return (
-    <div className="cp-shell">
-      <h1 className="sr-only">Dompet &amp; Rekening</h1>
+    <div className="acc-page">
+      <header className="acc-header">
+        <h1 className="page-title">Akun</h1>
+        <div className="acc-header-actions">
+          <Button size="sm" icon={Download} onClick={exportCsv}>
+            Unduh CSV
+          </Button>
+          <Button size="sm" variant="primary" icon={Plus} onClick={() => modal.openNew('wallet')}>
+            Tambah akun
+          </Button>
+        </div>
+      </header>
 
-      <section className="cp-center-pane">
-        <header className="cp-pane-bar">
-          <div className="cp-pane-left">
-            <span className="cp-pane-title">Dompet &amp; Rekening</span>
-          </div>
-          <div className="cp-pane-right">
-            <Tooltip label="Tambah dompet">
-              <button type="button" className="cp-icon-btn" onClick={() => modal.openNew('wallet')} aria-label="Tambah dompet">
-                <Plus aria-hidden />
-              </button>
-            </Tooltip>
-          </div>
-        </header>
-
-        <div className="cp-pane-body">
-          <div className="card cp-card wl-nw-card">
-            <div className="cp-center wl-nw-center">
-              <span className="cp-split-lbl">Kekayaan bersih</span>
-              <div className={`cp-big${pos.netWorth < 0 ? ' is-neg' : ''}`}>
-                <AnimatedMoney value={pos.netWorth} />
+      <section className="card mn-card acc-nw-card" aria-label="Grafik kekayaan bersih">
+        <div className="acc-nw-top">
+          <div className="acc-nw-lead">
+            <span className="acc-nw-kicker">{activeMetric.kicker}</span>
+            <div className="acc-nw-headline">
+              <div className={`acc-nw-val num${metric !== 'liabilities' && heroVal < 0 ? ' is-neg' : ''}`}>
+                <AnimatedMoney value={heroVal} />
               </div>
-              {!isZero(nwDelta) && (
-                <span className={`delta ${nwDelta > 0 ? 'good' : 'bad'}`}>
-                  {nwDelta > 0 ? '▲' : '▼'}{' '}
-                  {nwPct !== null ? formatPercent(Math.abs(nwPct), 1) : formatMoney(Math.abs(nwDelta), { compact: true })}
-                </span>
-              )}
-            </div>
-
-            {nwData.length >= 2 ? (
-              <div className="cp-chart">
-                <TrendArea data={nwData} dataKey="nw" height={120} label="Kekayaan bersih" color="var(--chart-nw)" showAxis />
-              </div>
-            ) : (
-              <div className="hero-chart-empty">
-                <ChartLine aria-hidden />
-                <span>Grafik kekayaan bersih tampil setelah saldo atau transaksi tercatat.</span>
-              </div>
-            )}
-
-            <div className="cp-ranges" role="group" aria-label="Rentang waktu kekayaan bersih">
-              {NW_RANGES.map((r) => (
-                <button
-                  key={r.key}
-                  type="button"
-                  className={`cp-range${rangeKey === r.key ? ' active' : ''}`}
-                  aria-pressed={rangeKey === r.key}
-                  onClick={() => setRangeKey(r.key)}
-                >
-                  {r.label}
-                </button>
-              ))}
+              <span className={`acc-nw-delta num${isZero(heroDelta) ? '' : deltaGood ? ' pos' : ' neg'}`}>
+                {isZero(heroDelta) ? (
+                  <span>Rp 0 (0%)</span>
+                ) : (
+                  <span>
+                    {heroDelta > 0 ? '↑' : '↓'}{' '}
+                    <span className="money-val">{formatMoney(Math.abs(heroDelta), { compact: true })}</span>
+                    {heroPct !== null && ` (${formatPercent(Math.abs(heroPct), 1)})`}
+                  </span>
+                )}
+                <span className="acc-nw-delta-sub">Perubahan 1 bulan</span>
+              </span>
             </div>
           </div>
 
-          {active.length === 0 ? (
-            <EmptyState
-              icon={Wallet}
-              title="Belum ada dompet"
-              text="Tambahkan kas tunai, rekening bank, atau dompet digital untuk mulai mencatat."
-              action={
-                <Button variant="primary" icon={Plus} onClick={() => modal.openNew('wallet')}>
-                  Tambah dompet
-                </Button>
-              }
+          <div className="acc-nw-controls">
+            <CardDropdown
+              label={activeMetric.label}
+              ariaLabel="Pilih metrik grafik"
+              items={HERO_METRICS.map((m) => ({
+                label: m.label,
+                checked: metric === m.key,
+                onSelect: () => setMetric(m.key),
+              }))}
+            />
+            <CardDropdown
+              label={activeRange.label}
+              ariaLabel="Rentang waktu grafik"
+              items={NW_RANGES.map((r) => ({
+                label: r.label,
+                checked: rangeKey === r.key,
+                onSelect: () => setRangeKey(r.key),
+              }))}
+            />
+          </div>
+        </div>
+
+        <div className="acc-nw-chart">
+          {chartData.length >= 2 ? (
+            <TrendArea
+              data={chartData}
+              dataKey="val"
+              height={240}
+              label={activeMetric.kicker}
+              color={activeMetric.color}
+              showAxis
+              showYAxis
             />
           ) : (
-            <div className="wl-groups">
-              {groupedActive.map((g) => {
-                const open = !collapsedGroups[g.id];
-                const isCredit = g.id === 'credit';
-                return (
-                  <section key={g.id} className="cp-flat-group">
-                    <button
-                      type="button"
-                      className="cp-flat-head"
-                      aria-expanded={open}
-                      onClick={() => toggleGroup(g.id)}
-                    >
-                      <ChevronRight className="wl-chev" aria-hidden />
-                      <span>{g.label}</span>
-                    </button>
-                    {open && (
-                      <>
-                        <div className="wl-group-rows">{g.items.map(renderWalletRow)}</div>
-                        <div className="wl-group-foot">
-                          <span className={`num money-val${isCredit && g.total > 0 ? ' neg' : ''}`}>
-                            {formatMoney(isCredit ? Math.abs(g.total) : g.total)}
-                          </span>
-                        </div>
-                      </>
-                    )}
-                  </section>
-                );
-              })}
-
-              {archived.length > 0 && (
-                <section className="cp-flat-group">
-                  <button
-                    type="button"
-                    className="cp-flat-head"
-                    aria-expanded={showArchived}
-                    onClick={() => setShowArchived((v) => !v)}
-                  >
-                    <ChevronRight className="wl-chev" aria-hidden />
-                    <span>Diarsipkan ({archived.length})</span>
-                  </button>
-                  {showArchived && <div className="wl-group-rows">{archived.map(renderWalletRow)}</div>}
-                </section>
-              )}
+            <div className="hero-chart-empty">
+              <ChartLine aria-hidden />
+              <span>Grafik kekayaan bersih tampil setelah saldo atau transaksi tercatat.</span>
             </div>
           )}
         </div>
       </section>
 
-      <aside className="cp-detail-pane" ref={inspectorRef} aria-label="Rincian dompet">
-        {inspectorNode}
-      </aside>
+      <div className="acc-grid">
+        <div className="acc-groups">
+          {active.length === 0 ? (
+            <div className="card">
+              <EmptyState
+                icon={Wallet}
+                title="Belum ada akun"
+                text="Tambahkan kas tunai, rekening bank, atau dompet digital untuk mulai mencatat."
+                action={
+                  <Button variant="primary" icon={Plus} onClick={() => modal.openNew('wallet')}>
+                    Tambah akun
+                  </Button>
+                }
+              />
+            </div>
+          ) : (
+            groupedActive.map((g) => {
+              const open = !collapsedGroups[g.id];
+              const isCredit = Boolean(g.isLiability);
+              const totalShown = isCredit ? Math.abs(g.total) : g.total;
+              return (
+                <section key={g.id} className="card acc-group-card">
+                  <button
+                    type="button"
+                    className="acc-group-head"
+                    aria-expanded={open}
+                    onClick={() => toggleGroup(g.id)}
+                  >
+                    <ChevronDown className="acc-chev" aria-hidden />
+                    <span className="acc-group-title">{g.label}</span>
+                    <span className="acc-group-count">{g.items.length} akun</span>
+                    <strong className={`acc-group-total num money-val${isCredit && g.total > 0 ? ' neg' : ''}`}>
+                      {formatMoney(totalShown)}
+                    </strong>
+                  </button>
+                  {open && <div className="acc-group-rows">{g.items.map(renderAccountRow)}</div>}
+                </section>
+              );
+            })
+          )}
 
-      {drawerOpen && selectedEntry && (
+          {archived.length > 0 && (
+            <section className="card acc-group-card">
+              <button
+                type="button"
+                className="acc-group-head"
+                aria-expanded={showArchived}
+                onClick={() => setShowArchived((v) => !v)}
+              >
+                <ChevronDown className="acc-chev" aria-hidden />
+                <span className="acc-group-title">Diarsipkan</span>
+                <span className="acc-group-count">{archived.length} akun</span>
+              </button>
+              {showArchived && <div className="acc-group-rows">{archived.map(renderAccountRow)}</div>}
+            </section>
+          )}
+        </div>
+
+        <aside className="card mn-card acc-summary" aria-label="Ringkasan aset dan liabilitas">
+          <div className="mn-head acc-sum-head">
+            <h2 className="card-title">Ringkasan</h2>
+            <div className="acc-sum-seg" role="tablist" aria-label="Mode tampilan ringkasan">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={summaryMode === 'totals'}
+                className={`acc-sum-tab${summaryMode === 'totals' ? ' active' : ''}`}
+                onClick={() => setSummaryMode('totals')}
+              >
+                Total
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={summaryMode === 'percent'}
+                className={`acc-sum-tab${summaryMode === 'percent' ? ' active' : ''}`}
+                onClick={() => setSummaryMode('percent')}
+              >
+                Persen
+              </button>
+            </div>
+          </div>
+
+          <div className="acc-sum-body">
+            <div className="acc-sum-block">
+              <div className="acc-sum-row is-head">
+                <span>Aset</span>
+                <strong className="num money-val">
+                  {summaryMode === 'totals' ? formatMoney(summary.assetsTotal) : summary.assetsTotal > 0 ? '100%' : '0%'}
+                </strong>
+              </div>
+              <StackedBar items={summary.assetRows} total={summary.assetsTotal} label="Komposisi aset" />
+              {summary.assetRows.length > 0 && (
+                <div className="acc-sum-list">
+                  {summary.assetRows.map((r) => (
+                    <div key={r.id} className="acc-sum-row">
+                      <span className="acc-sum-label">
+                        <span className={`acc-dot is-${r.id}`} aria-hidden />
+                        <span className="truncate">{r.label}</span>
+                      </span>
+                      <span className="num money-val">
+                        {summaryMode === 'totals'
+                          ? formatMoney(r.value)
+                          : summary.assetsTotal > 0
+                            ? formatPercent(r.value / summary.assetsTotal, 1)
+                            : '0%'}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="acc-sum-sep" />
+
+            <div className="acc-sum-block">
+              <div className="acc-sum-row is-head">
+                <span>Liabilitas</span>
+                <strong className={`num money-val${summary.liabTotal > 0 ? ' neg' : ''}`}>
+                  {summaryMode === 'totals' ? formatMoney(summary.liabTotal) : summary.liabTotal > 0 ? '100%' : '0%'}
+                </strong>
+              </div>
+              {summary.liabTotal > 0 && (
+                <>
+                  <StackedBar items={summary.liabRows} total={summary.liabTotal} label="Komposisi liabilitas" />
+                  <div className="acc-sum-list">
+                    {summary.liabRows.map((r) => (
+                      <div key={r.id} className="acc-sum-row">
+                        <span className="acc-sum-label">
+                          <span className={`acc-dot is-${r.id}`} aria-hidden />
+                          <span className="truncate">{r.label}</span>
+                        </span>
+                        <span className="num money-val">
+                          {summaryMode === 'totals'
+                            ? formatMoney(r.value)
+                            : summary.liabTotal > 0
+                              ? formatPercent(r.value / summary.liabTotal, 1)
+                              : '0%'}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+
+          <div className="acc-sum-foot">
+            <button type="button" className="acc-csv-link" onClick={exportCsv}>
+              Unduh CSV
+            </button>
+          </div>
+        </aside>
+      </div>
+
+      {drawerEntry && (
         <Modal
           open
-          onClose={() => setDrawerOpen(false)}
+          onClose={() => setDrawerId(null)}
           variant="drawer"
-          title={selectedEntry.account.name}
-          subtitle={SUBTYPE_META[selectedEntry.account.subtype].label}
+          title={drawerEntry.account.name}
+          subtitle={SUBTYPE_META[drawerEntry.account.subtype].label}
         >
-          <div className="wl-drawer-body">{inspectorNode}</div>
+          <div className="wl-drawer-body">
+            <WalletInspector
+              entry={drawerEntry}
+              series={drawerSeries}
+              recentTxs={drawerTxs}
+              acc={b.acc}
+              txById={b.txById}
+              simple={simple}
+              onEdit={(a) => {
+                setDrawerId(null);
+                modal.openEdit('wallet', a);
+              }}
+              onTransfer={(a) => {
+                setDrawerId(null);
+                openTx({ type: 'transfer', accountId: a.id });
+              }}
+              onReconcile={(a) => {
+                setDrawerId(null);
+                setRecon(a);
+              }}
+              onLedger={(a) => {
+                setDrawerId(null);
+                nav(`/buku-besar?akun=${a.id}`);
+              }}
+              onToggleArchive={toggleArchive}
+              onOpenTx={(t) => {
+                setDrawerId(null);
+                editTx(t);
+              }}
+            />
+          </div>
         </Modal>
       )}
 
       {modal.node}
       {recon && <ReconcileModal account={recon} onClose={() => setRecon(null)} />}
     </div>
+  );
+}
+
+function StackedBar({ items, total, label }: { items: { id: string; value: number; tone: string }[]; total: number; label: string }) {
+  let cursor = 0;
+  return (
+    <svg className="acc-bar-svg" viewBox="0 0 100 8" preserveAspectRatio="none" role="img" aria-label={label}>
+      <rect x="0" y="0" width="100" height="8" rx="4" fill="var(--surface-3)" />
+      {total > 0 &&
+        items.map((it) => {
+          const w = (it.value / total) * 100;
+          const x = cursor;
+          cursor += w;
+          if (w <= 0.1) return null;
+          return <rect key={it.id} x={x} y="0" width={w} height="8" fill={it.tone} />;
+        })}
+    </svg>
   );
 }
 
@@ -383,54 +584,47 @@ function WalletInspector({
 
   return (
     <>
-      <div className="md-insp-head">
-        <span className="md-insp-kind">{SUBTYPE_META[a.subtype].label}</span>
-        <div className="md-insp-tools">
-          <Menu
-            items={[
-              { label: 'Ubah dompet', icon: Pencil, onSelect: () => onEdit(a) },
-              { label: 'Transfer dari sini', icon: ArrowLeftRight, onSelect: () => onTransfer(a) },
-              { label: 'Sesuaikan saldo…', icon: Scale, onSelect: () => onReconcile(a) },
-              { label: 'Buka buku besar', icon: BookOpenText, onSelect: () => onLedger(a) },
-              { separator: true },
-              {
-                label: a.archived ? 'Aktifkan kembali' : 'Arsipkan',
-                icon: a.archived ? ArchiveRestore : Archive,
-                onSelect: () => onToggleArchive(a),
-              },
-            ]}
-            trigger={(p) => (
-              <button type="button" className="cp-icon-btn" {...p} aria-label="Menu dompet">
-                <Ellipsis />
-              </button>
-            )}
-          />
-        </div>
-      </div>
-
-      <div className="md-insp-hero">
+      <div className="wl-insp-hero">
         <div className="wl-insp-top">
           <span className="wl-insp-sub">
             {!simple ? `${a.code} · ` : ''}
             {liab ? (overpaid ? 'Kelebihan bayar' : 'Tagihan') : 'Saldo saat ini'}
           </span>
-          {!isZero(trend) && (
-            <span className={`delta ${trend > 0 ? 'good' : 'bad'}`}>
-              {trend > 0 ? '▲' : '▼'} <span className="money-val">{formatMoney(Math.abs(trend), { compact: true })}</span>
-            </span>
-          )}
-        </div>
-        <div className="wl-insp-row">
-          <div className="md-insp-title truncate">{a.name}</div>
-          <div className={`wl-insp-bal num${(liab ? !overpaid && shown > 0 : shown < 0) ? ' neg' : ''}`}>
-            <AnimatedMoney value={shown} />
+          <div className="wl-insp-right-tools">
+            {!isZero(trend) && (
+              <span className={`delta ${trend > 0 ? 'good' : 'bad'}`}>
+                {trend > 0 ? '▲' : '▼'} <span className="money-val">{formatMoney(Math.abs(trend), { compact: true })}</span>
+              </span>
+            )}
+            <Menu
+              items={[
+                { label: 'Ubah akun', icon: Pencil, onSelect: () => onEdit(a) },
+                { label: 'Transfer dari sini', icon: ArrowLeftRight, onSelect: () => onTransfer(a) },
+                { label: 'Sesuaikan saldo…', icon: Scale, onSelect: () => onReconcile(a) },
+                { label: 'Buka buku besar', icon: BookOpenText, onSelect: () => onLedger(a) },
+                { separator: true },
+                {
+                  label: a.archived ? 'Aktifkan kembali' : 'Arsipkan',
+                  icon: a.archived ? ArchiveRestore : Archive,
+                  onSelect: () => onToggleArchive(a),
+                },
+              ]}
+              trigger={(p) => (
+                <button type="button" className="cp-icon-btn" {...p} aria-label="Menu akun">
+                  <Ellipsis />
+                </button>
+              )}
+            />
           </div>
+        </div>
+        <div className={`wl-insp-bal num${(liab ? !overpaid && shown > 0 : shown < 0) ? ' neg' : ''}`}>
+          <AnimatedMoney value={shown} />
         </div>
       </div>
 
       {hasVariation && (
         <div className="wl-insp-chart">
-          <TrendArea data={series} dataKey="val" height={108} label={a.name} color="var(--chart-nw)" />
+          <TrendArea data={series} dataKey="val" height={124} label={a.name} color="var(--chart-nw)" />
         </div>
       )}
 
@@ -446,15 +640,15 @@ function WalletInspector({
         </Button>
       </div>
 
-      <div className="md-insp-section">
-        <div className="md-insp-sec-head">
+      <div className="wl-insp-section">
+        <div className="wl-insp-sec-head">
           <span>Transaksi terakhir</span>
           <Link to={`/transaksi?akun=${a.id}`} className="cp-link">
             Semua <ChevronRight aria-hidden />
           </Link>
         </div>
         {recentTxs.length === 0 ? (
-          <div className="wl-insp-none">Belum ada transaksi di dompet ini.</div>
+          <div className="wl-insp-none">Belum ada transaksi di akun ini.</div>
         ) : (
           <div className="compact-list">
             {recentTxs.map((t) => (

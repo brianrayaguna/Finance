@@ -1,4 +1,4 @@
-import { useMemo, type CSSProperties } from 'react';
+import { useMemo, useState, type CSSProperties } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowLeftRight,
@@ -27,17 +27,23 @@ import { goalProgress } from '../../accounting/goals';
 import type { TxTemplate } from '../../accounting/types';
 import { addDays, daysBetween, endOfMonth, formatDate, formatMoney, formatMonth, formatPercent, isZero, round2 } from '../../lib/format';
 import { monthMatrix, weekDays } from '../../lib/week';
-import { Button, IconTile, Money } from '../ui/primitives';
+import { Button, IconTile, Money, Progress } from '../ui/primitives';
 import { TrendArea } from '../charts/Charts';
 import { runTemplate, templateReady } from '../tx/templates';
-import { GoalRow, useGoalModal } from '../goals/GoalModal';
+import { useGoalModal } from '../goals/GoalModal';
 import { MetricRows, WidgetShell, shortMoney, sortNewest, sumDebts, useDash, type WidgetProps } from './common';
-import { DueRow } from './core';
+import { CardDropdown } from './core';
+
+const UPCOMING_RANGES = [
+  { key: 14, label: '14 hari' },
+  { key: 30, label: 'Bulan ini' },
+  { key: 60, label: '60 hari' },
+] as const;
 
 export function UpcomingWidget({ settings }: WidgetProps) {
   const { b, today } = useDash();
   const nav = useNavigate();
-  const horizon = Number(settings.days) || 30;
+  const [horizon, setHorizon] = useState<number>(() => Number(settings.days) || 30);
   const withRec = settings.receivables !== false;
   const list = useMemo(
     () =>
@@ -46,33 +52,66 @@ export function UpcomingWidget({ settings }: WidgetProps) {
         .sort((x, y) => (x.tx.dueDate! < y.tx.dueDate! ? -1 : 1)),
     [b, today, horizon, withRec],
   );
-  const { pay, rec } = sumDebts(list);
+  const { pay } = sumDebts(list);
+  const activeRange = UPCOMING_RANGES.find((r) => r.key === horizon) ?? UPCOMING_RANGES[1];
+
   return (
-    <WidgetShell
-      title="Jatuh tempo"
-      sub={`${horizon} hari ke depan, termasuk yang terlewat`}
-      to="/hutang-piutang"
-      link="Semua"
-      bodyClass="list-body"
-      empty={list.length === 0 && { icon: CalendarClock, title: 'Tidak ada tagihan', text: `Tidak ada hutang${withRec ? ' atau piutang' : ''} yang jatuh tempo dalam ${horizon} hari.` }}
-    >
-      {list.slice(0, 6).map((d) => (
-        <DueRow key={d.tx.id} d={d} today={today} showKind={withRec} onClick={() => nav('/hutang-piutang')} />
-      ))}
-      {list.length > 6 && <div className="w-more">+{list.length - 6} tagihan lainnya</div>}
-      <div className="mini-total">
-        <span>{withRec ? 'Keluar / masuk' : 'Total dibayar'}</span>
-        <span className="num">
-          <span className="money-val">{formatMoney(pay)}</span>
-          {withRec && (
-            <>
-              <span className="muted"> / </span>
-              <span className="money-val pos">{formatMoney(rec)}</span>
-            </>
-          )}
-        </span>
+    <div className="card mn-card">
+      <div className="mn-head">
+        <div className="mn-head-inline">
+          <h2 className="card-title">Tagihan rutin</h2>
+          <span className="mn-head-sub">
+            <span className="money-val num">{formatMoney(pay, { compact: true })}</span> tersisa
+          </span>
+        </div>
+        <CardDropdown
+          label={activeRange.label}
+          ariaLabel="Rentang tagihan rutin"
+          items={[
+            ...UPCOMING_RANGES.map((r) => ({
+              label: r.label,
+              checked: horizon === r.key,
+              onSelect: () => setHorizon(r.key),
+            })),
+            { separator: true },
+            { label: 'Lihat semua tagihan', onSelect: () => nav('/hutang-piutang') },
+          ]}
+        />
       </div>
-    </WidgetShell>
+
+      <div className={list.length === 0 ? 'mn-body' : 'mn-body is-list'}>
+        {list.length === 0 ? (
+          <div className="mn-empty">
+            <CalendarClock aria-hidden />
+            <strong>Belum ada tagihan mendatang pada periode ini</strong>
+            <p>Catat tagihan atau cicilan rutin untuk memantaunya di sini.</p>
+          </div>
+        ) : (
+          <div className="mn-rec-list">
+            {list.slice(0, 4).map((d) => {
+              const days = daysBetween(today, d.tx.dueDate!);
+              const isPay = d.kind === 'payable';
+              const dueText = days < 0 ? `${-days} hari lewat` : days === 0 ? 'Hari ini' : `dalam ${days} hari`;
+              return (
+                <button key={d.tx.id} type="button" className="mn-rec-row" onClick={() => nav('/hutang-piutang')}>
+                  <IconTile icon={isPay ? 'handshake' : 'hand-coins'} color={isPay ? 'var(--tone-payable)' : 'var(--tone-receivable)'} size="sm" />
+                  <span className="mn-rec-info">
+                    <span className="mn-rec-title truncate">{d.tx.contact || d.tx.description || 'Tagihan'}</span>
+                    <span className="mn-rec-sub truncate">
+                      {isPay ? 'Bayar hutang' : 'Tagih piutang'} · {formatDate(d.tx.dueDate!)}
+                    </span>
+                  </span>
+                  <span className="mn-rec-end">
+                    <strong className="num money-val">{formatMoney(d.remaining)}</strong>
+                    <span className={`mn-rec-due${days < 0 ? ' neg' : ''}`}>{dueText}</span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -242,24 +281,64 @@ export function FavoritesWidget() {
 }
 
 export function GoalsWidget() {
-  const { b, today } = useDash();
+  const { b, today, compact } = useDash();
   const goals = useData((s) => s.data.goals);
   const gm = useGoalModal();
   const list = useMemo(() => goals.map((g) => goalProgress(b, g, today)), [b, goals, today]);
+
   return (
-    <WidgetShell
-      title="Target tabungan"
-      sub={list.length ? `${list.filter((p) => p.status === 'done').length} dari ${list.length} tercapai` : undefined}
-      actions={<Button size="sm" variant="ghost" icon={Plus} onClick={() => gm.openNew()}>Target</Button>}
-      empty={list.length === 0 && { icon: Flag, title: 'Belum ada target', text: 'Tetapkan tujuan seperti dana darurat atau liburan, lalu tautkan ke dompet tabungannya.' }}
-      after={gm.node}
-    >
-      <div className="goal-list">
-        {list.map((p) => (
-          <GoalRow key={p.goal.id} p={p} onClick={() => gm.openEdit(p.goal)} />
-        ))}
+    <>
+      <div className="card mn-card">
+        <div className="mn-head">
+          <div className="mn-head-inline">
+            <h2 className="card-title">Target</h2>
+            <span className="mn-head-sub">
+              {list.length > 0 ? `${Math.min(list.length, 3)} prioritas utama` : 'Prioritas utama Anda'}
+            </span>
+          </div>
+          <Button size="sm" variant="ghost" icon={Plus} onClick={() => gm.openNew()}>
+            Target
+          </Button>
+        </div>
+
+        <div className="mn-body">
+          {list.length === 0 ? (
+            <div className="mn-empty">
+              <Flag aria-hidden />
+              <strong>Mulai target pertama Anda</strong>
+              <p>Arahkan tabungan Anda untuk dana darurat, liburan, atau rencana besar lainnya.</p>
+              <Button size="sm" onClick={() => gm.openNew()}>
+                Mulai target
+              </Button>
+            </div>
+          ) : (
+            <div className="mn-goal-list">
+              {list.slice(0, 3).map((p) => {
+                const barColor = p.status === 'done' ? 'var(--pos)' : p.status === 'behind' ? 'var(--accent)' : 'var(--teal)';
+                return (
+                  <button key={p.goal.id} type="button" className="mn-goal-row" onClick={() => gm.openEdit(p.goal)}>
+                    <div className="mn-goal-top">
+                      <IconTile icon={p.goal.icon} color={p.goal.color} size="md" />
+                      <div className="mn-goal-meta">
+                        <span className="mn-goal-kicker truncate">{p.goal.name}</span>
+                        <div className="mn-goal-nums">
+                          <strong className="mn-goal-val num money-val">{shortMoney(p.current, compact)}</strong>
+                          <span className="mn-goal-cap num">
+                            <span className="money-val">{shortMoney(p.goal.target, compact)}</span> ({formatPercent(p.pct, 0)})
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                    <Progress value={p.pct} thin color={barColor} label={`Progres target ${p.goal.name}`} />
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
       </div>
-    </WidgetShell>
+      {gm.node}
+    </>
   );
 }
 

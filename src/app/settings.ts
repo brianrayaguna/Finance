@@ -8,7 +8,7 @@ export const SETTINGS_GROUPS: { label: string; sections: SettingsSection[] }[] =
     label: 'Aplikasi',
     sections: [
       { id: 'profil', label: 'Umum', desc: 'Identitas, tahun buku, tutup buku', icon: User },
-      { id: 'tampilan', label: 'Tampilan', desc: 'Tema, warna, kepadatan, animasi', icon: Palette },
+      { id: 'tampilan', label: 'Tampilan', desc: 'Tema, kepadatan, animasi', icon: Palette },
       { id: 'preferensi', label: 'Preferensi', desc: 'Mode pembukuan, kalender, laporan, privasi', icon: SlidersHorizontal },
       { id: 'navigasi', label: 'Navigasi', desc: 'Halaman pembuka, bilah sisi, tab bawah, modul', icon: ListTree },
     ],

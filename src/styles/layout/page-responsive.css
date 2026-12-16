@@ -17,25 +17,30 @@
   min-width: 0;
 }
 
-/* ───────── Halaman ───────── */
+/* ───────── Halaman (menyatu rapat dengan sidebar ala Monarch) ───────── */
 .page {
   container: page / inline-size;
   flex: 1;
   width: 100%;
-  max-width: calc(var(--content-max) + var(--page-x) * 2);
-  margin: 0 auto;
-  padding: 20px var(--page-x) 80px;
+  max-width: var(--content-max);
+  margin: 0;
+  padding: 0 16px 56px 14px;
 }
 
 .page-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px 20px;
-  margin: 0 0 18px;
+  gap: 10px 18px;
+  min-height: 60px;
+  margin: 0 0 4px;
 }
-.page-head.is-empty {
-  margin: 0;
+.page-title {
+  font-size: 1.125rem;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  color: var(--text);
+  white-space: nowrap;
 }
 .page-meta,
 .tabbar {
@@ -53,15 +58,47 @@
   flex: 1 1 auto;
 }
 
-/* Tab halaman: satu baris yang bisa digeser; tepi memudar selama masih ada tab di luar layar */
+/* Tab sejajar judul halaman bergaris bawah oranye ala Monarch */
+.mn-inline-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-5);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.mn-inline-tabs::-webkit-scrollbar {
+  display: none;
+}
+.mn-inline-tab {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 2px;
+  font-size: var(--fs-md);
+  font-weight: 500;
+  color: var(--text-3);
+  white-space: nowrap;
+  transition: color var(--dur-1);
+}
+.mn-inline-tab:hover {
+  color: var(--text);
+}
+.mn-inline-tab.active {
+  color: var(--accent-ink);
+  font-weight: 650;
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+/* Tab halaman bergaris bawah oranye Monarch */
 .page-tabs {
   display: flex;
-  gap: var(--space-1);
-  margin-bottom: var(--space-7);
+  gap: var(--space-2);
+  margin-bottom: var(--space-6);
   overflow-x: auto;
   scrollbar-width: none;
   overscroll-behavior-x: contain;
-  box-shadow: inset 0 -1px 0 var(--line);
 }
 .page-tabs-row .page-tabs {
   margin-bottom: 0;
@@ -83,21 +120,21 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  min-height: 2.75rem;
-  padding: 0 var(--space-5);
-  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  min-height: 2.5rem;
+  padding: 0 var(--space-4);
   font-size: var(--fs-md);
-  font-weight: 600;
+  font-weight: 500;
   color: var(--text-3);
   white-space: nowrap;
   transition: color var(--dur-1);
 }
 .page-tab[aria-selected='true'] {
-  color: var(--text);
-  box-shadow: inset 0 -2px 0 var(--accent-ink);
+  color: var(--accent-ink);
+  font-weight: 600;
+  box-shadow: inset 0 -2px 0 var(--accent);
 }
 .page-tab:focus-visible {
-  outline: 2px solid var(--accent-ink);
+  outline: 2px solid var(--teal);
   outline-offset: -2px;
 }
 @media (hover: hover) {
@@ -120,7 +157,7 @@
 .section-head {
   justify-content: space-between;
   gap: var(--space-5);
-  margin: 28px 2px 12px;
+  margin: 24px 2px 12px;
 }
 .section-head .sh-text {
   display: flex;
@@ -162,14 +199,9 @@
   opacity: 0.72;
   pointer-events: none;
 }
-/* ───────── Responsif: compact < 600px · medium 600–1023px · expanded ≥ 1024px (src/app/breakpoints.ts) ───────── */
+
+/* ───────── Responsif: compact < 600px · medium 600–1023px · expanded ≥ 1024px ───────── */
 @media (width < 1024px) {
-  :root {
-    --page-x: 26px;
-  }
-  .crumbs :is(.crumb-sec, .crumb-sec + li::before) {
-    display: none;
-  }
   .sidebar {
     padding-top: var(--safe-top);
   }
@@ -177,9 +209,8 @@
     min-height: 38px;
   }
   .sb-foot {
-    padding-bottom: calc(10px + var(--safe-bottom));
+    padding-bottom: calc(12px + var(--safe-bottom));
   }
-  /* Laci menu menumpang di atas konten */
   .app.nav-open .sidebar {
     box-shadow: var(--shadow-lg);
   }
@@ -194,21 +225,17 @@
   .nav-scrim {
     display: none;
   }
-  .main.is-split-page > .topbar {
-    display: none;
-  }
-  .main.is-split-page > .page {
-    padding: 0;
-    max-width: none;
-  }
 }
 /* Medium: rail ikon tetap; laci penuh dibuka dari tombol di rail tanpa menggeser konten */
 @media (600px <= width < 1024px) {
   .main {
     margin-left: var(--sidebar-w-collapsed);
   }
+  .page {
+    padding: 0 14px 56px 14px;
+  }
 }
-/* Compact: sidebar berupa laci, bilah atas ringkas, dan tab bawah */
+/* Compact: sidebar berupa laci, bilah atas ringkas ala Monarch iOS, dan 5 tab bawah */
 @media (width < 600px) {
   :root {
     --page-x: 16px;
@@ -220,14 +247,11 @@
   .sidebar {
     transform: translateX(calc(-100% - 12px));
     box-shadow: none;
-    border-right: 0;
   }
   .app.nav-open .sidebar {
     transform: none;
     box-shadow: var(--shadow-lg);
   }
-  /* Dialog terbuka: halaman di belakang dibekukan agar keyboard tidak memicu tata letak ulang tiap frame
-     (lihat useFreezeBackground di components/ui/Modal.tsx). `auto` mengingat ukuran terakhir → gulir tetap. */
   .main {
     margin-left: 0;
     contain-intrinsic-size: auto 100vw auto 100vh;
@@ -235,43 +259,11 @@
   :root[data-freeze] .main {
     content-visibility: hidden;
   }
-  .tb-logo,
-  .topbar .tb-search-icon {
-    display: grid;
-  }
-  .crumbs li:not(.current),
-  .crumbs li + li::before,
-  .crumbs-report .crumb-extra,
-  .crumbs.crumbs-home,
   .btn-collapse .btn-label ~ .fi,
   .dash-head .page-actions {
     display: none;
   }
-  /* Laporan: jenis laporan sudah tampil sebagai tab aktif, bilah atas cukup "Laporan Keuangan" */
-  :is(.crumbs-report, .crumbs-sub) li.crumb-page {
-    display: block;
-  }
-  .crumbs-report .crumb-page a {
-    color: var(--text);
-    font-weight: 600;
-    text-decoration: none;
-  }
-  /* Pengaturan › bagian: tombol kembali ‹ lalu judul bagian */
-  .crumbs-sub .crumb-page a {
-    display: grid;
-    place-items: center;
-    width: 40px;
-    height: 40px;
-    margin-left: -10px;
-    border-radius: var(--radius);
-    color: var(--text);
-  }
-  .crumbs-sub .crumb-back {
-    display: block;
-    font-size: 1.25rem;
-  }
-  /* Hanya untuk pembaca layar di compact: label kembali, judul halaman (sudah di bilah atas), dan label tombol ringkas */
-  .crumbs-sub .crumb-page .crumb-label,
+  .page-head .page-title,
   .page-head .ph-main,
   .btn-collapse .btn-label {
     position: absolute;
@@ -285,17 +277,15 @@
     border: 0;
   }
   .page {
-    padding-block: var(--space-3) calc(104px + var(--safe-bottom));
-  }
-  .tb-month {
-    display: flex;
-    min-width: 0;
+    padding: var(--space-2) 14px calc(88px + var(--safe-bottom));
   }
   .page-head {
-    margin-bottom: var(--space-6);
+    min-height: 0;
+    margin-bottom: var(--space-5);
     gap: var(--space-3);
     align-items: center;
   }
+  .page-head.is-title-only,
   .page-head:not(:has(.page-actions, .page-meta, .page-tabs-row)),
   .dash-head {
     margin: 0;
@@ -308,7 +298,6 @@
     color: var(--text-3);
     font-variant-numeric: tabular-nums;
   }
-  /* Baris alat halaman: kontrol periode/filter mengisi kiri; menu ⋯ dan aksi utama (ikon) di kanan */
   .page-head .page-actions {
     width: 100%;
     flex-wrap: nowrap;
@@ -330,11 +319,9 @@
     flex: 1;
     min-width: 0;
   }
-  /* Sakelar tampilan (mis. Daftar|Kalender) selebar isinya; kontrol periode mengisi sisa baris */
   .pa-toolbar > .seg:not(.seg-block) {
     flex: none;
   }
-  /* Tanpa kontrol periode/filter tetapi ada tab atau meta: aksi menumpang di ujung kanan baris */
   .page-head:has(.page-tabs-row):not(:has(.pa-toolbar)) .page-actions,
   .page-head:has(.page-meta):not(:has(.pa-toolbar, .page-tabs-row)) .page-actions {
     width: auto;
@@ -360,80 +347,56 @@
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
     align-items: center;
-    height: calc(60px + var(--safe-bottom));
-    padding: 0 6px var(--safe-bottom);
+    min-height: calc(58px + var(--safe-bottom));
+    padding: 4px 4px calc(4px + var(--safe-bottom));
     background: var(--surface);
     border-top: 1px solid var(--line);
   }
   .tab {
-    height: 58px;
+    min-height: 50px;
     min-width: 0;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 2px;
+    gap: 3px;
     padding-inline: 2px;
-    font-size: var(--fs-xs);
-    font-weight: 600;
+    font-size: 0.6875rem;
+    font-weight: 500;
     color: var(--text-3);
     transition: color var(--dur-1);
     container-type: inline-size;
   }
-  /* Label dibatasi lebar tabnya (cqi) agar tidak menempel ke tab sebelah saat huruf diperbesar;
-     label yang lebih panjang dari label bawaan diberi elipsis. */
   .tab-label {
     max-width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: min(var(--fs-xs), 19cqi);
-  }
-  .tab-ico,
-  .tab-fab {
-    display: grid;
-    place-items: center;
+    font-size: min(0.6875rem, 19cqi);
   }
   .tab-ico {
-    width: 44px;
-    height: 26px;
-    border-radius: var(--radius-pill);
-    transition: background-color var(--dur-2) var(--ease), color var(--dur-2) var(--ease);
+    display: grid;
+    place-items: center;
+    width: 32px;
+    min-height: 24px;
+    transition: color var(--dur-1) var(--ease);
   }
   .tab .fi {
     font-size: 1.1875rem;
   }
   .tab.active {
     color: var(--text);
+    font-weight: 650;
   }
   .tab.active .tab-ico {
-    color: var(--accent-ink);
-    background: var(--accent-soft);
-  }
-  .tab-add {
-    justify-content: center;
-  }
-  .tab-fab {
-    width: 40px;
-    height: 40px;
-    border-radius: 50%;
-    color: var(--on-accent);
-    background: var(--accent);
-    transition: transform var(--dur-2) var(--ease-spring), background-color var(--dur-1);
-  }
-  .tab-add:active .tab-fab {
-    transform: scale(0.92);
-  }
-  .tab-fab .fi {
-    font-size: 1.25rem;
+    color: var(--text);
   }
   .toast-stack,
   .toast-stack[popover] {
-    bottom: calc(70px + var(--safe-bottom));
-  }
-  /* Bilah aksi massal duduk di atas tab bar, bukan menutupinya */
-  .bulk-bar.bulk-bar {
     bottom: calc(68px + var(--safe-bottom));
+  }
+  .bulk-bar.bulk-bar {
+    bottom: calc(66px + var(--safe-bottom));
     max-width: calc(100vw - 16px);
   }
 }
@@ -442,15 +405,14 @@
 @media (pointer: coarse) {
   .tb-btn,
   .app:not(.collapsed) .sb-icon {
-    width: 40px;
-    min-height: 40px;
+    width: 38px;
+    min-height: 38px;
   }
 }
 
 @media (forced-colors: active) {
   .sb-nav-item.active,
   .sb-nav-item.active .sb-pill,
-  .sb-ledger-row.active,
   .sb-foot-row.active,
   .tab.active .tab-ico,
   .sb-icon.on,
@@ -487,7 +449,7 @@
     --pos: #1a7444;
     --neg: #c4362c;
     --warn: #9a6012;
-    --accent-ink: #195b32;
+    --accent-ink: #c64316;
   }
   .sidebar,
   .topbar,
@@ -534,30 +496,6 @@
   .card {
     box-shadow: none !important;
     border: 1px solid var(--line-2);
-  }
-  .hero-card {
-    border: 1.5px solid #195b32 !important;
-  }
-  .hero-card,
-  .hero-value,
-  .hero-split .money-val {
-    color: #161513 !important;
-  }
-  .hero-card .hero-label {
-    color: #4b4943 !important;
-  }
-  .hero-card .muted {
-    color: #6f6d66 !important;
-  }
-  .hero-value.is-neg {
-    color: #b52a25 !important;
-  }
-  .hero-split {
-    background: #f7f6f2 !important;
-    border: 1px solid var(--line-2);
-  }
-  .hero-card svg text {
-    fill: #3a3c39 !important;
   }
 }
 }

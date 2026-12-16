@@ -66,7 +66,7 @@ function MenuSettings() {
   const hidden = new Set(nav.hidden);
   const pinned = new Set(nav.pinned);
   const modOff = disabledRoutes(nav.disabledModules ?? []);
-  const tabBar = nav.tabBar?.length === 4 ? nav.tabBar : DEFAULT_TAB_BAR;
+  const tabBar = nav.tabBar?.length === 5 ? nav.tabBar : DEFAULT_TAB_BAR;
   const disabled = new Set(nav.disabledModules ?? []);
 
   const toggle = (key: 'hidden' | 'pinned', to: string) =>
@@ -118,7 +118,7 @@ function MenuSettings() {
 
   const setTab = (idx: number, to: TabBarRoute) =>
     setNav((n) => {
-      const next = [...(n.tabBar?.length === 4 ? n.tabBar : DEFAULT_TAB_BAR)] as [TabBarRoute, TabBarRoute, TabBarRoute, TabBarRoute];
+      const next = [...(n.tabBar?.length === 5 ? n.tabBar : DEFAULT_TAB_BAR)] as [TabBarRoute, TabBarRoute, TabBarRoute, TabBarRoute, TabBarRoute];
       next[idx] = to;
       return { ...n, tabBar: next };
     });
@@ -146,9 +146,9 @@ function MenuSettings() {
 
   return (
     <>
-      <SettingsGroup title="Tab bawah" desc="Pilih empat menu untuk bilah navigasi ponsel.">
+      <SettingsGroup title="Tab bawah" desc="Pilih lima menu untuk bilah navigasi ponsel.">
         <div className="tabbar-edit">
-          {(['Kiri 1', 'Kiri 2', 'Kanan 1', 'Kanan 2'] as const).map((slot, i) => (
+          {(['Tab 1', 'Tab 2', 'Tab 3', 'Tab 4', 'Tab 5'] as const).map((slot, i) => (
             <div key={slot} className="tabbar-edit-slot">
               <span className="muted">{slot}</span>
               <Select compact value={tabBar[i]} onChange={(v) => setTab(i, v as TabBarRoute)} options={tabOptions} ariaLabel={slot} />
@@ -156,9 +156,7 @@ function MenuSettings() {
           ))}
         </div>
         <div className="tabbar-preview" aria-hidden>
-          {tabBar.slice(0, 2).map((t, i) => <span key={i}>{TAB_SHORT_LABEL[t] ?? t}</span>)}
-          <span className="tabbar-preview-fab">+</span>
-          {tabBar.slice(2, 4).map((t, i) => <span key={i}>{TAB_SHORT_LABEL[t] ?? t}</span>)}
+          {tabBar.map((t, i) => <span key={i}>{TAB_SHORT_LABEL[t] ?? t}</span>)}
         </div>
       </SettingsGroup>
 
@@ -230,7 +228,7 @@ function MenuSettings() {
                           <Star solid={isPinned} aria-hidden />
                         </button>
                       </Tooltip>
-                      <Tooltip label={it.to === '/' ? 'Ringkasan selalu tampil' : isHidden ? 'Tampilkan di bilah sisi' : 'Sembunyikan dari bilah sisi'}>
+                      <Tooltip label={it.to === '/' ? 'Dasbor selalu tampil' : isHidden ? 'Tampilkan di bilah sisi' : 'Sembunyikan dari bilah sisi'}>
                         <button
                           type="button"
                           className="navset-btn"

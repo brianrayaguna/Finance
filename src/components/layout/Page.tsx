@@ -21,8 +21,8 @@ export function PageHeader({ title, meta, className, toolbar, primaryAction, sec
   const hasActions = Boolean(toolbar || primaryAction || secondaryActions.length);
   const hasBar = Boolean(hasActions || tabs || meta);
   return (
-    <header className={className ? `page-head${hasBar ? '' : ' is-empty'} ${className}` : `page-head${hasBar ? '' : ' is-empty'}`}>
-      <h1 className="sr-only">{title}</h1>
+    <header className={className ? `page-head${hasBar ? '' : ' is-title-only'} ${className}` : `page-head${hasBar ? '' : ' is-title-only'}`}>
+      <h1 className="page-title">{title}</h1>
       {tabs && <div className="page-tabs-row no-print">{tabs}</div>}
       {meta && <p className="page-meta" aria-hidden>{meta}</p>}
       {hasActions && (

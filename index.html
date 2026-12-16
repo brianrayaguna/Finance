@@ -11,8 +11,8 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-    <meta name="theme-color" content="#F5F5F7" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#0B0C0A" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#F7F5F4" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#181818" media="(prefers-color-scheme: dark)" />
     <title>Keuanganku</title>
     <script src="/boot.js"></script>
     <style>
@@ -26,7 +26,7 @@
         align-items: center;
         justify-content: center;
         gap: 16px;
-        background: #f5f5f7;
+        background: #f7f5f4;
         cursor: pointer;
         transition: opacity 350ms cubic-bezier(0.16, 1, 0.3, 1);
       }
@@ -42,7 +42,7 @@
       .intro-mark svg {
         display: block;
         border-radius: 24px;
-        box-shadow: 0 12px 32px rgba(215, 55, 43, 0.28);
+        box-shadow: 0 12px 32px rgba(232, 88, 38, 0.28);
       }
       .intro-coin {
         transform-box: fill-box;
@@ -55,11 +55,11 @@
         animation: none;
       }
       .intro-name {
-        font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+        font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
         font-size: 20px;
         font-weight: 600;
         letter-spacing: -0.015em;
-        color: #0e0f0c;
+        color: #1c1c1a;
         /* Nama naik masuk (600–950 ms) */
         animation: intro-rise 350ms 600ms cubic-bezier(0.16, 1, 0.3, 1) both;
       }
@@ -95,10 +95,10 @@
       }
 
       :root[data-theme='dark'] .intro {
-        background: #0b0c0a;
+        background: #181818;
       }
       :root[data-theme='dark'] .intro-name {
-        color: #f1f3ee;
+        color: #f2f2ef;
       }
       /* Hanya tampil pada pembukaan pertama per sesi (ditandai skrip di <head>). */
       :root:not([data-intro]) .intro {
@@ -109,7 +109,7 @@
   <body>
     <div id="intro" class="intro" aria-hidden="true">
       <div class="intro-mark">
-        <svg width="88" height="88" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#D7372B" /><g class="intro-coin"><circle cx="16" cy="16.8" r="9.6" fill="#C98A1E" /><circle cx="16" cy="15.6" r="9.6" fill="#F6C445" /><circle cx="16" cy="15.6" r="7.2" fill="#E0A82E" /><circle cx="16" cy="15.6" r="5.6" fill="#F6C445" /><path d="M9.3 12.9c.6-2 2-3.5 3.9-4.3.5-.2.9.4.5.8-1.5.9-2.6 2.2-3.3 3.8-.3.6-1.2.3-1.1-.3z" fill="#FFF4CF" /></g></svg>
+        <svg width="88" height="88" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#E85826" /><g class="intro-coin"><circle cx="16" cy="16.8" r="9.6" fill="#C98A1E" /><circle cx="16" cy="15.6" r="9.6" fill="#F6C445" /><circle cx="16" cy="15.6" r="7.2" fill="#E0A82E" /><circle cx="16" cy="15.6" r="5.6" fill="#F6C445" /><path d="M9.3 12.9c.6-2 2-3.5 3.9-4.3.5-.2.9.4.5.8-1.5.9-2.6 2.2-3.3 3.8-.3.6-1.2.3-1.1-.3z" fill="#FFF4CF" /></g></svg>
       </div>
       <span class="intro-name">Keuanganku</span>
     </div>

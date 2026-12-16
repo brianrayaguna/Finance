@@ -78,10 +78,11 @@
   flex: none;
 }
 .link {
-  color: var(--accent-ink);
+  color: var(--teal);
   font-weight: 600;
 }
 .link:hover {
+  color: var(--teal-ink);
   text-decoration: underline;
   text-underline-offset: 2px;
 }

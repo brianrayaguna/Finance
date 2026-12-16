@@ -255,27 +255,29 @@
 
 /* ═══════════ Charts ═══════════ */
 .chart-tip {
-  min-width: 200px;
-  padding: var(--space-4) var(--space-5);
+  min-width: 204px;
+  padding: 10px 14px;
   border-radius: var(--radius);
-  background: var(--popover);
-  box-shadow: var(--shadow-pop);
+  background: #232321;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
   font-size: var(--fs-sm);
-  color: var(--text);
+  color: #f4f4f0;
 }
 .ct-title {
   font-weight: 600;
   margin-bottom: var(--space-2);
+  color: #ffffff;
 }
 .ct-row {
   display: flex;
   align-items: center;
   gap: var(--space-3);
   padding: 2px 0;
-  color: var(--text-2);
+  color: rgba(244, 244, 240, 0.78);
 }
 .ct-row strong {
-  color: var(--text);
+  color: #ffffff;
 }
 .legend {
   display: flex;
@@ -629,60 +631,7 @@
   }
 }
 
-/* ═══════════ True 3-Pane Full-Bleed Copilot Workspace ═══════════ */
-.cp-shell {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  min-height: 100%;
-  align-items: start;
-}
-.cp-center-pane {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-}
-.cp-detail-pane {
-  display: none;
-  min-width: 0;
-}
-.cp-pane-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  min-height: var(--topbar-h);
-  padding: 6px 0;
-  margin-bottom: 14px;
-  border-bottom: 1px solid var(--line);
-  flex-wrap: wrap;
-}
-.cp-pane-left {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-width: 0;
-}
-.cp-pane-right {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin-left: auto;
-  flex-wrap: wrap;
-}
-.cp-pane-title {
-  display: none;
-  margin: 0;
-  font-size: var(--fs-md);
-  font-weight: 600;
-  letter-spacing: -0.015em;
-  color: var(--text);
-  white-space: nowrap;
-}
-.cp-pane-body {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
+/* ═══════════ Utilitas tombol ikon & laci detail ═══════════ */
 .cp-icon-btn {
   display: grid;
   place-items: center;
@@ -703,99 +652,6 @@
 .cp-icon-btn.on {
   color: var(--accent-ink);
   background: var(--accent-soft);
-}
-@media (width >= 1024px) {
-  .cp-pane-bar {
-    position: sticky;
-    top: 0;
-    z-index: 20;
-    margin-bottom: 0;
-    padding: 0 24px;
-    background: var(--canvas);
-    flex-wrap: nowrap;
-  }
-  .cp-pane-title {
-    display: block;
-  }
-  .cp-pane-body {
-    padding: 20px 24px 64px;
-  }
-}
-@container page (width >= 820px) {
-  .cp-shell {
-    grid-template-columns: minmax(0, 1fr) 360px;
-    min-height: 100dvh;
-  }
-  .cp-detail-pane {
-    display: flex;
-    flex-direction: column;
-    position: sticky;
-    top: 0;
-    height: 100dvh;
-    overflow-y: auto;
-    background: var(--surface);
-    border-left: 1px solid var(--line);
-  }
-  .cp-detail-pane .cp-pane-bar {
-    background: var(--surface);
-    padding: 0 20px;
-  }
-}
-@container page (width >= 1080px) {
-  .cp-shell {
-    grid-template-columns: minmax(0, 1fr) 390px;
-  }
-}
-
-/* Copilot pastel category pill */
-.cp-cat-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  min-height: 22px;
-  max-width: 164px;
-  padding: 2px 9px;
-  border-radius: var(--radius-pill);
-  font-size: 0.6875rem;
-  font-weight: 650;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-  color: color-mix(in srgb, var(--c, var(--text-2)) 78%, var(--text));
-  background: color-mix(in srgb, var(--c, var(--text-3)) 13%, transparent);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-:root[data-theme='dark'] .cp-cat-pill {
-  color: color-mix(in srgb, var(--c, var(--text-2)) 68%, white);
-  background: color-mix(in srgb, var(--c, var(--text-3)) 22%, transparent);
-}
-.cp-cat-dot {
-  width: 6px;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: var(--c, var(--text-3));
-  flex: none;
-}
-
-/* Copilot flat section group directly on canvas */
-.cp-flat-group {
-  display: flex;
-  flex-direction: column;
-}
-.cp-flat-head {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  width: 100%;
-  padding: 6px 8px 8px;
-  font-size: var(--fs-xs);
-  font-weight: 650;
-  color: var(--text-3);
-  text-align: left;
-}
-.cp-flat-head:hover {
-  color: var(--text);
 }
 
 /* Copilot Inspector Sections (flush right pane) */

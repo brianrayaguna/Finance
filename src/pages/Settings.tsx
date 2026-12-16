@@ -2,7 +2,7 @@ import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-route
 import { APP_VERSION } from '../app/backup';
 import { SETTINGS_GROUPS, SETTINGS_SECTIONS } from '../app/settings';
 import { LogoMark } from '../components/brand/Logo';
-import { PageHeader, PageTabs } from '../components/layout/Page';
+import { PageHeader } from '../components/layout/Page';
 import { DataSettings } from '../components/settings/DataSettings';
 import { GeneralSettings, useProfileDraft } from '../components/settings/GeneralSettings';
 import { NavSettings } from '../components/settings/NavSettings';
@@ -10,14 +10,12 @@ import { DiagnosticsPanel, Row, SettingsGroup, SegmentedRow, SwitchRow, ThemeTil
 import { describePeriod } from '../components/ui/PeriodPicker';
 import { Button } from '../components/ui/primitives';
 import { Select } from '../components/ui/Select';
-import { useIsDark, useWindowClass } from '../hooks/useApp';
+import { useWindowClass } from '../hooks/useApp';
 import { ChevronRight } from '../lib/glyphs';
 import { isLowEndDevice } from '../lib/perf';
 import { isNativeApp } from '../lib/saveFile';
-import { ACCENTS, REPORT_PRESET_OPTIONS, usePrefs, useUI, type ThemeMode } from '../store/ui';
+import { REPORT_PRESET_OPTIONS, usePrefs, useUI, type ThemeMode } from '../store/ui';
 import '../styles/pages/settings.css';
-
-const SETTINGS_TABS = SETTINGS_SECTIONS.map(({ id, label }) => ({ value: id, label }));
 
 export default function Settings() {
   const navigate = useNavigate();
@@ -61,28 +59,69 @@ export default function Settings() {
       </div>
     );
 
+  const selectSection = (id: string) => navigate(`/pengaturan/${id}`, { replace: true });
+
+  const onNavKey = (e: React.KeyboardEvent<HTMLButtonElement>, id: string) => {
+    const idx = SETTINGS_SECTIONS.findIndex((s) => s.id === id);
+    if (idx < 0) return;
+    let next = -1;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') next = (idx + 1) % SETTINGS_SECTIONS.length;
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') next = (idx - 1 + SETTINGS_SECTIONS.length) % SETTINGS_SECTIONS.length;
+    else if (e.key === 'Home') next = 0;
+    else if (e.key === 'End') next = SETTINGS_SECTIONS.length - 1;
+    if (next >= 0) {
+      e.preventDefault();
+      const target = SETTINGS_SECTIONS[next];
+      selectSection(target.id);
+      requestAnimationFrame(() => {
+        document.querySelector<HTMLButtonElement>(`.settings-nav [data-sec="${target.id}"]`)?.focus();
+      });
+    }
+  };
+
   return (
-    <div>
+    <div className="settings-page">
       <PageHeader title={isPhone ? current.label : 'Pengaturan'} />
 
       <div className={isPhone ? 'settings-layout paged' : 'settings-layout'}>
         {!isPhone && (
-          <div className="settings-nav">
-            <PageTabs
-              ariaLabel="Bagian pengaturan"
-              value={current.id}
-              tabs={SETTINGS_TABS}
-              onChange={(id) => navigate(`/pengaturan/${id}`, { replace: true })}
-            />
+          <div className="settings-nav" role="tablist" aria-label="Bagian pengaturan">
+            {SETTINGS_GROUPS.map((group) => (
+              <div key={group.label} className="card set-nav-card">
+                <div className="set-nav-head">{group.label}</div>
+                <div className="set-nav-list">
+                  {group.sections.map((s) => {
+                    const active = current.id === s.id;
+                    return (
+                      <button
+                        key={s.id}
+                        type="button"
+                        role="tab"
+                        data-sec={s.id}
+                        aria-selected={active}
+                        tabIndex={active ? 0 : -1}
+                        className={`set-nav-item${active ? ' active' : ''}`}
+                        onClick={() => selectSection(s.id)}
+                        onKeyDown={(e) => onNavKey(e, s.id)}
+                      >
+                        {s.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
           </div>
         )}
 
-        {current.id === 'profil' && <GeneralSettings draft={draft} />}
-        {current.id === 'tampilan' && <AppearanceSettings />}
-        {current.id === 'preferensi' && <PreferencesSettings isPhone={isPhone} />}
-        {current.id === 'navigasi' && <NavSettings isPhone={isPhone} />}
-        {current.id === 'data' && <DataSettings />}
-        {current.id === 'tentang' && <AboutSettings />}
+        <div className="settings-content">
+          {current.id === 'profil' && <GeneralSettings draft={draft} />}
+          {current.id === 'tampilan' && <AppearanceSettings />}
+          {current.id === 'preferensi' && <PreferencesSettings isPhone={isPhone} />}
+          {current.id === 'navigasi' && <NavSettings isPhone={isPhone} />}
+          {current.id === 'data' && <DataSettings />}
+          {current.id === 'tentang' && <AboutSettings />}
+        </div>
       </div>
     </div>
   );
@@ -90,7 +129,6 @@ export default function Settings() {
 
 function AppearanceSettings() {
   const prefs = usePrefs();
-  const isDark = useIsDark();
   return (
     <div id="set-tampilan">
       <SettingsGroup title="Tema" desc="Ikuti pengaturan perangkat atau pilih tampilan tetap.">
@@ -99,23 +137,6 @@ function AppearanceSettings() {
             <ThemeTile key={m} mode={m} active={prefs.theme === m} onClick={() => prefs.set({ theme: m })} />
           ))}
         </div>
-        <Row title="Warna utama">
-          <div className="swatches" role="radiogroup" aria-label="Warna utama">
-            {ACCENTS.map((a) => (
-              <button
-                key={a.key}
-                type="button"
-                className="swatch"
-                role="radio"
-                aria-checked={prefs.accent === a.key}
-                title={a.name}
-                aria-label={a.name}
-                style={{ '--c': isDark ? a.dark : a.color } as React.CSSProperties}
-                onClick={() => prefs.set({ accent: a.key })}
-              />
-            ))}
-          </div>
-        </Row>
       </SettingsGroup>
       <SettingsGroup title="Kenyamanan" desc="Atur jarak antarbaris dan gerakan di layar.">
         <SegmentedRow

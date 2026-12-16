@@ -1,63 +1,61 @@
-import { useMemo, useRef, useState, type CSSProperties } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import {
+  ChevronDown,
+  ChevronLeft,
   ChevronRight,
-  Ellipsis,
   Eye,
+  EyeOff,
   Flag,
   Handshake,
   Info,
-  Pencil,
   Plus,
   Target,
-  Trash2,
 } from '../lib/glyphs';
 import { useBooks, useToday, useWindowClass } from '../hooks/useApp';
-import { useUI } from '../store/ui';
 import { deleteBudget, useData } from '../store/data';
 import { notify } from '../store/history';
-import { activity, debtInfos, type Books } from '../accounting/reports';
+import { activity, debtInfos } from '../accounting/reports';
 import {
-  budgetBreakdown,
   budgetStatus,
   budgetSummary,
-  budgetThreeMonthAverage,
   budgetVsActual,
   type BudgetLine,
   type DebtBudgetLine,
   type ExpenseBudgetLine,
 } from '../accounting/budgets';
-import type { BudgetScope, Transaction } from '../accounting/types';
+import type { BudgetScope } from '../accounting/types';
 import { addMonths, endOfMonth, formatDate, formatMoney, formatMonth, formatPercent, round2 } from '../lib/format';
-import { Button, EmptyState, Money, Progress } from '../components/ui/primitives';
-import { Segmented } from '../components/ui/Segmented';
-import { MonthSwitcher } from '../components/ui/MonthSwitcher';
-import { Menu } from '../components/ui/Popover';
-import { Tooltip } from '../components/ui/Tooltip';
-import { Donut, Ring } from '../components/charts/Charts';
-import { GoalRow, useGoalModal } from '../components/goals/GoalModal';
+import { Badge, Button, EmptyState, IconTile, Money, Progress } from '../components/ui/primitives';
+import { Donut } from '../components/charts/Charts';
+import { useGoalModal } from '../components/goals/GoalModal';
 import { goalProgress } from '../accounting/goals';
 import { BudgetBreakdownSheet } from '../components/budgets/BudgetBreakdownSheet';
 import { BudgetDeleteModal, BudgetModal, type BudgetEditDraft } from '../components/budgets/BudgetModals';
 import '../styles/pages/budgets.css';
 
 const PLAN_AHEAD_MONTHS = 12;
-const colorVar = (c?: string): CSSProperties | undefined => (c ? ({ '--c': c } as CSSProperties) : undefined);
 
 export default function Budgets() {
   const b = useBooks();
   const today = useToday();
-  const editTx = useUI((s) => s.editTx);
-  const [tab, setTab] = useState<'monthly' | 'goals'>('monthly');
+  const { hash } = useLocation();
+  const [tab, setTab] = useState<'monthly' | 'goals'>(() => (hash === '#target' ? 'goals' : 'monthly'));
+  const [sideTab, setSideTab] = useState<'summary' | 'breakdown' | 'status'>('summary');
   const [month, setMonth] = useState(today.slice(0, 7));
   const [edit, setEdit] = useState<BudgetEditDraft | null>(null);
-  const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [sheetKey, setSheetKey] = useState<string | null>(null);
   const [removing, setRemoving] = useState<BudgetLine | null>(null);
+  const [expOpen, setExpOpen] = useState(true);
+  const [debtOpen, setDebtOpen] = useState(true);
+  const [showUnbudgeted, setShowUnbudgeted] = useState(false);
   const goals = useData((s) => s.data.goals);
   const goalModal = useGoalModal();
   const phone = useWindowClass() === 'compact';
-  const inspectorRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (hash === '#target') setTab('goals');
+  }, [hash]);
 
   const goalList = useMemo(() => goals.map((g) => goalProgress(b, g, today)), [b, goals, today]);
 
@@ -76,14 +74,8 @@ export default function Budgets() {
   const expLines = useMemo(() => lines.filter((l): l is ExpenseBudgetLine => l.kind === 'expense'), [lines]);
   const debtLines = useMemo(() => lines.filter((l): l is DebtBudgetLine => l.kind === 'debt'), [lines]);
   const sum = useMemo(() => budgetSummary(lines), [lines]);
-
-  const selectedLine = useMemo(() => {
-    if (selectedKey) {
-      const hit = lines.find((l) => l.key === selectedKey);
-      if (hit) return hit;
-    }
-    return expLines[0] ?? debtLines[0] ?? null;
-  }, [selectedKey, lines, expLines, debtLines]);
+  const expSum = useMemo(() => budgetSummary(expLines), [expLines]);
+  const debtSum = useMemo(() => budgetSummary(debtLines), [debtLines]);
 
   const sheetLine = useMemo(() => (sheetKey ? lines.find((l) => l.key === sheetKey) ?? null : null), [lines, sheetKey]);
 
@@ -98,7 +90,6 @@ export default function Budgets() {
     return b.accounts
       .filter((a) => a.type === 'expense' && !set.has(a.id) && !a.archived)
       .map((a) => ({ a, v: round2((act.get(a.id)?.d ?? 0) - (act.get(a.id)?.c ?? 0)) }))
-      .filter((x) => x.v > 0)
       .sort((x, y) => y.v - x.v);
   }, [b, from, actualTo, expLines]);
 
@@ -123,89 +114,127 @@ export default function Budgets() {
     const hid = deleteBudget(l.target, { month, scope });
     if (hid) {
       if (sheetKey === l.key) setSheetKey(null);
-      if (selectedKey === l.key) setSelectedKey(null);
       const when = scope === 'only' ? `untuk ${formatMonth(month)}` : `mulai ${formatMonth(month)}`;
       notify(`Anggaran ${l.label} ${when} dihapus`, hid, { tone: 'danger' });
     }
   };
 
-  const handleRowSelect = (l: BudgetLine) => {
-    setSelectedKey(l.key);
-    const docked = Boolean(inspectorRef.current && inspectorRef.current.offsetParent !== null);
-    if (!docked) setSheetKey(l.key);
+  const shiftMonth = (delta: number) => {
+    const next = addMonths(`${month}-01`, delta).slice(0, 7);
+    if (next <= maxMonth) setMonth(next);
   };
 
-  const totalUsed = sum.totalBudget ? sum.totalActual / sum.totalBudget : 0;
-  const ringColor = sum.totalBudget && totalUsed > 1 ? 'var(--neg)' : sum.totalBudget && totalUsed > pace + 0.1 ? 'var(--warn)' : 'var(--pos)';
-
-  const renderFlatRow = (l: BudgetLine) => {
+  const renderBudgetRow = (l: BudgetLine) => {
     const st = budgetStatus(l.used, pace);
     const barColor = st === 'over' ? 'var(--neg)' : st === 'warn' ? 'var(--warn)' : 'var(--pos)';
     const paidInactive = l.kind === 'debt' && !l.activeInPeriod;
-    const active = selectedLine?.key === l.key;
-    const fillStyle = { clipPath: `inset(0 ${Math.max(0, 100 - Math.min(1, l.used) * 100)}% 0 0 round 999px)`, '--c': barColor } as CSSProperties;
+    const over = l.variance < -0.004;
 
     return (
-      <button
-        key={l.key}
-        type="button"
-        className={`bg-cat-row${active ? ' active' : ''}${paidInactive ? ' is-inactive' : ''}`}
-        onClick={() => handleRowSelect(l)}
-      >
-        <span className="bg-cat-id">
-          <span className="cp-cat-dot" style={colorVar(l.color)} aria-hidden />
-          <span className="bg-cat-name truncate">{l.label}</span>
-        </span>
-        <span className={`bg-cat-spent num money-val${l.variance < 0 ? ' neg' : ''}`}>
-          {formatMoney(l.actual, { compact: phone })}
-        </span>
-        <span className="bg-cat-bar" aria-hidden>
-          <span style={fillStyle} />
-        </span>
-        <span className="bg-cat-bgt num money-val">
-          {formatMoney(l.budget, { compact: phone })}
-        </span>
-      </button>
+      <div key={l.key} className={`bgt-row${paidInactive ? ' is-inactive' : ''}`}>
+        <div className="bgt-row-main">
+          <button type="button" className="bgt-row-cat" onClick={() => setSheetKey(l.key)}>
+            <svg className="bgt-dot-svg" viewBox="0 0 8 8" aria-hidden>
+              <circle cx="4" cy="4" r="4" fill={l.color} />
+            </svg>
+            <span className="bgt-row-name truncate">{l.label}</span>
+          </button>
+
+          <button
+            type="button"
+            className="bgt-amt-box num money-val"
+            onClick={() => openEditFor(l)}
+            aria-label={`Ubah anggaran ${l.label}`}
+          >
+            {formatMoney(l.budget, { compact: phone })}
+          </button>
+
+          <button type="button" className="bgt-act-cell num money-val" onClick={() => setSheetKey(l.key)}>
+            {formatMoney(l.actual, { compact: phone })}
+          </button>
+
+          <button type="button" className="bgt-rem-wrap" onClick={() => setSheetKey(l.key)}>
+            <span className={`bgt-rem-pill num money-val${over ? ' is-neg' : ' is-pos'}`}>
+              {over ? `−${formatMoney(Math.abs(l.variance), { compact: phone })}` : formatMoney(l.variance, { compact: phone })}
+            </span>
+          </button>
+        </div>
+
+        <div className="bgt-row-prog">
+          <Progress value={l.used} thin color={barColor} marker={isCur ? pace : undefined} label={`Realisasi ${l.label}`} />
+        </div>
+      </div>
     );
   };
 
+  const remNeg = !isFuture && sum.remaining < -0.004;
+  const totalUsed = sum.totalBudget > 0 ? sum.totalActual / sum.totalBudget : 0;
+
   return (
-    <div className="cp-shell">
-      <h1 className="sr-only">Anggaran</h1>
+    <div className="bgt-page">
+      <header className="bgt-header">
+        <div className="bgt-header-left">
+          <h1 className="page-title">{tab === 'monthly' ? formatMonth(month) : 'Target'}</h1>
+          <nav className="mn-inline-tabs" role="tablist" aria-label="Bagian anggaran">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'monthly'}
+              className={`mn-inline-tab${tab === 'monthly' ? ' active' : ''}`}
+              onClick={() => setTab('monthly')}
+            >
+              Anggaran
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'goals'}
+              className={`mn-inline-tab${tab === 'goals' ? ' active' : ''}`}
+              onClick={() => setTab('goals')}
+            >
+              Target
+            </button>
+          </nav>
+        </div>
 
-      <section className="cp-center-pane">
-        <header className="cp-pane-bar">
-          <div className="cp-pane-left">
-            <span className="cp-pane-title">Anggaran</span>
-            <Segmented
-              size="sm"
-              value={tab}
-              onChange={setTab}
-              options={[
-                { value: 'monthly', label: 'Bulanan' },
-                { value: 'goals', label: 'Target' },
-              ]}
-            />
-          </div>
-          <div className="cp-pane-right">
-            {tab === 'monthly' && <MonthSwitcher compact value={month} onChange={setMonth} max={maxMonth} />}
-            <Tooltip label={tab === 'monthly' ? 'Tambah anggaran' : 'Tambah target'}>
-              <button
-                type="button"
-                className="cp-icon-btn"
-                onClick={() => (tab === 'monthly' ? setEdit({}) : goalModal.openNew())}
-                aria-label={tab === 'monthly' ? 'Tambah anggaran' : 'Tambah target'}
-              >
-                <Plus aria-hidden />
-              </button>
-            </Tooltip>
-          </div>
-        </header>
-
-        <div className="cp-pane-body">
+        <div className="bgt-header-right">
           {tab === 'monthly' ? (
             <>
-              {lines.length === 0 ? (
+              <div className="bgt-month-arrows" role="group" aria-label="Pindah bulan">
+                <button type="button" className="bgt-arrow-btn" onClick={() => shiftMonth(-1)} aria-label="Bulan sebelumnya">
+                  <ChevronLeft aria-hidden />
+                </button>
+                <button
+                  type="button"
+                  className="bgt-arrow-btn"
+                  onClick={() => shiftMonth(1)}
+                  disabled={month >= maxMonth}
+                  aria-label="Bulan berikutnya"
+                >
+                  <ChevronRight aria-hidden />
+                </button>
+              </div>
+              <Button size="sm" onClick={() => setMonth(currentMonth)} disabled={isCur}>
+                Bulan ini
+              </Button>
+              <span className="bgt-vsep" aria-hidden />
+              <Button size="sm" variant="primary" icon={Plus} onClick={() => setEdit({})}>
+                Tambah anggaran
+              </Button>
+            </>
+          ) : (
+            <Button size="sm" variant="primary" icon={Plus} onClick={goalModal.openNew}>
+              Tambah target
+            </Button>
+          )}
+        </div>
+      </header>
+
+      {tab === 'monthly' ? (
+        <div className="bgt-grid">
+          <div className="bgt-main">
+            {lines.length === 0 ? (
+              <div className="card">
                 <EmptyState
                   icon={Target}
                   title="Belum ada anggaran"
@@ -216,147 +245,352 @@ export default function Budgets() {
                     </Button>
                   }
                 />
-              ) : (
-                <>
-                  {sum.activeCount > 0 && (
-                    <div className="card bg-donut-card">
-                      <div className="bg-donut-stat is-right">
-                        <strong className={`bg-donut-num num${!isFuture && sum.remaining < 0 ? ' neg' : ''}`}>
-                          <Money value={isFuture ? sum.totalBudget : sum.totalActual} />
-                        </strong>
-                        <span className="bg-donut-lbl">
-                          {isFuture ? `rencana ${formatMonth(month, true)}` : `terpakai ${formatMonth(month, true)}`}
-                        </span>
-                      </div>
+              </div>
+            ) : (
+              <>
+                <div className="bgt-sec-strip">
+                  <span>Pengeluaran</span>
+                  <span className="bgt-col-lbl">Anggaran</span>
+                  <span className="bgt-col-lbl">Aktual</span>
+                  <span className="bgt-col-lbl">Tersisa</span>
+                </div>
 
-                      <div className="bg-donut-vis">
-                        {donutSlices.length > 0 && !isFuture ? (
-                          <Donut data={donutSlices} size={phone ? 80 : 96} thickness={13} />
-                        ) : (
-                          <Ring value={totalUsed} size={phone ? 80 : 96} stroke={11} color={ringColor} />
-                        )}
-                      </div>
+                <section className="card bgt-group-card">
+                  <button
+                    type="button"
+                    className="bgt-group-head"
+                    aria-expanded={expOpen}
+                    onClick={() => setExpOpen((v) => !v)}
+                  >
+                    <span className="bgt-gh-left">
+                      <ChevronDown className="bgt-chev" aria-hidden />
+                      <span>Pengeluaran bulanan</span>
+                    </span>
+                    <strong className="bgt-gh-num num money-val">{formatMoney(expSum.totalBudget, { compact: phone })}</strong>
+                    <strong className="bgt-gh-num num money-val">{formatMoney(expSum.totalActual, { compact: phone })}</strong>
+                    <strong className={`bgt-gh-num num money-val${expSum.remaining < -0.004 ? ' neg' : ' pos'}`}>
+                      {expSum.remaining < -0.004
+                        ? `−${formatMoney(Math.abs(expSum.remaining), { compact: phone })}`
+                        : formatMoney(expSum.remaining, { compact: phone })}
+                    </strong>
+                  </button>
 
-                      <div className="bg-donut-stat">
-                        <strong className="bg-donut-num num">
-                          <Money value={sum.totalBudget} />
-                        </strong>
-                        <span className="bg-donut-lbl">total anggaran</span>
-                      </div>
+                  {expOpen && (
+                    <div className="bgt-group-body">
+                      {expLines.map(renderBudgetRow)}
+
+                      {unbudgeted.length > 0 && (
+                        <>
+                          <button
+                            type="button"
+                            className="bgt-unb-toggle"
+                            aria-expanded={showUnbudgeted}
+                            onClick={() => setShowUnbudgeted((v) => !v)}
+                          >
+                            {showUnbudgeted ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
+                            <span>
+                              {showUnbudgeted
+                                ? `Sembunyikan ${unbudgeted.length} kategori tanpa anggaran`
+                                : `Tampilkan ${unbudgeted.length} kategori tanpa anggaran`}
+                            </span>
+                          </button>
+
+                          {showUnbudgeted && (
+                            <div className="bgt-unb-list">
+                              {unbudgeted.map((x) => (
+                                <div key={x.a.id} className="bgt-unb-row">
+                                  <span className="bgt-row-cat">
+                                    <svg className="bgt-dot-svg" viewBox="0 0 8 8" aria-hidden>
+                                      <circle cx="4" cy="4" r="4" fill={x.a.color} />
+                                    </svg>
+                                    <span className="bgt-row-name truncate">{x.a.name}</span>
+                                  </span>
+                                  <button
+                                    type="button"
+                                    className="bgt-amt-box is-add"
+                                    onClick={() =>
+                                      setEdit({
+                                        kind: 'expense',
+                                        categoryId: x.a.id,
+                                        amount: Math.max(50000, Math.ceil(x.v / 50000) * 50000),
+                                      })
+                                    }
+                                  >
+                                    + Anggarkan
+                                  </button>
+                                  <span className="bgt-act-cell num money-val">{formatMoney(x.v, { compact: phone })}</span>
+                                  <span className="bgt-rem-wrap">
+                                    <span className="muted num fs-xs">—</span>
+                                  </span>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </>
+                      )}
                     </div>
                   )}
+                </section>
 
-                  {expLines.length > 0 && (
-                    <section className="cp-flat-group">
-                      <div className="bg-tbl-head">
-                        <span>Pengeluaran</span>
-                        <span className="bg-th-num">TERPAKAI</span>
-                        <span className="bg-th-bar" aria-hidden />
-                        <span className="bg-th-num">ANGGARAN</span>
-                      </div>
-                      <div className="bg-flat-rows">{expLines.map(renderFlatRow)}</div>
-                    </section>
-                  )}
+                <div className="card bgt-total-bar">
+                  <strong>Total Pengeluaran</strong>
+                  <strong className="bgt-gh-num num money-val">{formatMoney(expSum.totalBudget, { compact: phone })}</strong>
+                  <strong className="bgt-gh-num num money-val">{formatMoney(expSum.totalActual, { compact: phone })}</strong>
+                  <strong className={`bgt-gh-num num money-val${expSum.remaining < -0.004 ? ' neg' : ' pos'}`}>
+                    {expSum.remaining < -0.004
+                      ? `−${formatMoney(Math.abs(expSum.remaining), { compact: phone })}`
+                      : formatMoney(expSum.remaining, { compact: phone })}
+                  </strong>
+                </div>
 
-                  {(debtLines.length > 0 || activePayableCount > 0) && (
-                    <section className="cp-flat-group">
-                      <div className="bg-tbl-head">
-                        <span>Pembayaran hutang</span>
-                        <span className="bg-th-num">{debtLines.length > 0 ? 'DIBAYAR' : ''}</span>
-                        <span className="bg-th-bar" aria-hidden />
-                        <span className="bg-th-num">{debtLines.length > 0 ? 'ANGGARAN' : ''}</span>
-                      </div>
+                {(debtLines.length > 0 || activePayableCount > 0) && (
+                  <>
+                    <div className="bgt-sec-strip">
+                      <span>Pembayaran hutang</span>
+                      <span className="bgt-col-lbl">Anggaran</span>
+                      <span className="bgt-col-lbl">Dibayar</span>
+                      <span className="bgt-col-lbl">Tersisa</span>
+                    </div>
+
+                    <section className="card bgt-group-card">
                       {debtLines.length === 0 ? (
-                        <div className="bg-debt-prompt">
+                        <div className="bgt-debt-prompt">
                           <Handshake aria-hidden />
-                          <span className="grow muted">{activePayableCount} hutang aktif belum memiliki batas cicilan bulanan.</span>
-                          <Button size="sm" variant="ghost" onClick={() => setEdit({ kind: 'debt' })}>
+                          <span className="grow muted">
+                            {activePayableCount} hutang aktif belum memiliki batas cicilan bulanan.
+                          </span>
+                          <Button size="sm" onClick={() => setEdit({ kind: 'debt' })}>
                             Atur batas
                           </Button>
                         </div>
                       ) : (
                         <>
-                          {sum.specificExceedsAggregate && (
-                            <div className="bg-note">
-                              <Info size={14} aria-hidden />
-                              <span>Jumlah batas per hutang melebihi batas keseluruhan. Ringkasan memakai batas keseluruhan.</span>
+                          <button
+                            type="button"
+                            className="bgt-group-head"
+                            aria-expanded={debtOpen}
+                            onClick={() => setDebtOpen((v) => !v)}
+                          >
+                            <span className="bgt-gh-left">
+                              <ChevronDown className="bgt-chev" aria-hidden />
+                              <span>Cicilan hutang</span>
+                            </span>
+                            <strong className="bgt-gh-num num money-val">{formatMoney(debtSum.totalBudget, { compact: phone })}</strong>
+                            <strong className="bgt-gh-num num money-val">{formatMoney(debtSum.totalActual, { compact: phone })}</strong>
+                            <strong className={`bgt-gh-num num money-val${debtSum.remaining < -0.004 ? ' neg' : ' pos'}`}>
+                              {debtSum.remaining < -0.004
+                                ? `−${formatMoney(Math.abs(debtSum.remaining), { compact: phone })}`
+                                : formatMoney(debtSum.remaining, { compact: phone })}
+                            </strong>
+                          </button>
+                          {debtOpen && (
+                            <div className="bgt-group-body">
+                              {sum.specificExceedsAggregate && (
+                                <div className="bgt-note">
+                                  <Info size={14} aria-hidden />
+                                  <span>Jumlah batas per hutang melebihi batas keseluruhan. Ringkasan memakai batas keseluruhan.</span>
+                                </div>
+                              )}
+                              {debtLines.map(renderBudgetRow)}
                             </div>
                           )}
-                          <div className="bg-flat-rows">{debtLines.map(renderFlatRow)}</div>
                         </>
                       )}
                     </section>
-                  )}
-                </>
-              )}
+                  </>
+                )}
+              </>
+            )}
+          </div>
 
-              {unbudgeted.length > 0 && (
-                <section className="cp-flat-group">
-                  <div className="bg-tbl-head">
-                    <span>Tanpa anggaran</span>
-                    <span className="bg-th-num">TERPAKAI</span>
-                    <span className="bg-th-bar" aria-hidden />
-                    <span className="bg-th-num" />
-                  </div>
-                  <div className="bg-flat-rows">
-                    {unbudgeted.map((x) => (
-                      <div key={x.a.id} className="bg-cat-row is-unb">
-                        <span className="bg-cat-id">
-                          <span className="cp-cat-dot" style={colorVar(x.a.color)} aria-hidden />
-                          <span className="bg-cat-name truncate">{x.a.name}</span>
-                        </span>
-                        <span className="bg-cat-spent num money-val">{formatMoney(x.v, { compact: phone })}</span>
-                        <span className="bg-th-bar" aria-hidden />
-                        <button
-                          type="button"
-                          className="bg-unb-btn"
-                          onClick={() => setEdit({ kind: 'expense', categoryId: x.a.id, amount: Math.ceil(x.v / 50000) * 50000 })}
-                        >
-                          + Anggarkan
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                </section>
-              )}
-            </>
-          ) : goalList.length === 0 ? (
-            <EmptyState
-              icon={Flag}
-              title="Belum ada target tabungan"
-              text="Tetapkan tujuan seperti dana darurat atau liburan, lalu tautkan ke dompet tabungannya."
-              action={
-                <Button variant="primary" icon={Plus} onClick={goalModal.openNew}>
-                  Tambah target
-                </Button>
-              }
-            />
-          ) : (
-            <div className="goal-cards">
-              {goalList.map((p) => (
-                <div key={p.goal.id} className="card goal-card">
-                  <GoalRow p={p} onClick={() => goalModal.openEdit(p.goal)} />
-                </div>
-              ))}
+          <aside className="card bgt-side" aria-label="Ringkasan anggaran">
+            <div className={`bgt-left-box${remNeg ? ' is-neg' : ''}`}>
+              <strong className="bgt-left-val num">
+                {remNeg ? (
+                  <>
+                    −<Money value={Math.abs(sum.remaining)} />
+                  </>
+                ) : (
+                  <Money value={isFuture ? sum.totalBudget : sum.remaining} />
+                )}
+              </strong>
+              <span className="bgt-left-lbl">
+                {isFuture ? 'Total rencana anggaran' : remNeg ? 'Melebihi anggaran bulan ini' : 'Sisa anggaran bulan ini'}
+              </span>
             </div>
-          )}
-        </div>
-      </section>
 
-      <aside className="cp-detail-pane" ref={inspectorRef} aria-label="Rincian anggaran">
-        <BudgetInspector
-          line={tab === 'monthly' ? selectedLine : null}
-          b={b}
-          month={month}
-          from={from}
-          actualTo={actualTo}
-          pace={pace}
-          onEdit={openEditFor}
-          onDelete={setRemoving}
-          onOpenFull={(l) => setSheetKey(l.key)}
-          onOpenTx={(t) => editTx(t)}
-        />
-      </aside>
+            <div className="bgt-side-tabs" role="tablist" aria-label="Tampilan ringkasan anggaran">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={sideTab === 'summary'}
+                className={`bgt-side-tab${sideTab === 'summary' ? ' active' : ''}`}
+                onClick={() => setSideTab('summary')}
+              >
+                Ringkasan
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={sideTab === 'breakdown'}
+                className={`bgt-side-tab${sideTab === 'breakdown' ? ' active' : ''}`}
+                onClick={() => setSideTab('breakdown')}
+              >
+                Komposisi
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={sideTab === 'status'}
+                className={`bgt-side-tab${sideTab === 'status' ? ' active' : ''}`}
+                onClick={() => setSideTab('status')}
+              >
+                Progres
+              </button>
+            </div>
+
+            <div className="bgt-side-body">
+              {lines.length === 0 ? (
+                <p className="bgt-side-empty">Tambahkan anggaran pengeluaran agar ringkasan bulanan tampil di sini.</p>
+              ) : sideTab === 'summary' ? (
+                <>
+                  <div className="bgt-side-kpis">
+                    <div className="bgt-side-kv">
+                      <span>Total anggaran</span>
+                      <strong className="num money-val">{formatMoney(sum.totalBudget)}</strong>
+                    </div>
+                    <div className="bgt-side-kv">
+                      <span>Sudah terpakai</span>
+                      <strong className="num money-val">{formatMoney(sum.totalActual)}</strong>
+                    </div>
+                    <div className="bgt-side-kv">
+                      <span>Realisasi</span>
+                      <strong className={`num${totalUsed > 1 ? ' neg' : ''}`}>{formatPercent(totalUsed, 0)}</strong>
+                    </div>
+                  </div>
+                  <div className="bgt-side-sep" />
+                  <div className="bgt-side-list">
+                    {lines.slice(0, 4).map((l) => {
+                      const over = l.variance < -0.004;
+                      return (
+                        <button key={l.key} type="button" className="bgt-side-item" onClick={() => setSheetKey(l.key)}>
+                          <div className="bgt-si-row">
+                            <span className="bgt-si-name truncate">{l.label}</span>
+                            <span className="bgt-si-cap num money-val">Anggaran {formatMoney(l.budget, { compact: true })}</span>
+                          </div>
+                          <Progress value={l.used} thin color={over ? 'var(--neg)' : 'var(--pos)'} marker={isCur ? pace : undefined} />
+                          <div className="bgt-si-row">
+                            <span className="bgt-si-spent num money-val">{formatMoney(l.actual, { compact: true })} terpakai</span>
+                            <span className={`bgt-si-rem num money-val${over ? ' neg' : ' pos'}`}>
+                              {over ? `−${formatMoney(Math.abs(l.variance), { compact: true })}` : formatMoney(l.variance, { compact: true })} tersisa
+                            </span>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </>
+              ) : sideTab === 'breakdown' ? (
+                <div className="bgt-side-donut">
+                  {donutSlices.length > 0 ? (
+                    <>
+                      <Donut data={donutSlices} size={140} thickness={18} />
+                      <div className="bgt-side-legend">
+                        {donutSlices.slice(0, 6).map((s) => (
+                          <div key={s.id} className="bgt-side-kv">
+                            <span className="bgt-leg-lbl">
+                              <svg className="bgt-dot-svg" viewBox="0 0 8 8" aria-hidden>
+                                <circle cx="4" cy="4" r="4" fill={s.color} />
+                              </svg>
+                              <span className="truncate">{s.name}</span>
+                            </span>
+                            <strong className="num money-val">{formatMoney(s.value, { compact: true })}</strong>
+                          </div>
+                        ))}
+                      </div>
+                    </>
+                  ) : (
+                    <p className="bgt-side-empty">Belum ada realisasi pengeluaran pada bulan ini.</p>
+                  )}
+                </div>
+              ) : (
+                <div className="bgt-side-kpis">
+                  <div className="bgt-side-kv">
+                    <span>Melebihi batas</span>
+                    <strong className={`num${sum.overCount > 0 ? ' neg' : ''}`}>{sum.overCount} kategori</strong>
+                  </div>
+                  <div className="bgt-side-kv">
+                    <span>Hampir penuh</span>
+                    <strong className="num">
+                      {lines.filter((l) => budgetStatus(l.used, pace) === 'warn').length} kategori
+                    </strong>
+                  </div>
+                  <div className="bgt-side-kv">
+                    <span>Sesuai rencana</span>
+                    <strong className="num pos">
+                      {lines.filter((l) => budgetStatus(l.used, pace) === 'safe').length} kategori
+                    </strong>
+                  </div>
+                  <div className="bgt-side-sep" />
+                  <div className="bgt-side-kv">
+                    <span>Laju bulan berjalan</span>
+                    <strong className="num">{formatPercent(pace, 0)}</strong>
+                  </div>
+                </div>
+              )}
+            </div>
+          </aside>
+        </div>
+      ) : goalList.length === 0 ? (
+        <div className="card">
+          <EmptyState
+            icon={Flag}
+            title="Belum ada target tabungan"
+            text="Tetapkan tujuan seperti dana darurat atau liburan, lalu tautkan ke akun tabungannya."
+            action={
+              <Button variant="primary" icon={Plus} onClick={goalModal.openNew}>
+                Tambah target
+              </Button>
+            }
+          />
+        </div>
+      ) : (
+        <div className="bgt-goals-grid">
+          {goalList.map((p) => {
+            const barColor = p.status === 'done' ? 'var(--pos)' : p.status === 'behind' ? 'var(--accent)' : 'var(--teal)';
+            const statusText = p.status === 'done' ? 'Tercapai' : p.status === 'behind' ? 'Perlu ditambah' : 'Sesuai rencana';
+            const statusTone = p.status === 'done' ? 'pos' : p.status === 'behind' ? 'warn' : 'info';
+            return (
+              <button
+                key={p.goal.id}
+                type="button"
+                className="card bgt-goal-card"
+                onClick={() => goalModal.openEdit(p.goal)}
+              >
+                <div className="bgt-goal-top">
+                  <IconTile icon={p.goal.icon} color={p.goal.color} solid size="md" />
+                  <Badge tone={statusTone}>{statusText}</Badge>
+                </div>
+                <div className="bgt-goal-kicker truncate">{p.goal.name}</div>
+                <div className="bgt-goal-val num money-val">{formatMoney(p.current)}</div>
+                <div className="bgt-goal-sub num">
+                  <span>
+                    Target <strong className="money-val">{formatMoney(p.goal.target)}</strong>
+                  </span>
+                  <strong>{formatPercent(p.pct, 0)}</strong>
+                </div>
+                <Progress value={p.pct} color={barColor} label={`Progres ${p.goal.name}`} />
+                <div className="bgt-goal-foot">
+                  <span>{p.goal.targetDate ? `Tenggat ${formatDate(p.goal.targetDate)}` : 'Tanpa tenggat'}</span>
+                  {p.remaining > 0.5 && (
+                    <span className="num money-val">Kurang {formatMoney(p.remaining, { compact: true })}</span>
+                  )}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       <BudgetBreakdownSheet
         line={sheetLine}
@@ -388,149 +622,5 @@ export default function Budgets() {
       )}
       {goalModal.node}
     </div>
-  );
-}
-
-function BudgetInspector({
-  line,
-  b,
-  month,
-  from,
-  actualTo,
-  pace,
-  onEdit,
-  onDelete,
-  onOpenFull,
-  onOpenTx,
-}: {
-  line: BudgetLine | null;
-  b: Books;
-  month: string;
-  from: string;
-  actualTo: string;
-  pace: number;
-  onEdit: (l: BudgetLine) => void;
-  onDelete: (l: BudgetLine) => void;
-  onOpenFull: (l: BudgetLine) => void;
-  onOpenTx: (tx: Transaction) => void;
-}) {
-  const items = useMemo(() => (line ? budgetBreakdown(b, line, from, actualTo).slice(0, 8) : []), [b, line, from, actualTo]);
-  const avg = useMemo(() => {
-    if (!line) return { average: 0, activeMonths: 0 };
-    return budgetThreeMonthAverage(
-      b,
-      line.kind === 'debt' ? { kind: 'debt', debtId: line.debtId } : { kind: 'expense', categoryId: line.categoryId },
-      month,
-    );
-  }, [b, line, month]);
-
-  if (!line) {
-    return (
-      <div className="md-insp-empty">
-        <Target aria-hidden />
-        <span>Pilih kategori anggaran untuk melihat rincian dan transaksinya.</span>
-      </div>
-    );
-  }
-
-  const st = budgetStatus(line.used, pace);
-  const barColor = st === 'over' ? 'var(--neg)' : st === 'warn' ? 'var(--warn)' : 'var(--pos)';
-  const txLink =
-    line.kind === 'expense'
-      ? `/transaksi?kategori=${line.categoryId}&bulan=${month}`
-      : `/transaksi?jenis=debt_payment${line.debtId ? `&induk=${line.debtId}` : ''}&bulan=${month}`;
-
-  return (
-    <>
-      <div className="md-insp-head">
-        <span className="md-insp-kind">Kategori</span>
-        <div className="md-insp-tools">
-          <Button size="sm" variant="ghost" onClick={() => onEdit(line)}>
-            Ubah batas
-          </Button>
-          <Menu
-            items={[
-              { label: 'Rincian lengkap', icon: Eye, onSelect: () => onOpenFull(line) },
-              { label: 'Ubah batas', icon: Pencil, onSelect: () => onEdit(line) },
-              { separator: true },
-              { label: 'Hapus anggaran', icon: Trash2, danger: true, onSelect: () => onDelete(line) },
-            ]}
-            trigger={(p) => (
-              <button type="button" className="cp-icon-btn" {...p} aria-label="Menu anggaran">
-                <Ellipsis />
-              </button>
-            )}
-          />
-        </div>
-      </div>
-
-      <div className="md-insp-hero">
-        <div className="bg-insp-headrow">
-          <div className="bg-insp-name">
-            <span className="cp-cat-dot" style={colorVar(line.color)} aria-hidden />
-            <span className="md-insp-title truncate">{line.label}</span>
-          </div>
-          <div className="bg-insp-right">
-            <span className="md-insp-sub">Terpakai {formatMonth(month, true)}</span>
-            <strong className={`bg-insp-amt num${line.variance < 0 ? ' neg' : ''}`}>
-              <Money value={line.actual} />
-            </strong>
-            <span className={`md-insp-sub${line.variance < 0 ? ' neg' : ''}`}>
-              {line.variance >= 0 ? `${formatMoney(line.variance)} tersisa` : `Lebih ${formatMoney(Math.abs(line.variance))}`}
-            </span>
-          </div>
-        </div>
-        <div className="bg-insp-bar">
-          <Progress value={line.used} thin color={barColor} marker={pace} label={`Realisasi ${line.label}`} />
-        </div>
-      </div>
-
-      <div className="bg-insp-metrics">
-        <div>
-          <span className="md-insp-sub">Batas bulanan</span>
-          <strong className="num money-val">{formatMoney(line.budget)}</strong>
-        </div>
-        <div>
-          <span className="md-insp-sub">Terpakai</span>
-          <strong className="num">{formatPercent(line.used, 0)}</strong>
-        </div>
-        {avg.activeMonths > 0 && (
-          <div>
-            <span className="md-insp-sub">Rata-rata {avg.activeMonths} bln</span>
-            <strong className="num money-val">{formatMoney(avg.average)}</strong>
-          </div>
-        )}
-      </div>
-
-      <div className="md-insp-section">
-        <div className="md-insp-sec-head">
-          <span>{formatMonth(month)}</span>
-          <Link to={txLink} className="cp-link">
-            Semua <ChevronRight aria-hidden />
-          </Link>
-        </div>
-        {items.length === 0 ? (
-          <div className="bg-insp-none">Belum ada transaksi tercatat di periode ini.</div>
-        ) : (
-          <div className="bg-insp-txs">
-            {items.map((it) => (
-              <button
-                key={it.id}
-                type="button"
-                className="bg-insp-tx"
-                onClick={() => it.tx && onOpenTx(it.tx)}
-                disabled={!it.tx}
-              >
-                <div className="grow truncate">
-                  <div className="bg-insp-tx-t truncate">{it.title}</div>
-                  <div className="md-insp-sub">{formatDate(it.date)}</div>
-                </div>
-                <strong className="num money-val">{formatMoney(it.amount)}</strong>
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-    </>
   );
 }

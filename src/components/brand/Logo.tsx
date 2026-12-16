@@ -5,7 +5,7 @@ import type { CSSProperties } from 'react';
  * Tepi bawah koin yang lebih gelap memberi kesan tebal; kilau kecil di kiri atas tetap terbaca di 16px.
  */
 export const BRAND = {
-  red: '#D7372B',
+  red: '#E85826',
   gold: '#F6C445',
   goldDeep: '#E0A82E',
   goldEdge: '#C98A1E',

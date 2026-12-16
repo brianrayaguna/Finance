@@ -71,7 +71,7 @@ export function CommandPalette() {
       dialogClassName="palette-dialog"
       backdropClassName="modal-backdrop palette-backdrop"
       panelClassName="palette"
-      ariaLabel="Cari transaksi, akun, atau perintah"
+      ariaLabel="Cari transaksi, akun, atau halaman"
       initialFocus="input"
     >
       <PaletteBody onClose={close} />
@@ -252,8 +252,8 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
           aria-controls={listId}
           aria-autocomplete="list"
           aria-activedescendant={activeItem ? `${listId}-${activeItem.id}` : undefined}
-          aria-label="Cari transaksi, akun, nominal, atau perintah"
-          placeholder="Cari transaksi, akun, nominal, atau perintah…"
+          aria-label="Cari transaksi, akun, kategori, atau halaman"
+          placeholder="Cari transaksi, akun, kategori, atau halaman…"
           spellCheck={false}
           autoComplete="off"
         />

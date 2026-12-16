@@ -138,13 +138,14 @@ export interface CardHeadProps {
   to?: string;
   link?: string;
   actions?: ReactNode;
+  inlineSub?: boolean;
 }
 
-export function CardHead({ title, sub, to, link, actions }: CardHeadProps) {
+export function CardHead({ title, sub, to, link, actions, inlineSub = true }: CardHeadProps) {
   const embedded = useEmbedded();
   return (
     <div className={`card-head${embedded ? ' embedded' : ''}`}>
-      <div className="grow">
+      <div className={inlineSub ? 'card-head-main is-inline grow' : 'card-head-main grow'}>
         <h2 className={embedded ? 'sr-only' : 'card-title'}>{title}</h2>
         {sub && <div className="card-sub">{sub}</div>}
       </div>

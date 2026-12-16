@@ -1,17 +1,17 @@
 import {
-  LayoutGrid,
-  ArrowLeftRight,
+  House,
+  Layers,
+  CreditCard,
+  ChartColumnBig,
+  BookOpen,
+  CalendarClock,
   CalendarDays,
-  Wallet,
-  HandCoins,
-  Target,
-  Building2,
+  TrendingUp,
   Package,
   NotebookPen,
   BookOpenText,
   Scale,
-  ListTree,
-  FileChartColumn,
+  Tag,
   Settings,
   type Glyph,
 } from '../lib/glyphs';
@@ -34,20 +34,27 @@ export interface NavSection {
 export const NAV: NavSection[] = [
   {
     id: 'ikhtisar',
-    section: 'Ikhtisar',
+    section: 'Utama',
     items: [
-      { to: '/', label: 'Ringkasan', icon: LayoutGrid, hotkey: '1', desc: 'Posisi & arus keuangan' },
-      { to: '/transaksi', label: 'Transaksi', icon: ArrowLeftRight, hotkey: '2', desc: 'Daftar mutasi harian' },
+      { to: '/', label: 'Dasbor', icon: House, hotkey: '1', desc: 'Ringkasan kekayaan, anggaran & pengeluaran' },
+      { to: '/dompet', label: 'Akun', icon: Layers, hotkey: '4', desc: 'Saldo kas, bank, dompet digital & kartu' },
+      { to: '/transaksi', label: 'Transaksi', icon: CreditCard, hotkey: '2', desc: 'Riwayat dan pencarian transaksi harian' },
+    ],
+  },
+  {
+    id: 'pelaporan',
+    section: 'Analisis',
+    items: [
+      { to: '/laporan', label: 'Laporan', icon: ChartColumnBig, hotkey: '9', desc: 'Arus kas, pengeluaran, laba rugi & neraca' },
     ],
   },
   {
     id: 'keuangan',
-    section: 'Keuangan',
+    section: 'Perencanaan',
     items: [
-      { to: '/dompet', label: 'Dompet & Rekening', icon: Wallet, hotkey: '4', desc: 'Saldo kas, bank, dompet digital' },
-      { to: '/anggaran', label: 'Anggaran', icon: Target, hotkey: '5', desc: 'Batas pengeluaran & pembayaran hutang' },
-      { to: '/hutang-piutang', label: 'Hutang & Piutang', icon: HandCoins, hotkey: '6', desc: 'Jadwal & jatuh tempo' },
-      { to: '/aset', label: 'Aset Tetap', icon: Building2, desc: 'Daftar aset & penyusutan' },
+      { to: '/anggaran', label: 'Anggaran', icon: BookOpen, hotkey: '5', desc: 'Batas pengeluaran & target tabungan' },
+      { to: '/hutang-piutang', label: 'Tagihan Rutin', icon: CalendarClock, hotkey: '6', desc: 'Jadwal jatuh tempo, hutang & piutang' },
+      { to: '/aset', label: 'Aset & Investasi', icon: TrendingUp, desc: 'Daftar aset tetap & penyusutan' },
       { to: '/persediaan', label: 'Persediaan', icon: Package, desc: 'Stok barang & HPP' },
     ],
   },
@@ -55,16 +62,11 @@ export const NAV: NavSection[] = [
     id: 'pembukuan',
     section: 'Pembukuan',
     items: [
+      { to: '/akun', label: 'Bagan Akun & Kategori', icon: Tag, desc: 'Struktur kategori & bagan akun' },
       { to: '/jurnal', label: 'Jurnal Umum', icon: NotebookPen, hotkey: '7', desc: 'Jurnal berpasangan' },
       { to: '/buku-besar', label: 'Buku Besar', icon: BookOpenText, hotkey: '8', desc: 'Mutasi per akun' },
       { to: '/neraca-saldo', label: 'Neraca Saldo', icon: Scale, desc: 'Uji keseimbangan akun' },
-      { to: '/akun', label: 'Bagan Akun & Kategori', icon: ListTree, desc: 'Struktur akun & kategori' },
     ],
-  },
-  {
-    id: 'pelaporan',
-    section: 'Pelaporan',
-    items: [{ to: '/laporan', label: 'Laporan Keuangan', icon: FileChartColumn, hotkey: '9', desc: 'Laba rugi, neraca, arus kas' }],
   },
 ];
 
@@ -84,27 +86,28 @@ export type AppModule = 'stock' | 'assets' | 'budgets' | 'debts' | 'accounting';
 
 export const APP_MODULES: { id: AppModule; label: string; routes: string[] }[] = [
   { id: 'stock', label: 'Persediaan', routes: ['/persediaan'] },
-  { id: 'assets', label: 'Aset Tetap', routes: ['/aset'] },
+  { id: 'assets', label: 'Aset & Investasi', routes: ['/aset'] },
   { id: 'budgets', label: 'Anggaran', routes: ['/anggaran'] },
-  { id: 'debts', label: 'Hutang & Piutang', routes: ['/hutang-piutang'] },
+  { id: 'debts', label: 'Tagihan Rutin', routes: ['/hutang-piutang'] },
   { id: 'accounting', label: 'Pembukuan teknis', routes: ['/jurnal', '/buku-besar', '/neraca-saldo'] },
 ];
 
-/** Rute yang boleh dipilih di 4 slot tab bawah (di samping FAB). */
-export const TAB_BAR_CANDIDATES = ['/', '/transaksi', '/dompet', '/laporan', '/persediaan', '/anggaran', '/hutang-piutang', '/aset'] as const;
+/** Rute yang boleh dipilih di 5 slot tab bawah (selaras Monarch iOS). */
+export const TAB_BAR_CANDIDATES = ['/', '/dompet', '/transaksi', '/laporan', '/anggaran', '/hutang-piutang', '/aset', '/persediaan'] as const;
 export type TabBarRoute = (typeof TAB_BAR_CANDIDATES)[number];
-export const DEFAULT_TAB_BAR: [TabBarRoute, TabBarRoute, TabBarRoute, TabBarRoute] = ['/', '/transaksi', '/dompet', '/laporan'];
+export type TabBarTuple = [TabBarRoute, TabBarRoute, TabBarRoute, TabBarRoute, TabBarRoute];
+export const DEFAULT_TAB_BAR: TabBarTuple = ['/', '/dompet', '/transaksi', '/laporan', '/anggaran'];
 
 /** Label pendek untuk tab bawah */
 export const TAB_SHORT_LABEL: Record<string, string> = {
-  '/': 'Ringkasan',
+  '/': 'Dasbor',
+  '/dompet': 'Akun',
   '/transaksi': 'Transaksi',
-  '/dompet': 'Dompet',
   '/laporan': 'Laporan',
-  '/persediaan': 'Stok',
   '/anggaran': 'Anggaran',
-  '/hutang-piutang': 'Hutang',
+  '/hutang-piutang': 'Tagihan',
   '/aset': 'Aset',
+  '/persediaan': 'Stok',
 };
 
 export interface NavPrefs {
@@ -116,18 +119,17 @@ export interface NavPrefs {
   order: Record<string, string[]>;
   /** Kelompok yang sedang dilipat */
   folded: string[];
-  /** Empat slot tab bawah ponsel (kiri–kanan, FAB di tengah) */
-  tabBar: [TabBarRoute, TabBarRoute, TabBarRoute, TabBarRoute];
+  /** Lima slot tab bawah ponsel (kiri–kanan, ala Monarch iOS) */
+  tabBar: TabBarTuple;
   /** Modul yang dinonaktifkan (hilang dari sidebar/tab/landing; tetap bisa lewat Cari) */
   disabledModules: AppModule[];
 }
 
-// Daftar saldo rekening di sidebar dilipat sejak awal (rinciannya ada di Dompet) agar sidebar tidak ikut bergulir.
 export const defaultNavPrefs = (): NavPrefs => ({
   hidden: [],
   pinned: [],
   order: {},
-  folded: ['rekening'],
+  folded: [],
   tabBar: [...DEFAULT_TAB_BAR],
   disabledModules: [],
 });
@@ -161,7 +163,6 @@ export function sanitizeNavPrefs(raw: unknown): NavPrefs {
       const own = new Set(sec.items.map((i) => i.to));
       if (Array.isArray(o)) order[sec.id] = routes(o).filter((x) => own.has(x));
     }
-  // 'favorit' & 'rekening' = kelompok khusus sidebar (bukan bagian dari NAV)
   const folded = Array.isArray(r.folded)
     ? [...new Set(r.folded.filter((x): x is string => SIDEBAR_GROUPS.includes(x) || NAV.some((s) => s.id === x)))]
     : d.folded;
@@ -172,10 +173,15 @@ export function sanitizeNavPrefs(raw: unknown): NavPrefs {
   return { hidden: routes(r.hidden), pinned: routes(r.pinned), order, folded, tabBar, disabledModules };
 }
 
-function sanitizeTabBar(raw: unknown): [TabBarRoute, TabBarRoute, TabBarRoute, TabBarRoute] {
+function sanitizeTabBar(raw: unknown): TabBarTuple {
   if (!Array.isArray(raw) || raw.length < 4) return [...DEFAULT_TAB_BAR];
-  const slots = raw.slice(0, 4).map((x, i) => (typeof x === 'string' && TAB_SET.has(x) ? (x as TabBarRoute) : DEFAULT_TAB_BAR[i]));
-  return [slots[0], slots[1], slots[2], slots[3]];
+  if (raw.length === 4) {
+    const legacy = raw.map((x, i) => (typeof x === 'string' && TAB_SET.has(x) ? (x as TabBarRoute) : DEFAULT_TAB_BAR[i]));
+    const fifth = DEFAULT_TAB_BAR.find((r) => !legacy.includes(r)) ?? '/anggaran';
+    return [legacy[0], legacy[1], legacy[2], legacy[3], fifth];
+  }
+  const slots = raw.slice(0, 5).map((x, i) => (typeof x === 'string' && TAB_SET.has(x) ? (x as TabBarRoute) : DEFAULT_TAB_BAR[i]));
+  return [slots[0], slots[1], slots[2], slots[3], slots[4]];
 }
 
 /** Urutan item sebuah kelompok setelah penyesuaian pengguna. */
@@ -224,19 +230,19 @@ export function disabledWidgetIds(modules: AppModule[]): Set<string> {
   return out;
 }
 
-/** Empat item tab bawah setelah filter modul & mode (fallback ke default bila slot kosong). */
+/** Lima item tab bawah setelah filter modul & mode (fallback ke default bila slot kosong). */
 export function resolveTabBar(prefs: NavPrefs, mode: UiMode = 'accountant'): NavItem[] {
   const modOff = disabledRoutes(prefs.disabledModules ?? []);
   const simpleOff = mode === 'simple' ? new Set(SIMPLE_HIDDEN) : null;
   const blocked = (r: string) => modOff.has(r) || !!simpleOff?.has(r);
   const byRoute = new Map([...NAV.flatMap((s) => s.items), ...NAV_FOOT].map((i) => [i.to, i] as const));
-  const slots = (prefs.tabBar?.length === 4 ? prefs.tabBar : DEFAULT_TAB_BAR).map((to, i) => {
+  const source = prefs.tabBar?.length === 5 ? prefs.tabBar : DEFAULT_TAB_BAR;
+  return source.map((to, i) => {
     const route = blocked(to) ? DEFAULT_TAB_BAR[i] : to;
     const safe = blocked(route) ? ('/' as TabBarRoute) : route;
     const item = byRoute.get(safe);
-    return item ? { ...item, label: TAB_SHORT_LABEL[safe] ?? item.label } : { to: '/', label: 'Ringkasan', icon: LayoutGrid };
+    return item ? { ...item, label: TAB_SHORT_LABEL[safe] ?? item.label } : { to: '/', label: 'Dasbor', icon: House };
   });
-  return slots;
 }
 
 function find(pathname: string): NavItem | undefined {
@@ -250,7 +256,7 @@ export function navLabel(pathname: string, mode: UiMode = 'accountant'): string 
   return it ? navItemLabel(it, mode) : 'Keuanganku';
 }
 
-/** Nama kelompok navigasi untuk halaman aktif (mis. "Keuangan") */
+/** Nama kelompok navigasi untuk halaman aktif (mis. "Perencanaan") */
 export function navSection(pathname: string): string {
   const it = find(pathname);
   if (!it) return '';

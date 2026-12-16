@@ -41,7 +41,6 @@ function onMedia(query: string, apply: (matches: boolean) => void) {
 
 export function useThemeSync() {
   const theme = usePrefs((s) => s.theme);
-  const accent = usePrefs((s) => s.accent);
   const density = usePrefs((s) => s.density);
   const reduceMotion = usePrefs((s) => s.reduceMotion);
   const hideAmounts = usePrefs((s) => s.hideAmounts);
@@ -60,7 +59,7 @@ export function useThemeSync() {
         const root = document.documentElement;
         root.dataset.theme = dark ? 'dark' : 'light';
         root.style.colorScheme = dark ? 'dark' : 'light';
-        document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute('content', dark ? '#0B0C0A' : '#F5F5F7'));
+        document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute('content', dark ? '#191918' : '#EFEFEC'));
         if (Capacitor.isNativePlatform()) {
           void SystemBars.setStyle({ style: dark ? SystemBarsStyle.Dark : SystemBarsStyle.Light }).catch(() => {});
           window.__nativeTheme?.setDark?.(dark);
@@ -71,14 +70,14 @@ export function useThemeSync() {
 
   useEffect(() => {
     const r = document.documentElement;
-    r.dataset.accent = accent;
+    delete r.dataset.accent;
     r.dataset.density = density;
     document.body.classList.toggle('privacy', hideAmounts);
     return onMedia('(prefers-reduced-motion: reduce)', (matches) => {
       if (reduceMotion || matches) r.dataset.motion = 'reduce';
       else delete r.dataset.motion;
     });
-  }, [accent, density, reduceMotion, hideAmounts]);
+  }, [density, reduceMotion, hideAmounts]);
 }
 
 const readDark = () => document.documentElement.dataset.theme === 'dark';

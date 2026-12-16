@@ -143,19 +143,19 @@
 }
 .badge-pos {
   background: var(--pos-soft);
-  color: var(--pos);
+  color: var(--pos-ink);
 }
 .badge-neg {
   background: var(--neg-soft);
-  color: var(--neg);
+  color: var(--neg-ink);
 }
 .badge-warn {
   background: var(--warn-soft);
-  color: var(--warn);
+  color: var(--warn-ink);
 }
 .badge-info {
-  background: var(--info-soft);
-  color: var(--info);
+  background: var(--teal-soft);
+  color: var(--teal-ink);
 }
 .badge-accent {
   background: var(--accent-soft);
@@ -394,10 +394,10 @@
 /* ───────── Progres ───────── */
 .progress {
   position: relative;
-  height: 8px;
+  min-height: 7px;
   border-radius: var(--radius-pill);
-  background: var(--fill-2);
-  overflow: hidden;
+  background: var(--surface-3);
+  overflow: visible;
 }
 .progress > span {
   position: absolute;
@@ -407,15 +407,16 @@
   transition: clip-path 800ms var(--ease-out), background-color var(--dur-2);
 }
 .progress.thin {
-  height: 6px;
+  min-height: 6px;
 }
 .progress .marker {
   position: absolute;
-  inset: -2px auto -2px calc(var(--at, 0%) - 1px);
-  width: 2px;
-  border-radius: 2px;
-  background: var(--text-2);
-  opacity: 0.45;
+  inset: -4px auto -4px calc(var(--at, 0%) - 0.75px);
+  width: 1.5px;
+  border-radius: 1px;
+  background: var(--text-3);
+  opacity: 0.65;
+  pointer-events: none;
 }
 
 /* ───────── Tabel ───────── */

@@ -1,50 +1,49 @@
 import { useNavigate } from 'react-router-dom';
-import { Check, ChevronRight } from '../../lib/glyphs';
+import { BookOpen, Check, Flag, Layers, Tag } from '../../lib/glyphs';
 import { useData } from '../../store/data';
-import { usePrefs, useUI } from '../../store/ui';
+import { usePrefs } from '../../store/ui';
 
 export function GettingStartedCard() {
   const navigate = useNavigate();
   const data = useData((s) => s.data);
   const onboardingDismissed = usePrefs((s) => s.onboardingDismissed);
-  const backupDone = usePrefs((s) => s.backupDone);
   const setPrefs = usePrefs((s) => s.set);
-  const openTx = useUI((s) => s.openTx);
 
   const nonOpeningCount = data.transactions.filter((t) => t.type !== 'opening').length;
   const hasOpening = data.transactions.some((t) => t.type === 'opening');
   const activeWallets = data.accounts.filter(
     (a) => !a.archived && (a.subtype === 'cash' || a.subtype === 'bank' || a.subtype === 'ewallet' || a.subtype === 'credit_card'),
   ).length;
+  const firstName = data.profile.name?.trim().split(/\s+/)[0];
 
   const steps = [
     {
-      id: 'wallet',
-      title: 'Tambahkan dompet atau saldo awal',
-      hint: 'Catat rekening bank, kas tunai, atau dompet digital Anda',
+      id: 'account',
+      title: 'Tambah akun atau saldo awal',
+      icon: Layers,
       done: activeWallets > 1 || hasOpening,
       run: () => navigate('/dompet'),
     },
     {
-      id: 'tx',
-      title: 'Catat transaksi pertama',
-      hint: 'Pengeluaran harian, pemasukan, atau transfer antardompet',
+      id: 'categories',
+      title: 'Sesuaikan kategori',
+      icon: Tag,
       done: nonOpeningCount > 0,
-      run: () => openTx({ type: 'expense' }),
+      run: () => navigate('/akun'),
     },
     {
-      id: 'budget',
-      title: 'Atur anggaran bulanan',
-      hint: 'Tetapkan batas pengeluaran per kategori agar arus kas terkendali',
-      done: data.budgets.length > 0,
+      id: 'goal',
+      title: 'Buat target tabungan',
+      icon: Flag,
+      done: data.goals.length > 0,
       run: () => navigate('/anggaran'),
     },
     {
-      id: 'profile',
-      title: 'Lengkapi profil atau cadangkan data',
-      hint: 'Isi nama buku di Pengaturan atau unduh berkas cadangan JSON',
-      done: Boolean(data.profile.name?.trim()) || backupDone,
-      run: () => navigate('/pengaturan/profil'),
+      id: 'budget',
+      title: 'Buat anggaran bulanan',
+      icon: BookOpen,
+      done: data.budgets.length > 0,
+      run: () => navigate('/anggaran'),
     },
   ];
 
@@ -52,15 +51,14 @@ export function GettingStartedCard() {
   if (onboardingDismissed || nonOpeningCount >= 3 || completedCount >= steps.length) return null;
 
   return (
-    <section className="card gs-card no-print" aria-label="Panduan memulai">
+    <section className="card gs-card no-print" aria-label="Mulai cepat">
       <div className="gs-head">
-        <div>
-          <h2 className="gs-title">Mulai di sini</h2>
-          <p className="gs-sub">{completedCount} dari {steps.length} langkah selesai</p>
+        <div className="gs-head-inline">
+          <h2 className="gs-title">Mulai cepat</h2>
+          <span className="gs-sub">
+            {firstName ? `${firstName}, mari lengkapi pengaturan akun Anda` : 'Mari lengkapi pengaturan akun Anda'}
+          </span>
         </div>
-        <button type="button" className="gs-dismiss" onClick={() => setPrefs({ onboardingDismissed: true })}>
-          Sembunyikan panduan
-        </button>
       </div>
 
       <div className="gs-track" aria-hidden>
@@ -70,21 +68,27 @@ export function GettingStartedCard() {
       </div>
 
       <ul className="gs-list">
-        {steps.map((s) => (
-          <li key={s.id}>
-            <button type="button" className={`gs-row${s.done ? ' done' : ''}`} onClick={s.run}>
-              <span className="gs-check" aria-hidden>
-                {s.done && <Check />}
-              </span>
-              <span className="gs-text">
+        {steps.map((s) => {
+          const Icon = s.icon;
+          return (
+            <li key={s.id}>
+              <button type="button" className={`gs-row${s.done ? ' done' : ''}`} onClick={s.run}>
+                <span className="gs-step-ico" aria-hidden>
+                  <Icon />
+                </span>
                 <span className="gs-row-title">{s.title}</span>
-                <span className="gs-row-hint">{s.hint}</span>
-              </span>
-              <ChevronRight className="gs-chev" aria-hidden />
-            </button>
-          </li>
-        ))}
+                <span className={`gs-check${s.done ? ' done' : ''}`} aria-hidden>
+                  {s.done && <Check />}
+                </span>
+              </button>
+            </li>
+          );
+        })}
       </ul>
+
+      <button type="button" className="gs-dismiss" onClick={() => setPrefs({ onboardingDismissed: true })}>
+        Sembunyikan panel ini
+      </button>
     </section>
   );
 }

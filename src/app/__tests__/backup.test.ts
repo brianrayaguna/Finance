@@ -14,7 +14,7 @@ import {
 describe('backup & restore seam', () => {
   it('serializes v3 envelope and round-trips through parseBackupText while filtering non-backup prefs', () => {
     const book = emptyData();
-    const prefs = { ...usePrefs.getState(), theme: 'dark' as const, accent: 'ocean' as const, hideAmounts: true, saveFolders: { backup: { uri: 'content://x', label: 'X' } } };
+    const prefs = { ...usePrefs.getState(), theme: 'dark' as const, density: 'compact' as const, hideAmounts: true, saveFolders: { backup: { uri: 'content://x', label: 'X' } } };
     const payload = buildBackupPayload(book, prefs, '2026-06-01T00:00:00.000Z');
     expect(payload.version).toBe(BACKUP_SCHEMA_VERSION);
     expect(payload.prefs.theme).toBe('dark');
@@ -25,7 +25,7 @@ describe('backup & restore seam', () => {
     expect(parsed.summary.accountCount).toBe(book.accounts.length);
     expect(parsed.summary.hasPrefs).toBe(true);
     expect(parsed.prefs.theme).toBe('dark');
-    expect(parsed.prefs.accent).toBe('ocean');
+    expect(parsed.prefs.density).toBe('compact');
     expect(parsed.prefs.saveFolders).toBeUndefined();
   });
 

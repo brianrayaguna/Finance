@@ -100,10 +100,10 @@ export type PresetId = 'lengkap' | 'sederhana' | 'akuntan';
 
 export const PRESETS: Record<PresetId, { name: string; desc: string; order: WidgetId[]; sizes?: Partial<Record<WidgetId, WidgetSize>>; kpi: KpiMetric[] }> = {
   lengkap: {
-    name: 'Ringkas (Copilot)',
-    desc: 'Pengeluaran bulan ini, kekayaan bersih, transaksi terbaru, kategori teratas, arus kas, dan tagihan',
-    order: ['kpi', 'hero', 'recent', 'topcats', 'flow', 'upcoming'],
-    sizes: { recent: 'm', topcats: 'm', flow: 'l', upcoming: 's' },
+    name: 'Monarch',
+    desc: 'Anggaran, tren pengeluaran, kekayaan bersih, transaksi terbaru, target, dan jatuh tempo',
+    order: ['budgets', 'kpi', 'hero', 'recent', 'goals', 'upcoming'],
+    sizes: { budgets: 'm', kpi: 'm', hero: 'm', recent: 'm', goals: 'm', upcoming: 'm' },
     kpi: DEFAULT_KPI,
   },
   sederhana: {
@@ -137,6 +137,7 @@ export function sizeOf(l: DashLayout, id: WidgetId): WidgetSize {
 const LEGACY_DEFAULT_ORDER = ['hero', 'kpi', 'cashflow', 'composition', 'recent', 'wallets', 'budgets', 'debts', 'health'];
 const LEGACY_V2_ORDER = ['hero', 'kpi', 'flow', 'health', 'recent', 'finance', 'stock'];
 const LEGACY_V3_ORDER = ['hero', 'kpi', 'flow', 'health', 'recent', 'finance'];
+const LEGACY_V4_ORDER = ['kpi', 'hero', 'recent', 'topcats', 'flow', 'upcoming'];
 
 function sameDefaultKpi(kpi: unknown): boolean {
   return !Array.isArray(kpi) || (kpi.length === DEFAULT_KPI.length && kpi.every((k, i) => k === DEFAULT_KPI[i]));
@@ -152,6 +153,17 @@ function isLegacyDefault(r: Partial<DashLayout>): boolean {
     return true;
   }
   const sizes = r.sizes ?? {};
+  if (
+    r.order.length === LEGACY_V4_ORDER.length &&
+    r.order.every((id, i) => id === LEGACY_V4_ORDER[i]) &&
+    Object.keys(sizes).length === 4 &&
+    sizes.recent === 'm' &&
+    sizes.topcats === 'm' &&
+    sizes.flow === 'l' &&
+    sizes.upcoming === 's'
+  ) {
+    return true;
+  }
   if (
     r.order.length === LEGACY_V3_ORDER.length &&
     r.order.every((id, i) => id === LEGACY_V3_ORDER[i]) &&

@@ -1,17 +1,39 @@
 /* Gaya halaman Kalender: dimuat bersama halaman yang di-lazy-load. */
 @layer pages {
 
-/* ═══════════ Calendar ═══════════ */
-/* Sakelar Daftar|Kalender dan Bulan|Tahun: dua kolom sama lebar, tiap pilihan sama lebar. */
-.cal-controls {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3);
-  width: min(420px, 100%);
+/* ═══════════ Calendar (Monarch) ═══════════ */
+.cal-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
 }
-@container page (width < 520px) {
-  .cal-controls .seg-item {
-    padding: 0 var(--space-2);
+.cal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-4);
+  min-height: 60px;
+  margin-bottom: -6px;
+}
+.cal-header-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-left: auto;
+}
+@media (width < 600px) {
+  .cal-header {
+    min-height: 0;
+    margin-bottom: 0;
+  }
+  .cal-header > .page-title {
+    display: none;
+  }
+  .cal-header-tools {
+    width: 100%;
+    justify-content: flex-end;
   }
 }
 /* Judul periode + panah: di atas kartu kalender, menggantikan tombol "Hari ini". */

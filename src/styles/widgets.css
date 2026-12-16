@@ -220,12 +220,17 @@
   gap: var(--space-3);
   min-width: 0;
 }
-.tx-sheet-head-left,
-.tx-sheet-head-right {
+.tx-sheet-head-left {
   display: flex;
   align-items: center;
   gap: var(--space-2);
   min-width: 0;
+}
+.tx-sheet-head-right {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: none;
 }
 .tx-type-trigger {
   display: inline-flex;
@@ -799,9 +804,9 @@
   margin-right: -4px;
 }
 
-/* ───────── Command palette ───────── */
+/* ───────── Pencarian global Monarch (Command palette) ───────── */
 .palette-dialog {
-  padding: max(12vh, calc(var(--safe-top) + 16px)) 16px calc(16px + var(--safe-bottom));
+  padding: max(11vh, calc(var(--safe-top) + 16px)) 16px calc(16px + var(--safe-bottom));
 }
 .palette-dialog[open] {
   display: flex;
@@ -810,15 +815,15 @@
 }
 .palette {
   position: relative;
-  width: min(640px, 100%);
-  border-radius: var(--radius-lg);
+  width: min(560px, 100%);
+  border-radius: var(--radius-md);
   background: var(--popover);
   box-shadow: var(--shadow-lg);
   overflow: hidden;
 }
 .palette-input {
-  gap: var(--space-5);
-  min-height: 58px;
+  gap: var(--space-4);
+  min-height: 56px;
   padding: 0 18px;
   border-bottom: 1px solid var(--line);
 }
@@ -829,19 +834,19 @@
   flex: 1;
   border: 0;
   background: transparent;
-  font-size: 1.0625rem;
-  letter-spacing: -0.015em;
+  font-size: 1rem;
+  letter-spacing: -0.012em;
 }
 .palette-input input::placeholder {
   color: var(--text-4);
 }
 .palette-list {
-  max-height: min(460px, 56vh);
+  max-height: min(440px, 56vh);
   overflow-y: auto;
   padding: var(--space-2);
 }
 .palette-item {
-  gap: var(--space-5);
+  gap: var(--space-4);
   width: 100%;
   min-height: 44px;
   padding: var(--space-2) var(--space-4);
@@ -858,7 +863,7 @@
   padding-left: var(--space-4);
 }
 .palette-item.active {
-  background: var(--fill-2);
+  background: var(--nav-active);
 }
 .palette-foot {
   gap: var(--space-6);

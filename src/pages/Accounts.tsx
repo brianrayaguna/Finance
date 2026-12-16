@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Search, Lock, Archive, ChevronRight } from '../lib/glyphs';
+import { Plus, Search, Lock, Archive, ChevronRight, Info } from '../lib/glyphs';
 import { useBooks, useToday } from '../hooks/useApp';
 import { usePrefs } from '../store/ui';
 import { isWallet, SUBTYPE_META, TYPE_LABEL, TYPE_ORDER, normalSide } from '../accounting/coa';
@@ -126,6 +126,13 @@ export default function Accounts() {
           )
         }
       />
+
+      {activeTab === 'categories' && (
+        <div className="cat-info-banner" role="note">
+          <Info aria-hidden />
+          <span>Perubahan pada kategori diterapkan di seluruh transaksi, anggaran, dan laporan Anda.</span>
+        </div>
+      )}
 
       <div className="acc-toolbar">
         <div className="acc-search">

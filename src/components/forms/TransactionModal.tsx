@@ -418,7 +418,7 @@ function TransactionModal({ open, onClose, editing, defaults }: ModalProps) {
         ) : (
           <span className="tx-type-static">{TX_META[type].label}</span>
         )}
-        {editing && <span className="tx-ref-chip">{editing.ref}</span>}
+        {editing && uiMode !== 'simple' && <span className="tx-ref-chip truncate">{editing.ref}</span>}
       </div>
 
       <div className="tx-sheet-head-right">
@@ -427,7 +427,7 @@ function TransactionModal({ open, onClose, editing, defaults }: ModalProps) {
         )}
         {!lockedEdit && (
           <Button variant="primary" size="sm" onClick={() => submitRef.run('close')}>
-            {editing ? 'Simpan' : 'Catat'}
+            {editing ? 'Simpan' : 'Tambah transaksi'}
           </Button>
         )}
       </div>
@@ -479,11 +479,11 @@ function TransactionModal({ open, onClose, editing, defaults }: ModalProps) {
     <Modal
       open={open}
       onClose={onClose}
-      ariaLabel={editing ? `Ubah ${TX_META[editing.type].label}` : 'Catat transaksi'}
+      ariaLabel={editing ? `Ubah ${TX_META[editing.type].label}` : 'Tambah transaksi'}
       customHeader={sheetHeader}
       footer={sheetFooter}
       size="md"
-      variant="drawer"
+      variant={editing ? 'drawer' : 'modal'}
       className="tx-sheet"
       bodyClassName="tx-sheet-body"
       initialFocus={editing ? '[data-field]' : 'input[data-field]'}

@@ -107,9 +107,9 @@ export function CashflowChart({
             <GlassTooltip
               {...(p as object)}
               rows={[
-                { key: 'income', label: 'Pendapatan', color: 'var(--chart-inc)' },
-                { key: 'expense', label: 'Beban', color: 'var(--chart-exp)' },
-                ...(showNet ? [{ key: 'net', label: 'Laba bersih', color: 'var(--chart-net)' }] : []),
+                { key: 'income', label: 'Pemasukan', color: 'var(--chart-inc)' },
+                { key: 'expense', label: 'Pengeluaran', color: 'var(--chart-exp)' },
+                ...(showNet ? [{ key: 'net', label: 'Arus kas bersih', color: 'var(--chart-net)' }] : []),
               ]}
             />
           )}
@@ -168,6 +168,7 @@ export function TrendArea({
   height = 120,
   color = 'var(--chart-nw)',
   showAxis,
+  showYAxis,
   label = 'Nilai',
   inverse,
 }: {
@@ -176,6 +177,7 @@ export function TrendArea({
   height?: number;
   color?: string;
   showAxis?: boolean;
+  showYAxis?: boolean;
   label?: string;
   /** Untuk grafik di atas latar gelap/berwarna (kartu utama) */
   inverse?: boolean;
@@ -186,17 +188,41 @@ export function TrendArea({
   const min = Math.min(...values);
   const max = Math.max(...values);
   const pad = (max - min) * 0.15 || Math.abs(max) * 0.1 || 1;
+  const ticks = showYAxis ? niceTicks(min, max) : undefined;
   return (
     <ResponsiveContainer width="100%" height={height}>
-      <AreaChart data={data} margin={{ top: 6, right: 0, left: 0, bottom: 0 }}>
+      <AreaChart data={data} margin={{ top: 8, right: 8, left: showYAxis ? 0 : 0, bottom: 0 }}>
         <defs>
           <linearGradient id={`ta-${id}`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor={color} stopOpacity={inverse ? 0.26 : 0.3} />
+            <stop offset="0" stopColor={color} stopOpacity={inverse ? 0.24 : 0.24} />
             <stop offset="1" stopColor={color} stopOpacity={0} />
           </linearGradient>
         </defs>
-        {showAxis && <XAxis dataKey="label" tick={inverse ? axisTickInverse : axisTick} tickLine={false} axisLine={false} dy={2} padding={{ left: 22, right: 22 }} interval="preserveStartEnd" />}
-        <YAxis hide domain={max === min ? [min - 1, min + 5] : [min - pad, max + pad]} />
+        {showYAxis && <CartesianGrid vertical={false} stroke="var(--line)" strokeDasharray="0" />}
+        {showAxis && (
+          <XAxis
+            dataKey="label"
+            tick={inverse ? axisTickInverse : axisTick}
+            tickLine={false}
+            axisLine={false}
+            dy={4}
+            padding={{ left: 10, right: 10 }}
+            interval="preserveStartEnd"
+          />
+        )}
+        {showYAxis && ticks ? (
+          <YAxis
+            tick={axisTick}
+            tickLine={false}
+            axisLine={false}
+            width={52}
+            ticks={ticks}
+            domain={[ticks[0], ticks[ticks.length - 1]]}
+            tickFormatter={(v: number) => (v < 0 ? '−' : '') + compactNumber(Math.abs(v))}
+          />
+        ) : (
+          <YAxis hide domain={max === min ? [min - 1, min + 5] : [min - pad, max + pad]} />
+        )}
         <Tooltip
           cursor={{ stroke: inverse ? 'rgba(245, 247, 242, 0.35)' : 'var(--line-strong)', strokeWidth: 1, strokeDasharray: '3 3' }}
           content={(p) => <GlassTooltip {...(p as object)} rows={[{ key: dataKey, label, color: inverse ? 'var(--chart-nw)' : color }]} />}
@@ -208,10 +234,118 @@ export function TrendArea({
           strokeWidth={2.2}
           fill={`url(#ta-${id})`}
           isAnimationActive={!reduced}
-          animationDuration={1000}
+          animationDuration={900}
           activeDot={{ r: 4.5, strokeWidth: 2, stroke: inverse ? 'var(--brand-ink)' : 'var(--surface)', fill: color }}
         />
       </AreaChart>
+    </ResponsiveContainer>
+  );
+}
+
+export function SpendingComparisonChart({
+  data,
+  height = 205,
+  currentLabel = 'Bulan ini',
+  prevLabel = 'Bulan lalu',
+  endLabel,
+}: {
+  data: { label: string; full: string; current?: number; prev: number }[];
+  height?: number;
+  currentLabel?: string;
+  prevLabel?: string;
+  endLabel?: string;
+}) {
+  const id = useId().replace(/:/g, '');
+  const reduced = useLessMotion();
+  const vals = data.flatMap((d) => (d.current !== undefined ? [d.current, d.prev] : [d.prev]));
+  const max = Math.max(0, ...vals);
+  const ticks = niceTicks(0, max || 100_000);
+  const lastCurIdx = data.reduce((acc, d, i) => (d.current !== undefined ? i : acc), -1);
+
+  return (
+    <ResponsiveContainer width="100%" height={height}>
+      <ComposedChart data={data} margin={{ top: 10, right: 16, left: 0, bottom: 0 }}>
+        <defs>
+          <linearGradient id={`sc-${id}`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="var(--chart-spend)" stopOpacity={0.38} />
+            <stop offset="1" stopColor="var(--chart-spend)" stopOpacity={0.02} />
+          </linearGradient>
+        </defs>
+        <CartesianGrid vertical={false} stroke="var(--line)" strokeDasharray="0" />
+        <XAxis
+          dataKey="label"
+          tick={axisTick}
+          tickLine={false}
+          axisLine={false}
+          dy={4}
+          interval="preserveStartEnd"
+          minTickGap={22}
+        />
+        <YAxis
+          tick={axisTick}
+          tickLine={false}
+          axisLine={false}
+          width={52}
+          ticks={ticks}
+          domain={[ticks[0], ticks[ticks.length - 1]]}
+          tickFormatter={(v: number) => compactNumber(Math.abs(v))}
+        />
+        <Tooltip
+          cursor={{ stroke: 'var(--line-strong)', strokeWidth: 1, strokeDasharray: '3 3' }}
+          content={(p) => (
+            <GlassTooltip
+              {...(p as object)}
+              rows={[
+                { key: 'current', label: currentLabel, color: 'var(--chart-spend)' },
+                { key: 'prev', label: prevLabel, color: 'var(--chart-prev)' },
+              ]}
+            />
+          )}
+        />
+        <Line
+          type="linear"
+          dataKey="prev"
+          stroke="var(--chart-prev)"
+          strokeWidth={1.8}
+          dot={false}
+          activeDot={{ r: 4, strokeWidth: 2, stroke: 'var(--surface)', fill: 'var(--chart-prev)' }}
+          isAnimationActive={!reduced}
+          animationDuration={800}
+        />
+        <Area
+          type="linear"
+          dataKey="current"
+          stroke="var(--chart-spend)"
+          strokeWidth={2.4}
+          fill={`url(#sc-${id})`}
+          connectNulls={false}
+          isAnimationActive={!reduced}
+          animationDuration={900}
+          dot={(p: { cx?: number; cy?: number; index?: number }) => {
+            if (p.index !== lastCurIdx || p.cx == null || p.cy == null) return <g key={`cur-${p.index}`} />;
+            const nearRight = lastCurIdx >= data.length - 5;
+            return (
+              <g key="cur-end">
+                <circle cx={p.cx} cy={p.cy} r={3.5} fill="var(--surface)" stroke="var(--chart-spend)" strokeWidth={2.2} />
+                {endLabel && (
+                  <text
+                    x={nearRight ? p.cx - 8 : p.cx + 8}
+                    y={p.cy + 4}
+                    textAnchor={nearRight ? 'end' : 'start'}
+                    fill="var(--chart-spend)"
+                    fontSize={11}
+                    fontWeight={700}
+                    fontFamily="var(--font-sans)"
+                  >
+                    {endLabel}
+                  </text>
+                )}
+              </g>
+            );
+          }}
+          activeDot={{ r: 4.5, strokeWidth: 2, stroke: 'var(--surface)', fill: 'var(--chart-spend)' }}
+        />
+      </ComposedChart>
     </ResponsiveContainer>
   );
 }

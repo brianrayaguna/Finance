@@ -6,9 +6,7 @@
     var mode = s.theme || 'system';
     var dark = mode === 'dark' || (mode === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
     var r = document.documentElement;
-    var accents = ['forest', 'ocean', 'plum', 'clay', 'graphite'];
     r.dataset.theme = dark ? 'dark' : 'light';
-    r.dataset.accent = accents.indexOf(s.accent) >= 0 ? s.accent : 'forest';
     if (s.density) r.dataset.density = s.density;
     if (s.reduceMotion) r.dataset.motion = 'reduce';
     // Mode hemat — sama dengan src/lib/perf.ts (RAM ≤ 4 GB atau CPU ≤ 4 inti).

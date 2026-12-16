@@ -13,9 +13,9 @@ import type { AppData, Transaction } from '../../accounting/types';
 import { todayISO } from '../../lib/format';
 
 describe('tata letak dasbor', () => {
-  it('bawaan = tata letak bento seimbang 6 widget', () => {
+  it('bawaan = tata letak Monarch 2 kolom 6 widget', () => {
     const l = defaultLayout();
-    expect(l.order).toEqual(['kpi', 'hero', 'recent', 'topcats', 'flow', 'upcoming']);
+    expect(l.order).toEqual(['budgets', 'kpi', 'hero', 'recent', 'goals', 'upcoming']);
     expect(l.kpi).toEqual(['income', 'expense', 'net', 'cash']);
     expect(sizeOf(l, 'cashflow')).toBe('l');
     expect(sizeOf(l, 'stock')).toBe('m');
@@ -41,11 +41,11 @@ describe('tata letak dasbor', () => {
 
   it('baris selalu penuh: widget terakhir melebar bila berikutnya tidak muat', () => {
     const l = defaultLayout();
-    expect(packSpans(l, 1200)).toEqual([6, 6, 6, 6, 8, 4]);
+    expect(packSpans(l, 1200)).toEqual([6, 6, 6, 6, 6, 6]);
     const gap = { ...l, order: ['cashflow', 'insights', 'wallets'] as WidgetId[] };
     expect(packSpans(gap, 1200)).toEqual([12, 6, 4]);
-    expect(packSpans(l, 700)).toEqual([12, 12, 6, 6, 12, 6]);
-    expect(packSpans(l, 944)).toEqual([6, 6, 6, 6, 8, 4]);
+    expect(packSpans(l, 700)).toEqual([12, 12, 12, 6, 6, 6]);
+    expect(packSpans(l, 944)).toEqual([6, 6, 6, 6, 6, 6]);
     expect(new Set(packSpans(l, 400))).toEqual(new Set([12]));
     for (const w of [400, 700, 900, 1200]) for (const s of packSpans(presetLayout('akuntan'), w)) expect(s).toBeLessThanOrEqual(12);
   });
@@ -94,32 +94,33 @@ describe('navigasi', () => {
   });
 
   it('urutan kustom dan data navigasi rusak', () => {
-    const n = sanitizeNavPrefs({ hidden: ['/x', '/aset', '/aset'], pinned: 'rusak', order: { keuangan: ['/aset', '/dompet', '/jurnal'] }, folded: ['pembukuan', 'aneh'] });
+    const n = sanitizeNavPrefs({ hidden: ['/x', '/aset', '/aset'], pinned: 'rusak', order: { keuangan: ['/aset', '/anggaran', '/jurnal'] }, folded: ['pembukuan', 'aneh'] });
     expect(n.hidden).toEqual(['/aset']);
     expect(n.pinned).toEqual([]);
-    expect(n.order).toEqual({ keuangan: ['/aset', '/dompet'] });
+    expect(n.order).toEqual({ keuangan: ['/aset', '/anggaran'] });
     expect(n.folded).toEqual(['pembukuan']);
-    expect(n.tabBar).toEqual(['/', '/transaksi', '/dompet', '/laporan']);
+    expect(n.tabBar).toEqual(['/', '/dompet', '/transaksi', '/laporan', '/anggaran']);
     expect(n.disabledModules).toEqual([]);
     expect(sanitizeNavPrefs({ folded: ['favorit', 'favorit', 'keuangan'] }).folded).toEqual(['favorit', 'keuangan']);
     const keu = buildNav(n, 'accountant').sections.find((s) => s.id === 'keuangan')!;
-    expect(keu.items[0].to).toBe('/dompet');
+    expect(keu.items[0].to).toBe('/anggaran');
   });
 
-  it('modul dinonaktifkan hilang dari sidebar; tabBar tersanitasi', () => {
-    const prefs = { ...defaultNavPrefs(), disabledModules: ['stock' as const], tabBar: ['/', '/persediaan', '/dompet', '/laporan'] as ["/", "/persediaan", "/dompet", "/laporan"] };
+  it('modul dinonaktifkan hilang dari sidebar; tabBar tersanitasi (termasuk migrasi 4 -> 5 slot)', () => {
+    const prefs = { ...defaultNavPrefs(), disabledModules: ['stock' as const], tabBar: ['/', '/persediaan', '/dompet', '/laporan', '/anggaran'] as ['/', '/persediaan', '/dompet', '/laporan', '/anggaran'] };
     const routes = buildNav(prefs, 'accountant').sections.flatMap((s) => s.items.map((i) => i.to));
     expect(routes).not.toContain('/persediaan');
     const bad = sanitizeNavPrefs({ tabBar: ['/x', '/persediaan', '/dompet', '/laporan'], disabledModules: ['stock', 'aneh'] });
-    expect(bad.tabBar[0]).toBe('/');
-    expect(bad.tabBar[1]).toBe('/persediaan');
+    expect(bad.tabBar).toEqual(['/', '/persediaan', '/dompet', '/laporan', '/transaksi']);
     expect(bad.disabledModules).toEqual(['stock']);
   });
 
-  it('resolveTabBar mengembalikan rute Transaksi utama bukan alias kalender', () => {
+  it('resolveTabBar mengembalikan 5 slot tab Monarch utama bukan alias kalender', () => {
     const tabs = resolveTabBar(defaultNavPrefs());
-    expect(tabs.map((t) => t.to)).toEqual(['/', '/transaksi', '/dompet', '/laporan']);
-    expect(tabs[1].label).toBe('Transaksi');
+    expect(tabs.map((t) => t.to)).toEqual(['/', '/dompet', '/transaksi', '/laporan', '/anggaran']);
+    expect(tabs[0].label).toBe('Dasbor');
+    expect(tabs[1].label).toBe('Akun');
+    expect(tabs[2].label).toBe('Transaksi');
   });
 });
 

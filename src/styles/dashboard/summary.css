@@ -1,18 +1,4 @@
 @layer pages {
-.dash-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3) var(--space-4);
-  margin-bottom: 16px;
-}
-@media (width < 600px) {
-  .dash-bar {
-    display: none;
-  }
-}
-
 .dash-empty {
   display: flex;
   flex-direction: column;
@@ -23,7 +9,7 @@
 }
 .dash-empty-title {
   margin: 0;
-  font-size: 1.25rem;
+  font-size: 1.1875rem;
   font-weight: 650;
   letter-spacing: -0.025em;
   color: var(--text);
@@ -43,126 +29,436 @@
   margin-top: var(--space-4);
 }
 
-.cp-card {
+/* ───────── Kartu Monarch (Anggaran, Pengeluaran, Kekayaan Bersih, Transaksi, Tagihan, Target) ───────── */
+.mn-card {
   display: flex;
   flex-direction: column;
-  padding: 20px 22px 16px;
+  padding: 0;
   overflow: hidden;
   background: var(--surface);
   color: var(--text);
 }
-.cp-head {
+.mn-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-3);
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-4);
+  min-height: 58px;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--line);
 }
-.cp-title {
-  margin: 0;
-  font-size: var(--fs-md);
-  font-weight: 600;
-  letter-spacing: -0.015em;
-  color: var(--text);
-}
-.cp-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  font-size: var(--fs-sm);
-  font-weight: 500;
-  color: var(--text-3);
-  transition: color var(--dur-1) var(--ease);
-}
-.cp-link:hover {
-  color: var(--text);
-}
-.cp-link .fi {
-  font-size: 0.78rem;
-}
-.cp-center {
+.mn-body {
+  padding: 16px 20px 18px;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  text-align: center;
-  gap: 4px;
-  padding: 18px 0 8px;
 }
-.cp-big {
-  font-family: var(--font-num);
-  font-size: clamp(24px, 4.4cqi, 32px);
-  font-weight: 700;
-  letter-spacing: -0.035em;
-  line-height: 1.1;
-  color: var(--text);
-  font-variant-numeric: tabular-nums lining-nums;
+.mn-body.is-list {
+  padding: 4px 0 6px;
 }
-.cp-big.is-neg {
-  color: var(--neg);
-}
-.cp-big-suffix {
-  font-weight: 600;
-}
-.cp-sub {
-  margin: 0;
-  font-size: var(--fs-sm);
-  color: var(--text-3);
-}
-.cp-split {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-5);
-  padding: 16px 0 8px;
-  text-align: center;
-}
-.cp-split-col {
+.mn-head-lead {
+  flex: 1 1 200px;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 4px;
+  gap: 3px;
   min-width: 0;
 }
-.cp-split-lbl {
-  font-size: var(--fs-xs);
+.mn-head-inline {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px var(--space-3);
+  min-width: 0;
+}
+.mn-head-sub {
+  font-size: var(--fs-sm);
   font-weight: 500;
   color: var(--text-3);
 }
-.cp-split-val {
-  font-family: var(--font-num);
-  font-size: clamp(20px, 3.6cqi, 26px);
-  font-weight: 700;
-  letter-spacing: -0.03em;
-  line-height: 1.15;
+.mn-select-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 32px;
+  padding: 0 10px 0 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line-2);
+  background: var(--surface);
+  font-size: var(--fs-sm);
+  font-weight: 500;
   color: var(--text);
-  font-variant-numeric: tabular-nums lining-nums;
+  white-space: nowrap;
+  transition: background var(--dur-1), border-color var(--dur-1);
 }
-.cp-chart {
-  margin: auto -14px 0;
-  padding-top: 8px;
+:root[data-theme='dark'] .mn-select-btn {
+  background: var(--surface-2);
 }
-.cp-ranges {
+.mn-select-btn:hover {
+  background: var(--surface-2);
+  border-color: var(--line-strong);
+}
+:root[data-theme='dark'] .mn-select-btn:hover {
+  background: var(--surface-3);
+}
+.mn-select-chev {
+  font-size: var(--icon-xs);
+  color: var(--text-3);
+}
+
+/* Kekayaan bersih */
+.mn-nw-headline {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px var(--space-3);
+}
+.mn-nw-val {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 6px;
+  margin: 0;
+  font-family: var(--font-num);
+  font-size: 1.0625rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.35;
+  color: var(--text);
+}
+@container (width < 380px) {
+  .mn-nw-val {
+    font-size: 0.96875rem;
+  }
+}
+.mn-nw-val.is-neg {
+  color: var(--neg);
+}
+.mn-nw-suffix {
+  font-weight: 650;
+}
+.mn-nw-delta {
+  font-size: var(--fs-sm);
+  font-weight: 650;
+  white-space: nowrap;
+}
+.mn-nw-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+.mn-nw-meta strong {
+  color: var(--text-2);
+  font-weight: 600;
+}
+.mn-chart {
+  margin: 0 -6px;
+}
+.mn-spend-legend {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  padding-top: 10px;
-}
-.cp-range {
-  min-height: 26px;
-  padding: 0 10px;
-  border-radius: var(--radius-sm);
+  gap: var(--space-7);
+  padding-top: var(--space-3);
   font-size: var(--fs-xs);
-  font-weight: 600;
+  font-weight: 500;
   color: var(--text-3);
-  transition: background-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
 }
-.cp-range:hover {
+.mn-spend-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.mn-lg-prev,
+.mn-lg-cur {
+  display: inline-block;
+  width: 12px;
+  min-height: 2.5px;
+  border-radius: var(--radius-pill);
+}
+.mn-lg-prev {
+  background: var(--chart-prev);
+}
+.mn-lg-cur {
+  background: var(--chart-spend);
+}
+
+/* Kosong seragam ala Monarch */
+.mn-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: var(--space-2);
+  padding: 26px 14px 16px;
+  color: var(--text-3);
+}
+.mn-empty > .fi {
+  font-size: 1.5rem;
+  color: var(--text-4);
+  margin-bottom: var(--space-1);
+}
+.mn-empty strong {
+  font-size: var(--fs-md);
+  font-weight: 650;
   color: var(--text);
+}
+.mn-empty p {
+  margin: 0 0 var(--space-3);
+  max-width: 300px;
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  color: var(--text-3);
+}
+
+/* ───────── Kartu Anggaran Monarch di Dasbor ───────── */
+.mn-budget-list {
+  display: flex;
+  flex-direction: column;
+}
+.mn-budget-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: 100%;
+  padding: 15px 0;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+  transition: opacity var(--dur-1);
+}
+.mn-budget-row:first-child {
+  padding-top: 2px;
+}
+.mn-budget-row:last-child {
+  border-bottom: 0;
+  padding-bottom: 2px;
+}
+.mn-budget-row:hover {
+  opacity: 0.85;
+}
+.mn-budget-top,
+.mn-budget-bot {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px var(--space-3);
+}
+.mn-budget-name {
+  font-size: var(--fs-md);
+  font-weight: 600;
+  color: var(--text);
+}
+.mn-budget-cap {
+  font-size: var(--fs-sm);
+  color: var(--text-3);
+  white-space: nowrap;
+}
+.mn-budget-spent,
+.mn-budget-rem {
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+}
+.mn-budget-spent {
+  color: var(--text-2);
+}
+.mn-budget-spent strong {
+  color: var(--text);
+  font-weight: 650;
+}
+.mn-budget-rem strong {
+  font-weight: 650;
+}
+
+/* ───────── Baris Transaksi 1-Baris Horizontal Monarch di Dasbor ───────── */
+.mn-tx-list {
+  display: flex;
+  flex-direction: column;
+}
+.mn-tx-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1.15fr) minmax(0, 0.9fr) auto auto;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 20px;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+  transition: background var(--dur-1);
+}
+.mn-tx-row:last-child {
+  border-bottom: 0;
+}
+.mn-tx-row:hover {
   background: var(--fill);
 }
-.cp-range.active {
+.mn-tx-name {
+  font-size: var(--fs-sm);
+  font-weight: 550;
   color: var(--text);
-  background: var(--fill-2);
 }
+.mn-tx-cat {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+  min-width: 0;
+}
+.mn-tx-cat-dot {
+  flex: none;
+  width: 8px;
+  min-height: 8px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--c, var(--text-4));
+}
+.mn-tx-amt {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--text);
+  text-align: right;
+  white-space: nowrap;
+}
+.mn-tx-amt.pos {
+  color: var(--pos);
+}
+.mn-tx-chev {
+  font-size: var(--icon-xs);
+  color: var(--text-4);
+}
+@container (width < 410px) {
+  .mn-tx-row {
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+  }
+  .mn-tx-cat {
+    display: none;
+  }
+}
+
+/* ───────── Tagihan Rutin Monarch di Dasbor ───────── */
+.mn-rec-list {
+  display: flex;
+  flex-direction: column;
+}
+.mn-rec-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  width: 100%;
+  min-height: 54px;
+  padding: 10px 20px;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+  transition: background var(--dur-1);
+}
+.mn-rec-row:last-child {
+  border-bottom: 0;
+}
+.mn-rec-row:hover {
+  background: var(--fill);
+}
+.mn-rec-info {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  gap: 1px;
+}
+.mn-rec-title {
+  font-size: var(--fs-md);
+  font-weight: 600;
+  color: var(--text);
+}
+.mn-rec-sub {
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+.mn-rec-end {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+  flex: none;
+  white-space: nowrap;
+}
+.mn-rec-end strong {
+  font-size: var(--fs-sm);
+  font-weight: 650;
+  color: var(--text);
+}
+.mn-rec-due {
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+.mn-rec-due.neg {
+  color: var(--neg);
+  font-weight: 600;
+}
+
+/* ───────── Target Monarch di Dasbor ───────── */
+.mn-goal-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.mn-goal-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: 100%;
+  padding: 4px 0 12px;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+  transition: opacity var(--dur-1);
+}
+.mn-goal-row:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+.mn-goal-row:hover {
+  opacity: 0.85;
+}
+.mn-goal-top {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+.mn-goal-meta {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  gap: 2px;
+}
+.mn-goal-kicker {
+  font-size: 0.6875rem;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+.mn-goal-nums {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.mn-goal-val {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text);
+}
+.mn-goal-cap {
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
 .hero-chart-empty {
   display: flex;
   align-items: center;
@@ -184,13 +480,13 @@
   display: flex;
   flex-direction: column;
   padding: 18px 20px 16px;
-  min-height: 132px;
+  min-height: 128px;
 }
 .kpi-value {
-  margin-top: var(--space-4);
+  margin-top: var(--space-3);
   font-family: var(--font-num);
-  font-size: 1.5625rem;
-  font-weight: 600;
+  font-size: 1.5rem;
+  font-weight: 700;
   letter-spacing: -0.025em;
   line-height: 1.15;
   font-variant-numeric: tabular-nums lining-nums;
@@ -235,15 +531,6 @@
 .cat-leg.dim {
   opacity: 0.4;
 }
-.budget-mini {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-.budget-mini-amt {
-  flex: none;
-  white-space: nowrap;
-}
 .dp-split {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -255,14 +542,14 @@
   flex-direction: column;
   gap: var(--space-2);
   padding: var(--space-5) var(--space-6);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius);
   background: var(--surface-2);
-  box-shadow: inset 0 0 0 1px var(--line);
+  border: 1px solid var(--line);
 }
 .dp-val {
   font-family: var(--font-num);
   font-size: 1.125rem;
-  font-weight: 600;
+  font-weight: 650;
   letter-spacing: -0.018em;
 }
 @container page (width < 340px) {
@@ -293,7 +580,7 @@
 }
 .h-dot {
   width: 9px;
-  height: 9px;
+  aspect-ratio: 1;
   border-radius: 50%;
   flex: none;
   background: var(--text-4);
@@ -332,6 +619,8 @@
   font-size: var(--fs-sm);
   color: var(--text-3);
 }
+
+/* ───────── Baris Transaksi (dipakai di halaman Transaksi & laci) ───────── */
 .tx-row {
   position: relative;
   display: flex;
@@ -346,7 +635,7 @@
   content: '';
   position: absolute;
   inset: 0 16px auto 64px;
-  height: 1px;
+  min-height: 1px;
   background: var(--line);
 }
 .tx-list .tx-row + .tx-row::before {
@@ -359,10 +648,10 @@
 }
 .tx-row.selected,
 .tx-row.focused {
-  background: var(--accent-softer);
+  background: var(--teal-soft);
 }
 .tx-row.focused {
-  box-shadow: inset 3px 0 0 var(--focus-border);
+  box-shadow: inset 3px 0 0 var(--teal);
 }
 .tx-check {
   display: flex;
@@ -394,7 +683,7 @@
 }
 .tx-amt .num {
   font-size: var(--fs-md);
-  font-weight: 700;
+  font-weight: 650;
 }
 .tx-time {
   font-size: var(--fs-xs);
@@ -402,13 +691,13 @@
   font-variant-numeric: tabular-nums;
 }
 .compact-list .tx-row {
-  padding: var(--space-3);
+  padding: var(--space-3) var(--space-2);
   margin: 0 -8px;
   border-radius: var(--radius);
-  min-height: 54px;
+  min-height: 48px;
 }
 .compact-list .tx-row + .tx-row::before {
-  left: 56px;
+  left: 52px;
   right: 8px;
 }
 .compact-list .tx-row:hover::before,
@@ -454,7 +743,7 @@
   align-items: center;
   border-radius: var(--radius);
   background: var(--surface-2);
-  box-shadow: inset 0 0 0 1px var(--line);
+  border: 1px solid var(--line);
 }
 .recon-row {
   justify-content: space-between;
@@ -473,10 +762,10 @@
 }
 .recon-diff.up {
   background: var(--pos-soft);
-  color: var(--pos);
+  color: var(--pos-ink);
 }
 .recon-diff.down {
   background: var(--neg-soft);
-  color: var(--neg);
+  color: var(--neg-ink);
 }
 }

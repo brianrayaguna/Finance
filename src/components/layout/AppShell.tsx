@@ -1,7 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, m as motion } from 'framer-motion';
-import { Plus } from '../../lib/glyphs';
 import { Sidebar } from './Sidebar';
 import { Topbar } from './Topbar';
 import { usePrefs, useUI } from '../../store/ui';
@@ -19,12 +18,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const windowClass = useWindowClass();
   const drawerOpen = windowClass !== 'expanded' && mobileNav;
   const rail = sidebarRail(windowClass, collapsedPref, mobileNav);
-  const { pathname, search, hash } = useLocation();
-  const isSplitRoute =
-    (pathname === '/transaksi' && !search.includes('tampil=kalender')) ||
-    pathname === '/dompet' ||
-    pathname === '/anggaran' ||
-    pathname === '/hutang-piutang';
+  const { pathname, hash } = useLocation();
   const nav = useNavigate();
   useGlobalHotkeys();
 
@@ -55,7 +49,6 @@ export function AppShell({ children }: { children: ReactNode }) {
     return () => cancelAnimationFrame(raf);
   }, [drawerOpen]);
 
-  // Halaman pembuka pilihan pengguna — hanya sekali per sesi, saat aplikasi dibuka di Ringkasan.
   useEffect(() => {
     let landed = false;
     try {
@@ -102,7 +95,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           />
         )}
       </AnimatePresence>
-      <div className={`main${isSplitRoute ? ' is-split-page' : ''}`} inert={drawerOpen ? true : undefined}>
+      <div className="main" inert={drawerOpen ? true : undefined}>
         <Topbar />
         <main id="main-content" tabIndex={-1} className="page">{children}</main>
       </div>
@@ -115,23 +108,18 @@ function TabBar({ inert }: { inert?: boolean }) {
   const nav = usePrefs((s) => s.nav);
   const mode = usePrefs((s) => s.mode);
   const tabs = resolveTabBar(nav, mode);
-  const renderTab = (t: (typeof tabs)[number], i: number) => (
-    <NavLink key={`t${i}-${t.to}`} to={t.to} end={t.to === '/'} className="tab">
-      {({ isActive }) => (
-        <>
-          <span className="tab-ico" aria-hidden><t.icon solid={isActive} /></span>
-          <span className="tab-label">{t.label}</span>
-        </>
-      )}
-    </NavLink>
-  );
   return (
-    <nav className="tabbar no-print" aria-label="Menu bawah" inert={inert ? true : undefined}>
-      {tabs.slice(0, 2).map(renderTab)}
-      <button type="button" className="tab tab-add" onClick={() => useUI.getState().openTx()} aria-label="Catat transaksi">
-        <span className="tab-fab" aria-hidden><Plus /></span>
-      </button>
-      {tabs.slice(2, 4).map((t, i) => renderTab(t, i + 2))}
+    <nav className="tabbar no-print" aria-label="Navigasi bawah" inert={inert ? true : undefined}>
+      {tabs.map((t, i) => (
+        <NavLink key={`t${i}-${t.to}`} to={t.to} end={t.to === '/'} className="tab">
+          {({ isActive }) => (
+            <>
+              <span className="tab-ico" aria-hidden><t.icon solid={isActive} /></span>
+              <span className="tab-label">{t.label}</span>
+            </>
+          )}
+        </NavLink>
+      ))}
     </nav>
   );
 }

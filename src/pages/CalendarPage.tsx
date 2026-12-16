@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, m as motion } from 'framer-motion';
 import { useTransformFrom } from '../lib/motion';
-import { ChevronLeft, ChevronRight, Plus, CalendarMonth, CalendarYear, Inbox } from '../lib/glyphs';
+import { ChevronLeft, ChevronRight, Plus, CalendarMonth, CalendarYear, Inbox, List } from '../lib/glyphs';
 import { useBooks, useToday } from '../hooks/useApp';
 import { usePrefs, useUI } from '../store/ui';
 import { debtInfos } from '../accounting/reports';
@@ -19,12 +19,10 @@ import {
   compactNumber,
 } from '../lib/format';
 import { isImeComposing, isTypingTarget, layerCount } from '../lib/layers';
-import { PageHeader } from '../components/layout/Page';
 import { Badge, Button, EmptyState, IconTile, Money, SummaryStrip } from '../components/ui/primitives';
 import { Segmented } from '../components/ui/Segmented';
 import { isWeekend, monthMatrix, weekDays } from '../lib/week';
 import { TxRow } from '../components/tx/TxRow';
-import { TxViewSwitch } from '../components/tx/TxViewSwitch';
 import { txFlow } from '../components/tx/txDisplay';
 import '../styles/pages/calendar.css';
 
@@ -52,6 +50,7 @@ export default function CalendarPage() {
   const editTx = useUI((s) => s.editTx);
   const weekStart = usePrefs((s) => s.weekStart);
   const [params, setParams] = useSearchParams();
+  const nav = useNavigate();
   // ?tanggal=YYYY-MM-DD membuka kalender pada hari tersebut (mis. dari peta panas di dasbor)
   const initial = /^\d{4}-\d{2}-\d{2}$/.test(params.get('tanggal') ?? '') ? params.get('tanggal')! : today;
   const [view, setView] = useState<'month' | 'year'>('month');
@@ -159,28 +158,28 @@ export default function CalendarPage() {
   const m = parseISO(month);
 
   return (
-    <div>
-      <PageHeader
-        title="Transaksi"
-        meta={view === 'month' ? `${monthStats.active} hari dengan transaksi` : 'Intensitas pengeluaran harian'}
-        subtitle={view === 'month' ? `${monthStats.active} hari dengan transaksi bulan ini` : 'Intensitas pengeluaran harian sepanjang tahun'}
-        toolbar={
-          <div className="cal-controls">
-            <TxViewSwitch value="kalender" block />
-            <Segmented
-              size="sm"
-              block
-              value={view}
-              onChange={setView}
-              ariaLabel="Rentang kalender"
-              options={[
-                { value: 'month', label: 'Bulan', icon: CalendarMonth },
-                { value: 'year', label: 'Tahun', icon: CalendarYear },
-              ]}
-            />
-          </div>
-        }
-      />
+    <div className="cal-page">
+      <header className="cal-header">
+        <h1 className="page-title">Kalender transaksi</h1>
+        <div className="cal-header-tools">
+          <Button size="sm" icon={List} onClick={() => nav('/transaksi')}>
+            Daftar
+          </Button>
+          <Segmented
+            size="sm"
+            value={view}
+            onChange={setView}
+            ariaLabel="Rentang kalender"
+            options={[
+              { value: 'month', label: 'Bulan', icon: CalendarMonth },
+              { value: 'year', label: 'Tahun', icon: CalendarYear },
+            ]}
+          />
+          <Button size="sm" variant="primary" icon={Plus} onClick={() => openTx({ date: sel })}>
+            Tambah transaksi
+          </Button>
+        </div>
+      </header>
 
       {/* Periode yang tampil + panah sebelumnya/berikutnya (tombol T untuk kembali ke hari ini). */}
       <div className="cal-period">

@@ -55,10 +55,10 @@ body {
 }
 
 ::selection {
-  background: color-mix(in srgb, var(--accent) 45%, transparent);
+  background: var(--accent-soft);
 }
 :root[data-theme='dark'] ::selection {
-  background: color-mix(in srgb, var(--accent-ink) 30%, transparent);
+  background: var(--accent-soft);
 }
 
 h1,
@@ -168,8 +168,12 @@ textarea:focus-visible {
 }
 
 .num {
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: tabular-nums lining-nums;
   letter-spacing: -0.012em;
+}
+
+.teal {
+  color: var(--teal);
 }
 
 .muted {

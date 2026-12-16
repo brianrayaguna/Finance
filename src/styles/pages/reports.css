@@ -1,4 +1,319 @@
 @layer pages {
+/* ═══════════ Halaman Laporan & Arus Kas (Monarch Cash Flow & Reports) ═══════════ */
+.reports-page {
+  container: rep / inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.rep-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-5);
+  min-height: 60px;
+  margin-bottom: -6px;
+}
+
+.rep-header-left {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-6);
+  min-width: 0;
+}
+
+.rep-header-right {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-left: auto;
+}
+
+.rep-header-right .period-trigger {
+  min-width: 0;
+  min-height: calc(var(--ctl-h) - 6px);
+  padding: 0 10px 0 11px;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  border-radius: var(--radius-sm);
+}
+
+.rep-more-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+  padding: 0 10px;
+  border-radius: var(--radius-sm);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  color: var(--text-3);
+  transition: background-color var(--dur-1), color var(--dur-1);
+}
+
+.rep-more-btn:hover {
+  background: var(--nav-hover);
+  color: var(--text);
+}
+
+.rep-more-btn.active {
+  background: var(--nav-active);
+  color: var(--accent-ink);
+  font-weight: 650;
+}
+
+.rep-more-btn .fi {
+  font-size: var(--icon-xs);
+}
+
+/* Arus Kas Visual Monarch */
+.cf-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.cf-chart-card {
+  background: var(--surface);
+}
+
+.cf-chart-body {
+  padding-top: 14px;
+}
+
+.cf-cadence {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.cf-cad-btn {
+  min-height: 30px;
+  padding: 0 11px;
+  border-radius: var(--radius-sm);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--text-3);
+  transition: background-color var(--dur-1), color var(--dur-1);
+}
+
+.cf-cad-btn:hover {
+  color: var(--text);
+}
+
+.cf-cad-btn.active {
+  background: var(--nav-active);
+  color: var(--text);
+}
+
+.cf-period-bar {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-top: 2px;
+}
+
+.cf-period-title {
+  margin: 0;
+  font-size: 1.1875rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+
+.cf-tx-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--teal);
+}
+
+.cf-tx-link:hover {
+  color: var(--teal-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* 4 Kartu KPI Tengah ala Monarch Cash Flow */
+.cf-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-6);
+}
+
+@container rep (width < 780px) {
+  .cf-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.cf-kpi {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 6px;
+  padding: 22px 16px;
+  background: var(--surface);
+}
+
+.cf-kpi-val {
+  font-family: var(--font-num);
+  font-size: 1.375rem;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  color: var(--text);
+}
+
+.cf-kpi-val.pos {
+  color: var(--pos);
+}
+
+.cf-kpi-val.neg {
+  color: var(--neg);
+}
+
+.cf-kpi-lbl {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+
+/* Kartu Rincian Kategori Batang Horizontal ala Monarch */
+.cf-cat-card {
+  background: var(--surface);
+}
+
+.cf-cat-total {
+  font-size: var(--fs-md);
+  font-weight: 700;
+  color: var(--text);
+}
+
+.cf-cat-total.pos {
+  color: var(--pos);
+}
+
+.cf-bar-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 16px 18px;
+}
+
+.cf-bar-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  text-align: left;
+  transition: filter var(--dur-1);
+}
+
+.cf-bar-row:hover {
+  filter: brightness(0.97);
+}
+
+:root[data-theme='dark'] .cf-bar-row:hover {
+  filter: brightness(1.1);
+}
+
+.cf-bar-fill {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  min-height: 100%;
+  max-height: 100%;
+  pointer-events: none;
+}
+
+.cf-cat-card.is-inc .cf-bar-fill rect {
+  fill: var(--pos-soft);
+}
+
+.cf-cat-card.is-exp .cf-bar-fill rect {
+  fill: var(--neg-soft);
+}
+
+:root[data-theme='dark'] .cf-cat-card.is-inc .cf-bar-fill rect {
+  fill: rgba(46, 153, 104, 0.24);
+}
+
+:root[data-theme='dark'] .cf-cat-card.is-exp .cf-bar-fill rect {
+  fill: rgba(168, 66, 72, 0.34);
+}
+
+.cf-bar-left,
+.cf-bar-right {
+  position: relative;
+  z-index: 1;
+}
+
+.cf-bar-left {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.cf-bar-name {
+  font-size: var(--fs-md);
+  font-weight: 550;
+  color: var(--text);
+}
+
+.cf-bar-right {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  white-space: nowrap;
+  flex: none;
+  font-size: var(--fs-sm);
+}
+
+.cf-bar-right strong {
+  font-weight: 650;
+  color: var(--text);
+}
+
+.cf-bar-pct {
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+}
+
+@media (width < 600px) {
+  .rep-header {
+    min-height: 0;
+    margin-bottom: 0;
+  }
+  .rep-header-left > .page-title {
+    display: none;
+  }
+  .rep-header-right {
+    width: 100%;
+    justify-content: flex-end;
+  }
+  .cf-kpi-val {
+    font-size: 1.125rem;
+  }
+}
+
 .reports-layout {
   display: block;
 }
@@ -22,7 +337,7 @@
 .paper {
   position: relative;
   padding: 36px 40px 28px;
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   background: var(--surface);
   border: 1px solid var(--line);
   box-shadow: var(--shadow-sm);

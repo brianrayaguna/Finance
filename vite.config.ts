@@ -60,8 +60,8 @@ export default defineConfig(({ mode }) => ({
         start_url: '/',
         scope: '/',
         display: 'standalone',
-        background_color: '#F5F5F7',
-        theme_color: '#F5F5F7',
+        background_color: '#F7F5F4',
+        theme_color: '#F7F5F4',
         icons: [
           {
             src: 'pwa-192x192.png',
@@ -96,7 +96,7 @@ export default defineConfig(({ mode }) => ({
         globIgnores: [
           '**/excel-*.js',
           '**/RechartsCharts-*.js',
-          '**/inter-latin-ext-*.woff2',
+          '**/plus-jakarta-sans-latin-ext-*.woff2',
           'webview-update.html',
           'pwa-*.png',
         ],

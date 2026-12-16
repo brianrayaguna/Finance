@@ -449,7 +449,7 @@ dialog[open] > .popover {
     place-items: stretch end;
   }
   .modal-drawer {
-    width: min(400px, 100vw);
+    width: min(420px, 100vw);
     max-height: 100dvh;
     border-radius: 0;
     border-left: 1px solid var(--line);

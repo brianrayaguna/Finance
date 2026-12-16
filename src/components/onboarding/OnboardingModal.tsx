@@ -30,8 +30,8 @@ const WALLET_PRESETS: { id: WalletPresetId; label: string; subtype: AccountSubty
   { id: 'ewallet', label: 'Dompet Digital', subtype: 'ewallet', icon: 'smartphone', color: '#6b385a', glyph: Smartphone },
 ];
 
-const SIMPLE_NAV_PREVIEW = ['Ringkasan', 'Transaksi', 'Dompet', 'Anggaran', 'Laporan'];
-const ACCOUNTANT_NAV_PREVIEW = ['Ringkasan', 'Transaksi', 'Dompet', 'Jurnal Umum', 'Buku Besar', 'Neraca Saldo'];
+const SIMPLE_NAV_PREVIEW = ['Dasbor', 'Akun', 'Transaksi', 'Laporan', 'Anggaran'];
+const ACCOUNTANT_NAV_PREVIEW = ['Dasbor', 'Akun', 'Transaksi', 'Jurnal Umum', 'Buku Besar', 'Neraca Saldo'];
 
 export function OnboardingModal() {
   const profile = useData((s) => s.data.profile);
@@ -202,7 +202,7 @@ export function OnboardingModal() {
                       <strong>Pribadi</strong>
                       <span className="onb-tag">Sederhana</span>
                     </span>
-                    <span className="onb-mode-desc">Fokus pada Ringkasan, Transaksi, Dompet, Anggaran, dan Laporan tanpa jargon akuntansi.</span>
+                    <span className="onb-mode-desc">Fokus pada Dasbor, Akun, Transaksi, Anggaran, dan Laporan tanpa jargon akuntansi.</span>
                   </button>
                   <button
                     type="button"
@@ -225,11 +225,11 @@ export function OnboardingModal() {
 
           {step === 1 && (
             <div className="onb-content" data-form>
-              <h2 className="onb-title">{isEmptyBook ? 'Dompet pertama & saldo awal' : 'Tambah dompet baru (opsional)'}</h2>
+              <h2 className="onb-title">{isEmptyBook ? 'Akun pertama & saldo awal' : 'Tambah akun baru (opsional)'}</h2>
               <p className="onb-desc">
                 {isEmptyBook
-                  ? 'Masukkan saldo saat ini agar Ringkasan langsung menampilkan posisi keuangan Anda. Boleh dikosongkan dan diisi nanti.'
-                  : 'Buku Anda sudah berisi transaksi. Tambahkan dompet baru bila perlu, atau langsung lanjut ke ringkasan.'}
+                  ? 'Masukkan saldo saat ini agar Dasbor langsung menampilkan posisi keuangan Anda. Boleh dikosongkan dan diisi nanti.'
+                  : 'Buku Anda sudah berisi transaksi. Tambahkan akun baru bila perlu, atau langsung lanjut ke dasbor.'}
               </p>
 
               <div className="onb-presets" role="radiogroup" aria-label="Jenis dompet">
@@ -338,7 +338,7 @@ export function OnboardingModal() {
                 </Button>
               ) : (
                 <Button variant="primary" iconRight={ChevronRight} onClick={finish}>
-                  Buka Ringkasan
+                  Buka Dasbor
                 </Button>
               )}
             </div>
@@ -358,7 +358,7 @@ export function OnboardingModal() {
               </span>
             </div>
 
-            <div className="onb-pv-greet">{name.trim() ? `Halo, ${name.trim()}` : 'Ringkasan keuangan'}</div>
+            <div className="onb-pv-greet">{name.trim() ? `Halo, ${name.trim()}` : 'Dasbor'}</div>
 
             <div className="onb-pv-hero">
               <span className="onb-pv-lbl">Kekayaan bersih</span>

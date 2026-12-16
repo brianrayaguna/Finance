@@ -10,6 +10,7 @@ import { useLessMotion } from './motion';
 const Heavy = {
   CashflowChart: lazy(() => import('./RechartsCharts').then((m) => ({ default: m.CashflowChart }))),
   TrendArea: lazy(() => import('./RechartsCharts').then((m) => ({ default: m.TrendArea }))),
+  SpendingComparisonChart: lazy(() => import('./RechartsCharts').then((m) => ({ default: m.SpendingComparisonChart }))),
   Donut: lazy(() => import('./RechartsCharts').then((m) => ({ default: m.Donut }))),
 };
 
@@ -50,6 +51,14 @@ export function TrendArea(props: ComponentProps<HeavyModule['TrendArea']>) {
   return (
     <Deferred fallback={<Placeholder height={props.height ?? 120} />}>
       <Heavy.TrendArea {...props} />
+    </Deferred>
+  );
+}
+
+export function SpendingComparisonChart(props: ComponentProps<HeavyModule['SpendingComparisonChart']>) {
+  return (
+    <Deferred fallback={<Placeholder height={props.height ?? 176} />}>
+      <Heavy.SpendingComparisonChart {...props} />
     </Deferred>
   );
 }

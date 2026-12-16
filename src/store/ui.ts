@@ -16,23 +16,11 @@ export interface SaveFolder {
   label: string;
 }
 export type SaveKind = 'report' | 'backup';
-export type Accent = 'forest' | 'ocean' | 'plum' | 'clay' | 'graphite';
-
-export const ACCENTS: { key: Accent; name: string; color: string; dark: string }[] = [
-  { key: 'forest', name: 'Hijau pinus', color: '#195B32', dark: '#82C393' },
-  { key: 'ocean', name: 'Biru samudra', color: '#005283', dark: '#6EB9F1' },
-  { key: 'plum', name: 'Plum', color: '#623B6E', dark: '#CB9ED9' },
-  { key: 'clay', name: 'Terakota', color: '#832D0F', dark: '#F59476' },
-  { key: 'graphite', name: 'Grafit', color: '#161513', dark: '#EDECE8' },
-];
-
-const ACCENT_KEYS = ACCENTS.map((a) => a.key) as string[];
 
 export type { WeekStart };
 
 export interface PrefsState {
   theme: ThemeMode;
-  accent: Accent;
   sidebarCollapsed: boolean;
   density: 'comfortable' | 'compact';
   reduceMotion: boolean;
@@ -71,7 +59,7 @@ interface Prefs extends PrefsState {
 
 /** Kunci preferensi yang ikut disimpan di berkas cadangan */
 export const BACKUP_PREF_KEYS: (keyof PrefsState)[] = [
-  'theme', 'accent', 'density', 'reduceMotion', 'perfMode', 'dashboard', 'nav', 'mode', 'weekStart', 'landing', 'reportPreset', 'compactNumbers',
+  'theme', 'density', 'reduceMotion', 'perfMode', 'dashboard', 'nav', 'mode', 'weekStart', 'landing', 'reportPreset', 'compactNumbers',
 ];
 
 const LANDINGS = ['/', '/transaksi', '/dompet', '/anggaran', '/hutang-piutang', '/persediaan', '/laporan'];
@@ -83,8 +71,6 @@ export function sanitizePrefs(raw: Record<string, unknown>): Partial<PrefsState>
   const pick = <T extends string>(v: unknown, list: readonly T[]) => (typeof v === 'string' && list.includes(v as T) ? (v as T) : undefined);
   const theme = pick(raw.theme, ['light', 'dark', 'system'] as const);
   if (theme) p.theme = theme;
-  const accent = pick(raw.accent, ACCENT_KEYS as Accent[]);
-  if (accent) p.accent = accent;
   const density = pick(raw.density, ['comfortable', 'compact'] as const);
   if (density) p.density = density;
   const perfMode = pick(raw.perfMode, ['auto', 'on', 'off'] as const);
@@ -121,7 +107,6 @@ export const usePrefs = create<Prefs>()(
   persist(
     (set) => ({
       theme: 'system',
-      accent: 'ocean',
       sidebarCollapsed: false,
       density: 'comfortable',
       reduceMotion: false,
@@ -148,14 +133,9 @@ export const usePrefs = create<Prefs>()(
     {
       // Nama kunci 'neraca.*' dipertahankan agar preferensi tersimpan tetap terbaca.
       name: 'neraca.prefs',
-      version: 4,
+      version: 5,
       storage: createSafeJsonStorage<Partial<PrefsState>>('neraca.prefs'),
-      migrate: (persisted) => {
-        const p = { ...(persisted as Record<string, unknown>) };
-        // Warna aksen yang tidak dikenal kembali ke bawaan.
-        if (!ACCENT_KEYS.includes(String(p.accent))) p.accent = 'ocean';
-        return sanitizePrefs(p);
-      },
+      migrate: (persisted) => sanitizePrefs({ ...(persisted as Record<string, unknown>) }),
       // Data tersimpan selalu dibersihkan sebelum digabung dengan nilai bawaan.
       merge: (persisted, current) => {
         try {

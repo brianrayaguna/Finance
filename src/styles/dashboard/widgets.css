@@ -566,25 +566,6 @@ button.hm-cell:hover {
   padding: var(--space-3) 0;
 }
 
-@container dash (width <= 640px) {
-  .dash-editbar {
-    top: calc(var(--topbar-total) + 6px);
-  }
-  .dash-editbar .deb-text {
-    flex-basis: calc(100% - 50px);
-  }
-  .dash-editbar .spacer {
-    display: none;
-  }
-  .dash-editbar .btn {
-    flex: 1 1 0;
-    padding-inline: var(--space-3);
-  }
-  .gal-presets {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
 /* Target tabungan di halaman Anggaran */
 .goal-cards {
   display: grid;
