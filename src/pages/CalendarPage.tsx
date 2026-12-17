@@ -1,11 +1,12 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, m as motion } from 'framer-motion';
 import { useTransformFrom } from '../lib/motion';
-import { ChevronLeft, ChevronRight, Plus, CalendarMonth, CalendarYear, Inbox, List } from '../lib/glyphs';
+import { ChevronLeft, ChevronRight, List, Plus, CalendarMonth, CalendarYear, Inbox } from '../lib/glyphs';
 import { useBooks, useToday } from '../hooks/useApp';
 import { usePrefs, useUI } from '../store/ui';
 import { debtInfos } from '../accounting/reports';
+import { txMerchant } from '../accounting/consumer';
 import type { Transaction } from '../accounting/types';
 import {
   addDays,
@@ -15,24 +16,25 @@ import {
   formatMoney,
   MONTHS,
   parseISO,
+  round2,
   startOfMonth,
-  compactNumber,
 } from '../lib/format';
 import { isImeComposing, isTypingTarget, layerCount } from '../lib/layers';
-import { Badge, Button, EmptyState, IconTile, Money, SummaryStrip } from '../components/ui/primitives';
+import { Button, IconTile } from '../components/ui/primitives';
 import { Segmented } from '../components/ui/Segmented';
+import { useTopbar } from '../components/layout/TopbarContext';
 import { isWeekend, monthMatrix, weekDays } from '../lib/week';
-import { TxRow } from '../components/tx/TxRow';
-import { txFlow } from '../components/tx/txDisplay';
+import { txFlow, txView } from '../components/tx/txDisplay';
 import '../styles/pages/calendar.css';
 
 const nfTight0 = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 });
 const nfTight1 = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 1 });
 
 function tightNumber(n: number): string {
-  if (n >= 1e6) return `${(n >= 1e7 ? nfTight0 : nfTight1).format(n / 1e6)}jt`;
-  if (n >= 1e3) return `${Math.round(n / 1e3)}rb`;
-  return String(Math.round(n));
+  const abs = Math.abs(n);
+  if (abs >= 1e6) return `${(abs >= 1e7 ? nfTight0 : nfTight1).format(abs / 1e6)}jt`;
+  if (abs >= 1e3) return `${Math.round(abs / 1e3)}rb`;
+  return String(Math.round(abs));
 }
 
 interface DayAgg {
@@ -51,29 +53,32 @@ export default function CalendarPage() {
   const weekStart = usePrefs((s) => s.weekStart);
   const [params, setParams] = useSearchParams();
   const nav = useNavigate();
-  // ?tanggal=YYYY-MM-DD membuka kalender pada hari tersebut (mis. dari peta panas di dasbor)
+
   const initial = /^\d{4}-\d{2}-\d{2}$/.test(params.get('tanggal') ?? '') ? params.get('tanggal')! : today;
   const [view, setView] = useState<'month' | 'year'>('month');
   const [sel, setSel] = useState(initial);
   const [month, setMonth] = useState(startOfMonth(initial));
+  const [dir, setDir] = useState(0);
 
   useEffect(() => {
     if (params.get('tanggal')) setParams({ tampil: 'kalender' }, { replace: true });
-  }, []);
-  const [dir, setDir] = useState(0);
+  }, [params, setParams]);
 
   const byDay = useMemo(() => {
     const m = new Map<string, DayAgg>();
     for (const t of b.data.transactions) {
+      if (t.type === 'opening' || t.hidden) continue;
       let d = m.get(t.date);
       if (!d) m.set(t.date, (d = { inc: 0, exp: 0, count: 0, txs: [] }));
       d.count++;
       d.txs.push(t);
       const f = txFlow(t, b.acc);
-      d.inc += f.inc;
-      d.exp += f.exp;
+      d.inc = round2(d.inc + f.inc);
+      d.exp = round2(d.exp + f.exp);
     }
-    for (const d of m.values()) d.txs.sort((x, y) => (y.time ?? '').localeCompare(x.time ?? '') || y.createdAt - x.createdAt);
+    for (const d of m.values()) {
+      d.txs.sort((x, y) => (y.time ?? '').localeCompare(x.time ?? '') || y.createdAt - x.createdAt);
+    }
     return m;
   }, [b]);
 
@@ -88,8 +93,12 @@ export default function CalendarPage() {
     return m;
   }, [b]);
 
-  const days = useMemo(() => monthMatrix(month, weekStart), [month, weekStart]);
   const monthKey = month.slice(0, 7);
+  const days = useMemo(() => {
+    const all = monthMatrix(month, weekStart);
+    return all.length === 42 && all.slice(35).every((d) => !d.startsWith(monthKey)) ? all.slice(0, 35) : all;
+  }, [month, weekStart, monthKey]);
+
   const monthStats = useMemo(() => {
     let inc = 0;
     let exp = 0;
@@ -98,32 +107,61 @@ export default function CalendarPage() {
     let maxDay = '';
     for (const [d, a] of byDay) {
       if (!d.startsWith(monthKey)) continue;
-      inc += a.inc;
-      exp += a.exp;
+      inc = round2(inc + a.inc);
+      exp = round2(exp + a.exp);
       if (a.count) active++;
       if (a.exp > maxExp) {
         maxExp = a.exp;
         maxDay = d;
       }
     }
-    return { inc, exp, active, maxExp, maxDay };
+    return { inc, exp, net: round2(inc - exp), active, maxExp, maxDay };
   }, [byDay, monthKey]);
 
-  const moveSel = (d: string) => {
-    setSel(d);
-    if (d.slice(0, 7) !== month.slice(0, 7)) {
-      setDir(d > month ? 1 : -1);
-      setMonth(startOfMonth(d));
-    }
-  };
-  const shiftMonth = (n: number) => {
-    setDir(n);
-    const m = addMonths(month, n);
-    setMonth(m);
-    setSel(m.slice(0, 7) === today.slice(0, 7) ? today : m);
-  };
+  const moveSel = useCallback(
+    (d: string) => {
+      setSel(d);
+      if (d.slice(0, 7) !== month.slice(0, 7)) {
+        setDir(d > month ? 1 : -1);
+        setMonth(startOfMonth(d));
+      }
+    },
+    [month],
+  );
 
-  const shiftPeriod = (n: number) => (view === 'year' ? setMonth(addMonths(month, n * 12)) : shiftMonth(n));
+  const shiftMonth = useCallback(
+    (n: number) => {
+      setDir(n);
+      const next = addMonths(month, n);
+      setMonth(next);
+      setSel(next.slice(0, 7) === today.slice(0, 7) ? today : next);
+    },
+    [month, today],
+  );
+
+  const shiftPeriod = useCallback(
+    (n: number) => (view === 'year' ? setMonth(addMonths(month, n * 12)) : shiftMonth(n)),
+    [view, month, shiftMonth],
+  );
+
+  useTopbar(
+    {
+      title: 'Kalender',
+      backTo: '/transaksi',
+      backLabel: 'Kembali ke Transaksi',
+      right: (
+        <button
+          type="button"
+          className="tb-btn"
+          onClick={() => openTx({ date: sel })}
+          aria-label="Tambah transaksi"
+        >
+          <Plus aria-hidden />
+        </button>
+      ),
+    },
+    [sel, openTx],
+  );
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -143,26 +181,38 @@ export default function CalendarPage() {
         moveSel(today);
       } else if (view === 'month' && e.key === 'Enter') {
         const btn = e.target instanceof Element ? e.target.closest('button, a, [role="button"], [role="tab"], [role="radio"]') : null;
-        if (btn && !btn.classList.contains('sel')) return;
+        if (btn && !btn.classList.contains('is-sel')) return;
         e.preventDefault();
         openTx({ date: sel });
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [view, sel, month, today, openTx]);
+  }, [view, sel, today, openTx, moveSel, shiftPeriod]);
 
   const selAgg = byDay.get(sel);
   const selDues = dues.get(sel) ?? [];
   const selDate = parseISO(sel);
+  const selNet = round2((selAgg?.inc ?? 0) - (selAgg?.exp ?? 0));
   const m = parseISO(month);
+  const curMonth = startOfMonth(today);
+  const isNotToday = sel !== today || month !== curMonth;
+
+  const openTransaction = (t: Transaction) => {
+    if (t.type === 'journal') {
+      editTx(t);
+    } else {
+      nav(`/transaksi?tx=${t.id}`);
+    }
+  };
 
   return (
     <div className="cal-page">
-      <header className="cal-header">
-        <h1 className="page-title">Kalender transaksi</h1>
-        <div className="cal-header-tools">
-          <Button size="sm" icon={List} onClick={() => nav('/transaksi')}>
+      {/* Header desktop — disembunyikan pada ponsel karena digantikan Topbar kontekstual */}
+      <header className="cal-desk-head">
+        <h1 className="page-title">Kalender</h1>
+        <div className="cal-desk-tools">
+          <Button size="sm" variant="ghost" icon={List} onClick={() => nav('/transaksi')}>
             Daftar
           </Button>
           <Segmented
@@ -181,188 +231,323 @@ export default function CalendarPage() {
         </div>
       </header>
 
-      {/* Periode yang tampil + panah sebelumnya/berikutnya (tombol T untuk kembali ke hari ini). */}
-      <div className="cal-period">
-        <h2 className="cal-period-title" aria-live="polite">
-          {view === 'month' ? `${MONTHS[m.getMonth()]} ${m.getFullYear()}` : m.getFullYear()}
-        </h2>
-        <div className="month-switch">
-          <button type="button" className="ms-btn" onClick={() => shiftPeriod(-1)} aria-label={view === 'year' ? 'Tahun sebelumnya' : 'Bulan sebelumnya'}>
-            <ChevronLeft />
-          </button>
-          <button type="button" className="ms-btn" onClick={() => shiftPeriod(1)} aria-label={view === 'year' ? 'Tahun berikutnya' : 'Bulan berikutnya'}>
-            <ChevronRight />
-          </button>
-        </div>
+      {/* Bilah segmen penuh ala Monarch iOS pada ponsel */}
+      <div className="cal-seg-bar" role="tablist" aria-label="Tampilan kalender">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={view === 'month'}
+          className={`cal-seg-btn${view === 'month' ? ' on' : ''}`}
+          onClick={() => setView('month')}
+        >
+          BULAN
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={view === 'year'}
+          className={`cal-seg-btn${view === 'year' ? ' on' : ''}`}
+          onClick={() => setView('year')}
+        >
+          TAHUN
+        </button>
       </div>
 
       {view === 'month' ? (
         <div className="cal-layout">
-          <div className="card cal-card">
-            <div className="cal-summary">
-              <div>
-                <span>Pemasukan</span>
-                <Money value={monthStats.inc} className="pos" />
+          {/* Kartu Kalender Bulanan Monarch */}
+          <section className="card mn-card cal-card" aria-label="Kalender bulanan">
+            <div className="cal-card-head">
+              <div className="cal-head-left">
+                <h2 className="cal-month-title" aria-live="polite">
+                  {MONTHS[m.getMonth()]} {m.getFullYear()}
+                </h2>
+                {isNotToday && (
+                  <button type="button" className="cal-today-btn" onClick={() => moveSel(today)}>
+                    Hari ini
+                  </button>
+                )}
               </div>
-              <div>
-                <span>Pengeluaran</span>
-                <Money value={monthStats.exp} />
-              </div>
-              <div>
-                <span>Selisih</span>
-                <Money value={monthStats.inc - monthStats.exp} tone="auto" sign="always" />
-              </div>
-              <div>
-                <span>Hari terboros</span>
-                <strong>{monthStats.maxDay ? formatDate(monthStats.maxDay) : '—'}</strong>
+              <div className="cal-nav-pair">
+                <button
+                  type="button"
+                  className="cal-nav-btn"
+                  onClick={() => shiftPeriod(-1)}
+                  aria-label="Bulan sebelumnya"
+                >
+                  <ChevronLeft aria-hidden />
+                </button>
+                <button
+                  type="button"
+                  className="cal-nav-btn"
+                  onClick={() => shiftPeriod(1)}
+                  aria-label="Bulan berikutnya"
+                >
+                  <ChevronRight aria-hidden />
+                </button>
               </div>
             </div>
-            <div className="cal-week">
+
+            <div className="cal-week" aria-hidden>
               {weekDays(weekStart).map((w) => (
-                <span key={w.label} className={w.weekend ? 'wkend' : ''}>
-                  {w.label}
+                <span key={w.label} className={w.weekend ? 'is-wknd' : ''}>
+                  {w.label.toUpperCase()}
                 </span>
               ))}
             </div>
+
             <AnimatePresence mode="popLayout" initial={false} custom={dir}>
               <motion.div
                 key={month}
                 className="cal-grid"
                 custom={dir}
-                initial={{ opacity: 0, transform: tf(`translateX(${dir * 30}px)`, 'translateX(0px)') }}
+                initial={{ opacity: 0, transform: tf(`translateX(${dir * 20}px)`, 'translateX(0px)') }}
                 animate={{ opacity: 1, transform: 'translateX(0px)' }}
-                exit={{ opacity: 0, transform: tf(`translateX(${dir * -30}px)`, 'translateX(0px)') }}
-                transition={{ duration: 0.24, ease: [0.2, 0.8, 0.2, 1] }}
+                exit={{ opacity: 0, transform: tf(`translateX(${dir * -20}px)`, 'translateX(0px)') }}
+                transition={{ duration: 0.2, ease: [0.2, 0.8, 0.2, 1] }}
               >
                 {days.map((d) => {
                   const a = byDay.get(d);
                   const out = !d.startsWith(monthKey);
-                  const heat = a && a.exp > 0 && monthStats.maxExp > 0 ? Math.sqrt(a.exp / monthStats.maxExp) : 0;
                   const due = dues.get(d);
+                  const hasInc = !!a && a.inc > 0.005;
+                  const hasExp = !!a && a.exp > 0.005;
+                  const hasPayDue = !!due?.some((x) => x.kind === 'payable');
+                  const hasRecDue = !!due?.some((x) => x.kind === 'receivable');
                   const wk = isWeekend(d);
+                  const isToday = d === today;
+                  const isSel = d === sel;
+                  const netDay = a ? round2(a.inc - a.exp) : 0;
+
                   return (
                     <button
                       key={d}
                       type="button"
-                      className={['cal-cell', out && 'out', d === today && 'today', d === sel && 'sel', wk && 'wkend'].filter(Boolean).join(' ')}
+                      className={[
+                        'cal-day',
+                        out && 'is-out',
+                        isToday && 'is-today',
+                        isSel && 'is-sel',
+                        wk && 'is-wknd',
+                      ]
+                        .filter(Boolean)
+                        .join(' ')}
                       onClick={() => moveSel(d)}
                       onDoubleClick={() => openTx({ date: d })}
-                      style={{ '--heat': heat } as React.CSSProperties}
                       aria-label={formatDate(d, 'full')}
+                      aria-pressed={isSel}
                     >
-                      <span className="cc-num">{Number(d.slice(8))}</span>
-                      {due && (
-                        <span className="cc-dues">
-                          {due.slice(0, 3).map((x) => (
-                            <i key={x.tx.id} className={x.kind} />
-                          ))}
+                      <span className="cal-day-num">{Number(d.slice(8))}</span>
+
+                      {/* Ringkasan angka ringkas pada layar medium/desktop */}
+                      {a && (hasInc || hasExp) && (
+                        <span
+                          className={`cal-day-amt num money-val${
+                            netDay > 0.005 ? ' pos' : hasExp && !hasInc ? '' : ''
+                          }`}
+                        >
+                          {netDay > 0.005 ? `+${tightNumber(netDay)}` : `−${tightNumber(Math.abs(netDay || a.exp))}`}
                         </span>
                       )}
-                      <span className="cc-vals">
-                        {a && a.inc > 0 && (
-                          <span className="pos money-val">
-                            <span className="cc-full">+{compactNumber(a.inc)}</span>
-                            <span className="cc-tight">+{tightNumber(a.inc)}</span>
-                          </span>
-                        )}
-                        {a && a.exp > 0 && (
-                          <span className="money-val">
-                            <span className="cc-full">−{compactNumber(a.exp)}</span>
-                            <span className="cc-tight">{tightNumber(a.exp)}</span>
-                          </span>
-                        )}
-                        {a && a.exp < 0 && (
-                          <span className="pos money-val">
-                            <span className="cc-full">+{compactNumber(Math.abs(a.exp))}</span>
-                            <span className="cc-tight">+{tightNumber(Math.abs(a.exp))}</span>
-                          </span>
+
+                      {/* Titik indikator warna semantik ala Monarch */}
+                      <span className="cal-dots" aria-hidden>
+                        {hasInc && <i className="cal-dot is-inc" />}
+                        {hasExp && <i className="cal-dot is-exp" />}
+                        {(hasPayDue || hasRecDue) && (
+                          <i className={`cal-dot ${hasPayDue ? 'is-pay' : 'is-rec'}`} />
                         )}
                       </span>
-                      {a && a.count > 0 && <span className="cc-count">{a.count}</span>}
                     </button>
                   );
                 })}
               </motion.div>
             </AnimatePresence>
+
             <div className="cal-legend">
               <span>
-                <i className="heat-sw" /> Intensitas pengeluaran
+                <i className="cal-dot is-inc" /> Pemasukan
               </span>
               <span>
-                <i className="due-sw payable" /> Jatuh tempo hutang
+                <i className="cal-dot is-exp" /> Pengeluaran
               </span>
               <span>
-                <i className="due-sw receivable" /> Jatuh tempo piutang
+                <i className="cal-dot is-pay" /> Jatuh tempo
               </span>
             </div>
-          </div>
+          </section>
 
-          <aside className="card cal-side">
+          {/* Agenda Hari Terpilih — langsung terlihat di bawah kalender pada ponsel & lengket di kanan pada desktop */}
+          <aside className="card mn-card cal-agenda" aria-label="Detail tanggal terpilih">
             <AnimatePresence mode="wait">
-              <motion.div key={sel} initial={{ opacity: 0, transform: tf('translateY(6px)', 'translateY(0px)') }} animate={{ opacity: 1, transform: 'translateY(0px)' }} exit={{ opacity: 0 }} transition={{ duration: 0.16 }}>
-                <div className="cs-head">
-                  <div className="cs-daybig">{Number(sel.slice(8))}</div>
-                  <div className="grow">
-                    <div className="cs-dname">{DAYS[selDate.getDay()]}</div>
-                    <div className="muted fs-sm">
-                      {MONTHS[selDate.getMonth()]} {sel.slice(0, 4)}
+              <motion.div
+                key={sel}
+                className="cal-agenda-inner"
+                initial={{ opacity: 0, transform: tf('translateY(4px)', 'translateY(0px)') }}
+                animate={{ opacity: 1, transform: 'translateY(0px)' }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.14 }}
+              >
+                <div className="cal-ag-head">
+                  <div className="cal-ag-title-wrap">
+                    <div className="cal-ag-title-row">
+                      <h3 className="cal-ag-title">
+                        {DAYS[selDate.getDay()]}, {Number(sel.slice(8))} {MONTHS[selDate.getMonth()].slice(0, 3)}
+                      </h3>
+                      {sel === today && <span className="cal-ag-pill">Hari ini</span>}
                     </div>
+                    <span className="cal-ag-sub num">
+                      {selAgg?.count ? (
+                        <>
+                          {selAgg.count} transaksi ·{' '}
+                          <strong className={selNet > 0.005 ? 'pos' : selNet < -0.005 ? 'neg' : ''}>
+                            <span className="money-val">{formatMoney(selNet, { sign: 'always' })}</span>
+                          </strong>
+                        </>
+                      ) : (
+                        'Tidak ada aktivitas'
+                      )}
+                    </span>
                   </div>
-                  {sel === today && <Badge tone="accent">Hari ini</Badge>}
-                </div>
-                <div className="cs-stats">
-                  <div>
-                    <span>Masuk</span>
-                    <Money value={selAgg?.inc ?? 0} className="pos" />
-                  </div>
-                  <div>
-                    <span>Keluar</span>
-                    <Money value={selAgg?.exp ?? 0} />
-                  </div>
+                  <button
+                    type="button"
+                    className="cal-ag-add"
+                    onClick={() => openTx({ date: sel })}
+                  >
+                    <Plus aria-hidden />
+                    <span>Catat</span>
+                  </button>
                 </div>
 
                 {selDues.length > 0 && (
-                  <div className="cs-section">
-                    <div className="label-caps">Jatuh tempo</div>
-                    {selDues.map((d) => (
-                      <div key={d.tx.id} className="mini-row">
-                        <IconTile icon={d.kind === 'payable' ? 'handshake' : 'hand-coins'} color={d.kind === 'payable' ? 'var(--tone-payable)' : 'var(--tone-receivable)'} size="sm" />
-                        <span className="col grow">
-                          <span className="truncate cal-tx-title">
-                            {d.kind === 'payable' ? 'Bayar ke' : 'Tagih'} {d.tx.contact}
-                          </span>
-                          <span className="muted truncate fs-xs">{d.tx.description}</span>
-                        </span>
-                        <Money value={d.remaining} />
-                      </div>
-                    ))}
+                  <div className="cal-ag-sec">
+                    <span className="cal-sec-eyebrow">Jatuh Tempo</span>
+                    <div className="cal-tx-list">
+                      {selDues.map((d) => (
+                        <button
+                          key={d.tx.id}
+                          type="button"
+                          className="cal-tx-row"
+                          onClick={() => nav('/hutang-piutang')}
+                        >
+                          <IconTile
+                            icon={d.kind === 'payable' ? 'handshake' : 'hand-coins'}
+                            color={d.kind === 'payable' ? 'var(--tone-payable)' : 'var(--tone-receivable)'}
+                            round
+                            size="sm"
+                          />
+                          <div className="cal-tx-mid">
+                            <strong className="truncate">
+                              {d.kind === 'payable' ? 'Bayar ke' : 'Tagih'} {d.tx.contact}
+                            </strong>
+                            <span className="truncate">{d.tx.description}</span>
+                          </div>
+                          <strong className={`cal-tx-amt num money-val${d.kind === 'receivable' ? ' pos' : ''}`}>
+                            {formatMoney(d.remaining)}
+                          </strong>
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 )}
 
-                <div className="cs-section">
-                  <div className="label-caps">Transaksi</div>
-                  {selAgg?.txs.length ? (
-                    <div className="tx-list compact-list">
-                      {selAgg.txs.map((t) => (
-                        <TxRow key={t.id} tx={t} acc={b.acc} parent={t.parentId ? b.txById.get(t.parentId) : undefined} onOpen={editTx} />
-                      ))}
-                    </div>
-                  ) : (
-                    <EmptyState compact icon={Inbox} title="Hari yang tenang" text="Belum ada transaksi pada tanggal ini." />
-                  )}
-                </div>
-                <Button block icon={Plus} onClick={() => openTx({ date: sel })} className="mt-5">
-                  Catat di {formatDate(sel)}
-                </Button>
+                {selAgg?.txs.length ? (
+                  <div className="cal-tx-list">
+                    {selAgg.txs.map((t) => {
+                      const v = txView(t, b.acc, t.parentId ? b.txById.get(t.parentId) : undefined);
+                      const merchant = txMerchant(t);
+                      const title = t.type === 'income' || t.type === 'expense' ? merchant : v.title;
+                      const isInc = v.sign > 0;
+                      return (
+                        <button
+                          key={t.id}
+                          type="button"
+                          className="cal-tx-row"
+                          onClick={() => openTransaction(t)}
+                        >
+                          <IconTile icon={v.icon} color={v.color} round size="sm" />
+                          <div className="cal-tx-mid">
+                            <strong className="truncate">{title}</strong>
+                            <span className="truncate">{v.subtitle || v.kind}</span>
+                          </div>
+                          <strong className={`cal-tx-amt num money-val${isInc ? ' pos' : ''}`}>
+                            {isInc ? '+' : ''}
+                            {formatMoney(v.amount)}
+                          </strong>
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="cal-ag-empty">
+                    <Inbox className="cal-empty-ico" aria-hidden />
+                    <p>Belum ada transaksi pada {formatDate(sel)}.</p>
+                  </div>
+                )}
               </motion.div>
             </AnimatePresence>
           </aside>
+
+          {/* Kartu Ringkasan Bulan Datar ala Arus Kas Monarch */}
+          <section className="card mn-card cal-sum-card" aria-label="Ringkasan bulan">
+            <div className="cal-sum-head">
+              <h3>Ringkasan {MONTHS[m.getMonth()]}</h3>
+              <span className="cal-sum-meta num">{monthStats.active} hari aktif</span>
+            </div>
+            <div className="cal-sum-list">
+              <div className="cal-sum-row">
+                <span className="cal-sum-lbl">
+                  <i className="cal-dot is-inc" aria-hidden /> Pemasukan
+                </span>
+                <strong className="num money-val pos">{formatMoney(monthStats.inc)}</strong>
+              </div>
+              <div className="cal-sum-row">
+                <span className="cal-sum-lbl">
+                  <i className="cal-dot is-exp" aria-hidden /> Pengeluaran
+                </span>
+                <strong className="num money-val">{formatMoney(monthStats.exp)}</strong>
+              </div>
+              <div className="cal-sum-row">
+                <span className="cal-sum-lbl">
+                  <i className="cal-dot is-net" aria-hidden /> Selisih
+                </span>
+                <strong
+                  className={`num money-val${
+                    monthStats.net > 0.005 ? ' pos' : monthStats.net < -0.005 ? ' neg' : ''
+                  }`}
+                >
+                  {formatMoney(monthStats.net, { sign: 'always' })}
+                </strong>
+              </div>
+              {monthStats.maxDay && (
+                <button
+                  type="button"
+                  className="cal-sum-row is-link"
+                  onClick={() => moveSel(monthStats.maxDay)}
+                >
+                  <span className="cal-sum-lbl">Hari pengeluaran tertinggi</span>
+                  <span className="cal-sum-peak num">
+                    {formatDate(monthStats.maxDay)} ·{' '}
+                    <strong className="money-val">{formatMoney(monthStats.maxExp, { compact: true })}</strong>
+                  </span>
+                </button>
+              )}
+            </div>
+          </section>
         </div>
       ) : (
-        <YearView year={Number(month.slice(0, 4))} byDay={byDay} dues={dues} today={today} onPick={(d) => {
-          setView('month');
-          moveSel(d);
-        }} />
+        <YearView
+          year={m.getFullYear()}
+          byDay={byDay}
+          dues={dues}
+          today={today}
+          onShiftYear={(n) => shiftPeriod(n)}
+          onJumpThisYear={() => moveSel(today)}
+          onPick={(d) => {
+            setView('month');
+            moveSel(d);
+          }}
+        />
       )}
     </div>
   );
@@ -373,15 +558,21 @@ function YearView({
   byDay,
   dues,
   today,
+  onShiftYear,
+  onJumpThisYear,
   onPick,
 }: {
   year: number;
   byDay: Map<string, DayAgg>;
   dues: Map<string, unknown[]>;
   today: string;
+  onShiftYear: (n: number) => void;
+  onJumpThisYear: () => void;
   onPick: (d: string) => void;
 }) {
   const weekStart = usePrefs((s) => s.weekStart);
+  const currentYear = Number(today.slice(0, 4));
+
   const stats = useMemo(() => {
     let max = 0;
     let inc = 0;
@@ -390,49 +581,92 @@ function YearView({
     for (const [d, a] of byDay) {
       if (!d.startsWith(String(year))) continue;
       max = Math.max(max, a.exp);
-      inc += a.inc;
-      exp += a.exp;
-      perMonth[Number(d.slice(5, 7)) - 1] += a.exp;
+      inc = round2(inc + a.inc);
+      exp = round2(exp + a.exp);
+      perMonth[Number(d.slice(5, 7)) - 1] = round2(perMonth[Number(d.slice(5, 7)) - 1] + a.exp);
     }
-    return { max, inc, exp, perMonth };
+    return { max, inc, exp, net: round2(inc - exp), perMonth };
   }, [byDay, year]);
-  const level = (v: number) => (v <= 0 ? 0 : stats.max ? Math.min(4, Math.max(1, Math.ceil(Math.sqrt(v / stats.max) * 4))) : 0);
+
+  const level = (v: number) =>
+    v <= 0 ? 0 : stats.max ? Math.min(4, Math.max(1, Math.ceil(Math.sqrt(v / stats.max) * 4))) : 0;
+
   return (
-    <div className="stack">
-      <SummaryStrip
-        items={[
-          { label: `Pemasukan ${year}`, money: stats.inc, className: 'pos' },
-          { label: `Pengeluaran ${year}`, money: stats.exp },
-          { label: 'Selisih', money: stats.inc - stats.exp, tone: 'auto', sign: 'always' },
-          { label: 'Rata-rata / bulan', money: stats.exp / 12 },
-        ]}
-      />
-      <div className="year-grid">
+    <div className="cal-year-wrap">
+      <section className="card mn-card cal-sum-card">
+        <div className="cal-card-head">
+          <div className="cal-head-left">
+            <h2 className="cal-month-title">{year}</h2>
+            {year !== currentYear && (
+              <button type="button" className="cal-today-btn" onClick={onJumpThisYear}>
+                Tahun ini
+              </button>
+            )}
+          </div>
+          <div className="cal-nav-pair">
+            <button type="button" className="cal-nav-btn" onClick={() => onShiftYear(-1)} aria-label="Tahun sebelumnya">
+              <ChevronLeft aria-hidden />
+            </button>
+            <button type="button" className="cal-nav-btn" onClick={() => onShiftYear(1)} aria-label="Tahun berikutnya">
+              <ChevronRight aria-hidden />
+            </button>
+          </div>
+        </div>
+
+        <div className="cal-sum-list">
+          <div className="cal-sum-row">
+            <span className="cal-sum-lbl">
+              <i className="cal-dot is-inc" aria-hidden /> Pemasukan {year}
+            </span>
+            <strong className="num money-val pos">{formatMoney(stats.inc)}</strong>
+          </div>
+          <div className="cal-sum-row">
+            <span className="cal-sum-lbl">
+              <i className="cal-dot is-exp" aria-hidden /> Pengeluaran {year}
+            </span>
+            <strong className="num money-val">{formatMoney(stats.exp)}</strong>
+          </div>
+          <div className="cal-sum-row">
+            <span className="cal-sum-lbl">
+              <i className="cal-dot is-net" aria-hidden /> Selisih
+            </span>
+            <strong className={`num money-val${stats.net > 0.005 ? ' pos' : stats.net < -0.005 ? ' neg' : ''}`}>
+              {formatMoney(stats.net, { sign: 'always' })}
+            </strong>
+          </div>
+          <div className="cal-sum-row">
+            <span className="cal-sum-lbl">Rata-rata pengeluaran / bulan</span>
+            <strong className="num money-val">{formatMoney(Math.round(stats.exp / 12))}</strong>
+          </div>
+        </div>
+      </section>
+
+      <div className="cal-year-grid">
         {MONTHS.map((mn, mi) => {
           const first = `${year}-${String(mi + 1).padStart(2, '0')}-01`;
           const cells = monthMatrix(first, weekStart);
           return (
-            <div key={mn} className="card year-month">
-              <div className="ym-head">
+            <section key={mn} className="card mn-card cal-ym-card">
+              <div className="cal-ym-head">
                 <strong>{mn}</strong>
-                <span className="muted num money-val">{formatMoney(stats.perMonth[mi], { compact: true })}</span>
+                <span className="num money-val">{formatMoney(stats.perMonth[mi], { compact: true })}</span>
               </div>
-              <div className="ym-week">
+              <div className="cal-ym-week" aria-hidden>
                 {weekDays(weekStart, 'letter').map((x, i) => (
                   <span key={i}>{x.label}</span>
                 ))}
               </div>
-              <div className="ym-grid">
+              <div className="cal-ym-grid">
                 {cells.map((d) => {
                   const out = d.slice(5, 7) !== first.slice(5, 7);
-                  if (out) return <span key={d} className="ym-cell empty" />;
+                  if (out) return <span key={d} className="cal-ym-cell is-empty" />;
                   const a = byDay.get(d);
                   const lv = level(a?.exp ?? 0);
                   return (
                     <button
                       key={d}
                       type="button"
-                      className={`ym-cell lv${lv}${d === today ? ' today' : ''}${dues.has(d) ? ' due' : ''}`}
+                      className={`cal-ym-cell lv${lv}${d === today ? ' is-today' : ''}${dues.has(d) ? ' is-due' : ''}`}
                       onClick={() => onPick(d)}
                       title={`${formatDate(d, 'full')}: pengeluaran ${a ? formatMoney(a.exp) : 'Rp 0'}`}
                       aria-label={formatDate(d, 'full')}
@@ -440,16 +674,17 @@ function YearView({
                   );
                 })}
               </div>
-            </div>
+            </section>
           );
         })}
       </div>
-      <div className="cal-legend justify-end">
-        <span className="muted">Lebih sedikit</span>
+
+      <div className="cal-year-legend">
+        <span>Lebih sedikit</span>
         {[0, 1, 2, 3, 4].map((l) => (
-          <i key={l} className={`ym-cell lv${l}`} />
+          <i key={l} className={`cal-ym-swatch lv${l}`} />
         ))}
-        <span className="muted">Lebih banyak</span>
+        <span>Lebih banyak</span>
       </div>
     </div>
   );
