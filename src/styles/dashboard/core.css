@@ -247,8 +247,28 @@
 }
 .w-card > .card-head.is-compact {
   align-items: flex-start;
-  min-height: 58px;
-  padding: 15px 16px 12px;
+  min-height: 54px;
+  padding: 15px 16px 6px;
+  border-bottom: 0;
+}
+.mn-tx-item-wrap {
+  display: flex;
+  align-items: center;
+}
+.mn-tx-item-wrap > .mn-tx-row {
+  flex: 1;
+  min-width: 0;
+}
+.mn-tx-approve {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  min-height: 32px;
+  margin-right: 12px;
+  border-radius: 50%;
+  background: var(--pos-soft);
+  color: var(--pos-ink);
+  flex: none;
 }
 .w-card > .card-head.is-compact .card-title {
   font-size: 1.0625rem;

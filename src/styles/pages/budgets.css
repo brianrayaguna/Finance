@@ -3,6 +3,7 @@
 
 .mbg-page,
 .gls-page {
+  --mbg-col: 8.3rem;
   container: bgt / inline-size;
   display: flex;
   flex-direction: column;
@@ -14,7 +15,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-4);
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-4);
   min-height: 48px;
 }
 
@@ -22,7 +24,8 @@
 .mbg-desk-right {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
 }
 
 .mbg-month-arrows {
@@ -50,6 +53,9 @@
 }
 
 @media (width < 600px) {
+  .mbg-page {
+    --mbg-col: 5.15rem;
+  }
   .mbg-desk-header,
   .gls-desk-head {
     display: none;
@@ -257,7 +263,7 @@
 /* Kepala kolom bersama */
 .mbg-col-head {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 88px 88px;
+  grid-template-columns: minmax(0, 1fr) var(--mbg-col) var(--mbg-col);
   align-items: center;
   gap: var(--space-2);
   padding: 2px 14px 0;
@@ -288,7 +294,7 @@
 
 .mbg-group-head {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 88px 88px;
+  grid-template-columns: minmax(0, 1fr) var(--mbg-col) var(--mbg-col);
   align-items: center;
   gap: var(--space-2);
   min-height: 50px;
@@ -300,6 +306,7 @@
   align-items: center;
   gap: 8px;
   min-width: 0;
+  overflow: hidden;
   text-align: left;
   font-size: 0.9375rem;
   color: var(--text);
@@ -317,6 +324,7 @@
 }
 
 .mbg-flex-tag {
+  flex: none;
   font-size: 0.65rem;
   font-weight: 700;
   padding: 1px 6px;
@@ -329,7 +337,7 @@
 .mbg-gh-amt-btn,
 .mbg-gh-rem {
   text-align: right;
-  font-size: var(--fs-sm);
+  font-size: 0.78rem;
   font-weight: 700;
   color: var(--text);
   white-space: nowrap;
@@ -372,7 +380,7 @@
 
 .mbg-row-top {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 88px 88px;
+  grid-template-columns: minmax(0, 1fr) var(--mbg-col) var(--mbg-col);
   align-items: center;
   gap: var(--space-2);
 }
@@ -417,12 +425,46 @@
   align-items: center;
   justify-content: flex-end;
   gap: 3px;
+  max-width: 100%;
   min-height: 26px;
   padding: 2px 8px;
   border-radius: var(--radius-pill);
   font-size: var(--fs-xs);
   font-weight: 700;
   white-space: nowrap;
+}
+
+@media (width < 600px) {
+  .mbg-col-head,
+  .mbg-group-head,
+  .mbg-row {
+    padding-inline: 12px;
+  }
+  .mbg-col-head,
+  .mbg-group-head,
+  .mbg-row-top {
+    gap: 6px;
+  }
+  .mbg-gh-toggle {
+    gap: 5px;
+    font-size: 0.875rem;
+  }
+  .mbg-gh-amt,
+  .mbg-gh-amt-btn,
+  .mbg-gh-rem,
+  .mbg-amt-box,
+  .mbg-rem-pill {
+    font-size: 0.72rem;
+  }
+  .mbg-gh-amt-btn {
+    padding: 3px 4px;
+  }
+  .mbg-amt-box {
+    padding: 4px 6px;
+  }
+  .mbg-rem-pill {
+    padding: 2px 6px;
+  }
 }
 
 .mbg-rem-pill.is-pos {
@@ -475,8 +517,14 @@
 .ebs-hero {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 6px;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.ebs-hero .amount-input {
+  width: 100%;
+  max-width: 100%;
+  padding: var(--space-4) var(--space-5);
 }
 
 .ebs-rem {

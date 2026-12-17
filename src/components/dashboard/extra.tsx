@@ -20,6 +20,7 @@ import { useUI, usePrefs } from '../../store/ui';
 import { useData, deleteTemplate } from '../../store/data';
 import { notify } from '../../store/history';
 import { budgetVsActual, cashSeries, categoryBreakdown, dailyExpense, debtInfos } from '../../accounting/reports';
+import { recurringMonthSummary } from '../../accounting/consumer';
 import { buildInsights, type InsightTone } from '../../accounting/insights';
 import { checkIntegrity } from '../../accounting/integrity';
 import { computeStock, inventoryValue, lowStockItems } from '../../accounting/stock';
@@ -42,10 +43,11 @@ const UPCOMING_RANGES = [
 ] as const;
 
 export function UpcomingWidget({ settings }: WidgetProps) {
-  const { b, today } = useDash();
+  const { b, today, month } = useDash();
   const nav = useNavigate();
   const [horizon, setHorizon] = useState<number>(() => Number(settings.days) || 30);
   const withRec = settings.receivables !== false;
+  const recSum = useMemo(() => recurringMonthSummary(b.data, month, today), [b.data, month, today]);
   const list = useMemo(
     () =>
       debtInfos(b.data, today)
@@ -53,25 +55,31 @@ export function UpcomingWidget({ settings }: WidgetProps) {
         .sort((x, y) => (x.tx.dueDate! < y.tx.dueDate! ? -1 : 1)),
     [b, today, horizon, withRec],
   );
+  const pendingRecs = useMemo(
+    () => recSum.occurrences.filter((o) => o.status !== 'paid').slice(0, 3),
+    [recSum.occurrences],
+  );
   const { pay } = sumDebts(list);
+  const totalDue = round2(pay + recSum.expenseRemaining);
   const activeRange = UPCOMING_RANGES.find((r) => r.key === horizon) ?? UPCOMING_RANGES[1];
+  const isEmpty = list.length === 0 && pendingRecs.length === 0;
 
   return (
     <WidgetShell
-      title="Tagihan rutin"
+      title="Rutin"
       titleTo="/hutang-piutang"
       link="Semua"
       sub={
         <>
-          <span className="money-val num">{formatMoney(pay, { compact: true })}</span> jatuh tempo
+          <span className="money-val num">{formatMoney(totalDue, { compact: true })}</span> tersisa bulan ini
         </>
       }
       flush
       actions={
         <CardDropdown
           label={activeRange.label}
-          ariaLabel="Rentang tagihan rutin"
-          mobileSheetTitle="Tagihan rutin"
+          ariaLabel="Rentang rutin"
+          mobileSheetTitle="Rutin"
           items={[
             ...UPCOMING_RANGES.map((r) => ({
               label: r.label,
@@ -80,33 +88,57 @@ export function UpcomingWidget({ settings }: WidgetProps) {
               onSelect: () => setHorizon(r.key),
             })),
             { separator: true },
-            { label: 'Lihat semua tagihan', onSelect: () => nav('/hutang-piutang') },
+            { label: 'Lihat semua rutin', onSelect: () => nav('/hutang-piutang') },
           ]}
         />
       }
       empty={
-        list.length === 0 && {
+        isEmpty && {
           icon: CalendarClock,
           tone: 'orange',
-          title: 'Belum ada tagihan mendatang',
-          text: 'Catat tagihan atau cicilan rutin untuk memantaunya di sini.',
+          title: 'Tidak ada jadwal tersisa',
+          text: 'Tagihan rutin atau cicilan yang akan jatuh tempo tampil di sini.',
           action: (
             <Button size="sm" onClick={() => nav('/hutang-piutang')}>
-              Lihat tagihan
+              Lihat rutin
             </Button>
           ),
         }
       }
     >
       <ul className="mn-rec-list" role="list">
-        {list.slice(0, 4).map((d) => {
+        {pendingRecs.map((oc) => {
+          const days = daysBetween(today, oc.date);
+          const dueText = days < 0 ? `${-days} hari lewat` : days === 0 ? 'Hari ini' : `dalam ${days} hari`;
+          const cat = oc.item.categoryId ? b.acc.get(oc.item.categoryId) : undefined;
+          return (
+            <li key={oc.id}>
+              <Link to="/hutang-piutang" className="mn-rec-row">
+                <IconTile icon={cat?.icon ?? 'repeat'} color={cat?.color ?? 'var(--teal)'} round size="xs" />
+                <span className="mn-rec-info">
+                  <span className="mn-rec-title truncate">{oc.item.name}</span>
+                  <span className="mn-rec-sub truncate">Rutin · {formatDate(oc.date)}</span>
+                </span>
+                <span className="mn-rec-end">
+                  <strong className={`num money-val${oc.item.type === 'income' ? ' pos' : ''}`}>
+                    {oc.item.type === 'income' ? '+' : ''}
+                    {formatMoney(oc.amount)}
+                  </strong>
+                  <span className={`mn-rec-due${days < 0 ? ' neg' : ''}`}>{dueText}</span>
+                </span>
+                <ChevronRight className="mn-row-chev" aria-hidden />
+              </Link>
+            </li>
+          );
+        })}
+        {list.slice(0, Math.max(1, 4 - pendingRecs.length)).map((d) => {
           const days = daysBetween(today, d.tx.dueDate!);
           const isPay = d.kind === 'payable';
           const dueText = days < 0 ? `${-days} hari lewat` : days === 0 ? 'Hari ini' : `dalam ${days} hari`;
           return (
             <li key={d.tx.id}>
               <Link to={debtDetailUrl(d.tx.id)} className="mn-rec-row">
-                <IconTile icon={isPay ? 'handshake' : 'hand-coins'} color={isPay ? 'var(--tone-payable)' : 'var(--tone-receivable)'} size="xs" />
+                <IconTile icon={isPay ? 'handshake' : 'hand-coins'} color={isPay ? 'var(--tone-payable)' : 'var(--tone-receivable)'} round size="xs" />
                 <span className="mn-rec-info">
                   <span className="mn-rec-title truncate">{d.tx.contact || d.tx.description || 'Tagihan'}</span>
                   <span className="mn-rec-sub truncate">
@@ -318,7 +350,7 @@ export function GoalsWidget() {
     <>
       <WidgetShell
         title="Target"
-        titleTo="/anggaran#target"
+        titleTo="/target"
         link="Kelola"
         sub={list.length > 0 ? `${Math.min(list.length, 3)} prioritas utama` : 'Prioritas utama'}
         flush

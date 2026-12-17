@@ -1,7 +1,7 @@
 import { useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Row, SettingsGroup, SwitchRow } from './SettingsParts';
-import { Eye, EyeOff, GripVertical, RotateCcw, Star } from '../../lib/glyphs';
+import { Eye, EyeOff, GripVertical, Lock, RotateCcw, Star } from '../../lib/glyphs';
 import { usePointerReorder } from '../../hooks/usePointerReorder';
 import { LANDING_OPTIONS, usePrefs } from '../../store/ui';
 import {
@@ -141,12 +141,22 @@ function MenuSettings() {
 
   return (
     <>
-      <SettingsGroup title="Tab bawah" desc="Pilih lima menu untuk bilah navigasi ponsel.">
+      <SettingsGroup title="Edit Navigasi (Tab bawah)" desc="Dasbor terkunci di Tab 1; atur 4 tab lainnya sesuai kebutuhan.">
         <div className="tabbar-edit">
           {(['Tab 1', 'Tab 2', 'Tab 3', 'Tab 4', 'Tab 5'] as const).map((slot, i) => (
             <div key={slot} className="tabbar-edit-slot">
-              <span className="muted">{slot}</span>
-              <Select compact value={tabBar[i]} onChange={(v) => setTab(i, v as TabBarRoute)} options={tabOptions} ariaLabel={slot} />
+              <span className="muted">
+                {slot}
+                {i === 0 && ' · Terkunci'}
+              </span>
+              {i === 0 ? (
+                <div className="tabbar-locked-pill">
+                  <Lock size={13} aria-hidden />
+                  <span>Dasbor</span>
+                </div>
+              ) : (
+                <Select compact value={tabBar[i]} onChange={(v) => setTab(i, v as TabBarRoute)} options={tabOptions.filter((o) => o.value !== '/')} ariaLabel={slot} />
+              )}
             </div>
           ))}
         </div>

@@ -761,6 +761,42 @@ body.dragging-nav .navset-row {
   white-space: nowrap;
 }
 
+.tabbar-locked-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--text-3);
+}
+
+.si-version-foot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 28px 16px 12px;
+  text-align: center;
+  color: var(--text-3);
+}
+
+.si-version-foot strong {
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--text-2);
+}
+
+.si-version-foot span {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
 @media (pointer: coarse) {
   .set-row-keys {
     display: none;

@@ -441,7 +441,7 @@ export default function Budgets() {
             onClick={() => toggleSec('income')}
           >
             <ChevronDown className="mbg-gh-chev" aria-hidden />
-            <strong>Pemasukan</strong>
+            <strong className="truncate">Pemasukan</strong>
           </button>
           <span className="mbg-gh-amt num money-val">{formatMoney(model.plannedIncome, { compact: phone })}</span>
           <span className="mbg-gh-rem num money-val pos">
@@ -481,7 +481,7 @@ export default function Budgets() {
                 onClick={() => toggleSec(g.group)}
               >
                 <ChevronDown className="mbg-gh-chev" aria-hidden />
-                <strong>{g.label}</strong>
+                <strong className="truncate">{g.label}</strong>
                 {g.isFlex && <span className="mbg-flex-tag">Flex</span>}
               </button>
               <button
@@ -530,7 +530,7 @@ export default function Budgets() {
               onClick={() => toggleSec('contrib')}
             >
               <ChevronDown className="mbg-gh-chev" aria-hidden />
-              <strong>Kontribusi</strong>
+              <strong className="truncate">Kontribusi</strong>
             </button>
             <span className="mbg-gh-amt num money-val">{formatMoney(model.plannedContributions, { compact: phone })}</span>
             <span className="mbg-gh-rem num money-val">

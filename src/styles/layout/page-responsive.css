@@ -228,6 +228,9 @@
 }
 /* Medium: rail ikon tetap; laci penuh dibuka dari tombol di rail tanpa menggeser konten */
 @media (600px <= width < 1024px) {
+  :root {
+    --page-x: 14px;
+  }
   .main {
     margin-left: var(--sidebar-w-collapsed);
   }
@@ -238,7 +241,7 @@
 /* Compact: sidebar berupa laci, bilah atas ringkas ala Monarch iOS, dan 5 tab bawah */
 @media (width < 600px) {
   :root {
-    --page-x: 16px;
+    --page-x: 14px;
   }
   .app,
   .app.collapsed {

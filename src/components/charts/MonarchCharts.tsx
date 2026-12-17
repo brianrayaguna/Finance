@@ -208,7 +208,7 @@ export function MonarchBarChart({
   const padTop = 18;
   const padBottom = 28;
   const padLeft = 8;
-  const padRight = 8;
+  const padRight = hideAmounts ? 8 : 42;
   const plotH = H - padTop - padBottom;
   const plotW = W - padLeft - padRight;
   const slotW = items.length > 0 ? plotW / items.length : plotW;
@@ -230,7 +230,7 @@ export function MonarchBarChart({
             <g key={t}>
               <line x1={padLeft} y1={y} x2={W - padRight} y2={y} className="mc-grid" />
               {(t === 0.5 || t === 1) && !hideAmounts && (
-                <text x={W - padRight} y={y - 3} textAnchor="end" className="mc-axis-num">
+                <text x={W - 4} y={y + 3} textAnchor="end" className="mc-axis-num">
                   {formatMoney(maxVal * t, { compact: true, symbol: false })}
                 </text>
               )}

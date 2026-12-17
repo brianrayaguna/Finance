@@ -1,20 +1,24 @@
 import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
-  Plus, ChevronDown, ChevronRight, CircleCheck, CreditCard, Handshake, HandCoins,
+  Plus, Check, ChevronDown, ChevronRight, CircleCheck, CreditCard, Handshake, HandCoins,
   Layers, ChartLine, ChartPie, ChartColumnBig, TrendingUp, MapFold, TriangleAlert,
 } from '../../lib/glyphs';
-import { usePrefs, useUI } from '../../store/ui';
+import { useUI } from '../../store/ui';
+import { updateTransaction } from '../../store/data';
+import { notify } from '../../store/history';
 import { useWindowClass } from '../../hooks/useApp';
 import { compareCode } from '../../accounting/coa';
 import { budgetStatus } from '../../accounting/budgets';
+import { consumerMonthlyBudget, txMerchant } from '../../accounting/consumer';
 import { bal, balancesAt, budgetSummary, budgetVsActual, categoryBreakdown, dailyExpense, debtInfos, positionAt, ratios, walletBalances, type MonthPoint } from '../../accounting/reports';
 import { KPI_LABEL, type KpiMetric } from '../../app/dashboardLayout';
 import { KPI_DEST, budgetDetailUrl, budgetPageUrl, debtDetailUrl, debtTabUrl } from '../../app/dashboardLinks';
 import { addDays, addMonths, daysBetween, endOfMonth, formatDate, formatMoney, formatMonth, formatPercent, formatRatio, isZero, relativeDay, round2, startOfMonth } from '../../lib/format';
 import { AnimatedMoney, Badge, Button, IconTile, Money, Progress } from '../ui/primitives';
 import { Menu, type MenuItem } from '../ui/Popover';
-import { CashflowChart, Donut, SpendingComparisonChart, TrendArea } from '../charts/Charts';
+import { CashflowChart, Donut } from '../charts/Charts';
+import { MonarchAreaChart, MonarchBarChart, MonarchSpendingChart } from '../charts/MonarchCharts';
 import { txFlow, txView } from '../tx/txDisplay';
 import {
   CardSheetTrigger, ChartFigure, Delta, Spark, WidgetShell, budgetBarColor, shortMoney, sortNewest, sumDebts, trimSeries, useDash,
@@ -239,13 +243,11 @@ export function HeroWidget({ settings }: WidgetProps) {
           <section className="mn-nw-slide" aria-label="Tren kekayaan bersih">
             {hasHistory ? (
               <ChartFigure summary={chartSummary} className="mn-chart">
-                <TrendArea
-                  data={chartPoints}
-                  dataKey="nw"
-                  height={176}
-                  label="Kekayaan bersih"
+                <MonarchAreaChart
+                  data={chartPoints.map((p) => ({ date: p.full, label: p.label, value: p.nw }))}
                   color="var(--chart-nw)"
-                  showZeroBaseline
+                  variant="compact"
+                  ariaLabel="Grafik kekayaan bersih"
                 />
               </ChartFigure>
             ) : (
@@ -355,14 +357,11 @@ export function HeroWidget({ settings }: WidgetProps) {
     >
       {hasHistory ? (
         <ChartFigure summary={chartSummary} className="mn-chart">
-          <TrendArea
-            data={chartPoints}
-            dataKey="nw"
-            height={224}
-            label="Kekayaan bersih"
+          <MonarchAreaChart
+            data={chartPoints.map((p) => ({ date: p.full, label: p.label, value: p.nw }))}
             color="var(--chart-nw)"
-            showAxis
-            showYAxis
+            variant="hero"
+            ariaLabel="Grafik kekayaan bersih"
           />
         </ChartFigure>
       ) : (
@@ -579,8 +578,6 @@ function MonthlySpendingCard() {
   }, [view, d.series]);
 
   const hasComparison = comparison.some((p) => (p.current ?? 0) > 0.004 || p.prev > 0.004);
-  const lastPoint = [...comparison].reverse().find((p) => p.current !== undefined);
-  const endLabel = lastPoint?.current ? formatMoney(lastPoint.current, { compact: true }) : undefined;
   const prevLegend = view === 'vs_avg' ? 'Rata-rata 3 bln' : 'Bulan lalu';
   const chartSummary =
     view === 'cashflow'
@@ -628,7 +625,17 @@ function MonthlySpendingCard() {
         cfSix.some((s) => s.income > 0.004 || s.expense > 0.004) ? (
           <>
             <ChartFigure summary={chartSummary} className="mn-chart">
-              <CashflowChart data={cfSix} height={d.compactWidth ? 172 : 204} showNet />
+              <MonarchBarChart
+                mode="cashflow"
+                items={cfSix.map((s) => ({
+                  key: s.month,
+                  label: s.full,
+                  shortLabel: s.label,
+                  income: s.income,
+                  expense: s.expense,
+                }))}
+                ariaLabel="Grafik arus kas 6 bulan"
+              />
             </ChartFigure>
             <div className="mn-spend-legend" aria-hidden>
               <span>
@@ -638,10 +645,6 @@ function MonthlySpendingCard() {
               <span>
                 <i className="mn-lg-exp" />
                 Pengeluaran
-              </span>
-              <span>
-                <i className="mn-lg-net" />
-                Arus bersih
               </span>
             </div>
           </>
@@ -703,13 +706,13 @@ function MonthlySpendingCard() {
       ) : hasComparison ? (
         <>
           <ChartFigure summary={chartSummary} className="mn-chart">
-            <SpendingComparisonChart
-              data={comparison}
-              height={d.compactWidth ? 168 : 204}
-              currentLabel="Bulan ini"
-              prevLabel={prevLegend}
-              endLabel={endLabel}
-              hideXAxis={d.compactWidth}
+            <MonarchSpendingChart
+              data={comparison.map((p, idx) => ({
+                day: idx + 1,
+                current: p.current ?? null,
+                previous: p.prev,
+              }))}
+              ariaLabel={chartSummary}
             />
           </ChartFigure>
           <div className="mn-spend-legend" aria-hidden>
@@ -889,44 +892,43 @@ type TxFilter = 'all' | 'review' | 'expense' | 'income';
 
 export function RecentWidget({ settings }: WidgetProps) {
   const { b, today, compactWidth } = useDash();
-  const lastReviewDate = usePrefs((s) => s.lastReviewDate);
   const nav = useNavigate();
   const openTx = useUI((s) => s.openTx);
-  const editTx = useUI((s) => s.editTx);
   const [filter, setFilter] = useState<TxFilter>('all');
   const count = Number(settings.count) || 5;
-  const reviewCutoff = lastReviewDate || addDays(today, -7);
-  const { recent, totalMatching } = useMemo(() => {
+  const { recent, totalMatching, pendingCount } = useMemo(() => {
+    const pending = b.data.transactions.filter((t) => !t.hidden && t.needsReview);
     const filtered = b.data.transactions.filter((t) => {
-      if (t.date > today) return false;
-      if (filter === 'review') {
-        const uncat = (t.type === 'expense' || t.type === 'income') && !t.categoryId;
-        const newer = t.date > reviewCutoff;
-        return uncat || newer;
-      }
+      if (t.hidden || t.type === 'opening' || t.date > today) return false;
+      if (filter === 'review') return !!t.needsReview;
       if (filter === 'expense') return t.type === 'expense';
       if (filter === 'income') return t.type === 'income';
       return true;
     });
-    return { recent: sortNewest(filtered, count), totalMatching: filtered.length };
-  }, [b, today, count, filter, reviewCutoff]);
+    return { recent: sortNewest(filtered, count), totalMatching: filtered.length, pendingCount: pending.length };
+  }, [b, today, count, filter]);
 
   const filterLabel =
     filter === 'review'
-      ? 'Perlu ditinjau'
+      ? `Perlu ditinjau${pendingCount > 0 ? ` (${pendingCount})` : ''}`
       : filter === 'expense'
         ? 'Pengeluaran'
         : filter === 'income'
           ? 'Pemasukan'
-          : 'Semua transaksi';
+          : 'Terbaru';
+
+  const approveReview = (id: string, title: string) => {
+    const hid = updateTransaction(id, { needsReview: undefined }, `Tandai ${title} sudah ditinjau`);
+    if (hid) notify(`${title} ditandai sudah ditinjau`, hid);
+  };
 
   return (
     <WidgetShell
       title="Transaksi"
-      titleTo="/transaksi"
+      titleTo={filter === 'review' ? '/transaksi?tinjau=1' : '/transaksi'}
       link="Semua"
-      sub="Terbaru"
-      mobileSub={filter === 'all' ? 'Terbaru' : filterLabel}
+      sub={filterLabel}
+      mobileSub={filterLabel}
       flush
       actions={
         <CardDropdown
@@ -935,8 +937,8 @@ export function RecentWidget({ settings }: WidgetProps) {
           mobileSheetTitle="Transaksi"
           items={[
             { heading: 'Tampilkan' },
-            { label: 'Semua transaksi', role: 'radio', checked: filter === 'all', onSelect: () => setFilter('all') },
-            { label: 'Perlu ditinjau', role: 'radio', checked: filter === 'review', onSelect: () => setFilter('review') },
+            { label: 'Terbaru', role: 'radio', checked: filter === 'all', onSelect: () => setFilter('all') },
+            { label: `Perlu ditinjau${pendingCount > 0 ? ` (${pendingCount})` : ''}`, role: 'radio', checked: filter === 'review', onSelect: () => setFilter('review') },
             { label: 'Pengeluaran', role: 'radio', checked: filter === 'expense', onSelect: () => setFilter('expense') },
             { label: 'Pemasukan', role: 'radio', checked: filter === 'income', onSelect: () => setFilter('income') },
             { separator: true },
@@ -951,7 +953,12 @@ export function RecentWidget({ settings }: WidgetProps) {
               icon: CircleCheck,
               tone: 'green',
               title: 'Semua sudah ditinjau!',
-              text: 'Transaksi yang perlu diperiksa akan muncul di sini.',
+              text: 'Transaksi bertanda perlu ditinjau akan muncul di sini.',
+              action: (
+                <Button size="sm" onClick={() => nav('/transaksi')}>
+                  Lihat semua transaksi
+                </Button>
+              ),
             }
           : {
               icon: CreditCard,
@@ -967,7 +974,7 @@ export function RecentWidget({ settings }: WidgetProps) {
       after={
         compactWidth && recent.length > 0 && totalMatching > recent.length ? (
           <div className="mn-card-foot">
-            <Link to="/transaksi" className="mn-foot-btn">
+            <Link to={filter === 'review' ? '/transaksi?tinjau=1' : '/transaksi'} className="mn-foot-btn">
               Lihat semua {totalMatching.toLocaleString('id-ID')} transaksi
             </Link>
           </div>
@@ -981,20 +988,31 @@ export function RecentWidget({ settings }: WidgetProps) {
           const cat = t.categoryId ? b.acc.get(t.categoryId) : undefined;
           const catLabel = cat?.name ?? v.kind;
           const signText = v.sign === 1 ? '+' : '';
+          const dotStyle: CSSProperties = { '--c': cat?.color ?? v.color } as CSSProperties;
+          const title = txMerchant(t);
           return (
-            <li key={t.id}>
-              <button type="button" className="mn-tx-row" onClick={() => editTx(t)}>
-                <IconTile icon={v.icon} color={v.color} size="xs" />
-                <span className="mn-tx-name truncate">{v.title}</span>
+            <li key={t.id} className="mn-tx-item-wrap">
+              <button type="button" className="mn-tx-row" onClick={() => nav(`/transaksi?tx=${t.id}`)}>
+                <IconTile icon={v.icon} color={v.color} round size="xs" />
+                <span className="mn-tx-name truncate">{title}</span>
                 <span className="mn-tx-cat truncate">
-                  <span className="mn-tx-cat-dot" style={{ '--c': cat?.color ?? v.color } as CSSProperties} aria-hidden />
+                  <span className="mn-tx-cat-dot" style={dotStyle} aria-hidden />
                   <span className="truncate">{catLabel}</span>
                 </span>
                 <span className={`mn-tx-amt num money-val${v.sign === 1 ? ' pos' : ''}`}>
                   {signText}{formatMoney(v.amount)}
                 </span>
-                <ChevronRight className="mn-row-chev" aria-hidden />
               </button>
+              {filter === 'review' && t.needsReview && (
+                <button
+                  type="button"
+                  className="mn-tx-approve"
+                  onClick={() => approveReview(t.id, title)}
+                  aria-label={`Tandai ${title} sudah ditinjau`}
+                >
+                  <Check aria-hidden />
+                </button>
+              )}
             </li>
           );
         })}
@@ -1064,9 +1082,10 @@ export function BudgetsWidget({ settings }: WidgetProps) {
   const cur = series[series.length - 1];
   const prev3 = series.slice(-4, -1).filter((m) => m.income > 0);
   const avgInc = prev3.length > 0 ? round2(prev3.reduce((s, m) => s + m.income, 0) / prev3.length) : cur.income;
-  const plannedIncome = Math.max(cur.income, avgInc, summary.totalBudget);
+  const consumerBgt = useMemo(() => consumerMonthlyBudget(b.data, month), [b.data, month]);
+  const plannedIncome = consumerBgt.plannedIncome > 0 ? consumerBgt.plannedIncome : Math.max(cur.income, avgInc, summary.totalBudget);
   const netSaved = round2(Math.max(0, cur.income - cur.expense));
-  const plannedSavings = round2(Math.max(0, plannedIncome - summary.totalBudget));
+  const plannedSavings = round2(Math.max(0, plannedIncome - consumerBgt.plannedExpense));
 
   const dayNum = Number(today.slice(8));
   const dayShare = isCurrent ? dayNum / Number(to.slice(8)) : 1;
@@ -1178,7 +1197,7 @@ export function BudgetsWidget({ settings }: WidgetProps) {
           </li>
 
           <li>
-            <Link to="/anggaran#target" className="mn-budget-row">
+            <Link to="/target" className="mn-budget-row">
               <div className="mn-budget-top">
                 <span className="mn-budget-name">Tabungan</span>
                 <span className="mn-budget-cap num">

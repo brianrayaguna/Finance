@@ -11,7 +11,7 @@ import { describePeriod } from '../components/ui/PeriodPicker';
 import { Button } from '../components/ui/primitives';
 import { Select } from '../components/ui/Select';
 import { useWindowClass } from '../hooks/useApp';
-import { ChevronRight } from '../lib/glyphs';
+import { ChevronRight, Store, Tag, Wand2 } from '../lib/glyphs';
 import { isLowEndDevice } from '../lib/perf';
 import { isNativeApp } from '../lib/saveFile';
 import { REPORT_PRESET_OPTIONS, usePrefs, useUI, type ThemeMode } from '../store/ui';
@@ -32,12 +32,31 @@ export default function Settings() {
     if (h === 'integritas') return <Navigate to="/pengaturan/data#integritas" replace />;
     if (SETTINGS_SECTIONS.some((s) => s.id === h)) return <Navigate to={`/pengaturan/${h}`} replace />;
   }
-  // Ponsel: /pengaturan berupa daftar menu, setiap bagian di halaman sendiri.
+  // Ponsel: /pengaturan berupa daftar menu ala Monarch iOS, setiap bagian di halaman sendiri.
   if (isPhone && !bagian)
     return (
-      <div>
-        <PageHeader title="Pengaturan" />
+      <div className="settings-mobile-hub">
         <nav className="settings-index" aria-label="Bagian pengaturan">
+          <div className="si-group">
+            <h2 className="settings-group-label">Pengelolaan</h2>
+            {[
+              { to: '/akun', label: 'Kategori', desc: 'Atur grup anggaran Tetap, Fleksibel & urutan', icon: Tag },
+              { to: '/aturan', label: 'Aturan', desc: 'Kategorisasi dan otomatisasi transaksi', icon: Wand2 },
+              { to: '/merchant', label: 'Merchant', desc: 'Kelola & gabungkan nama merchant', icon: Store },
+            ].map((item) => (
+              <Link key={item.to} to={item.to} className="si-row">
+                <span className="si-ico" aria-hidden>
+                  <item.icon />
+                </span>
+                <span className="si-text">
+                  <span className="si-label">{item.label}</span>
+                  <span className="si-desc">{item.desc}</span>
+                </span>
+                <ChevronRight className="si-chev" aria-hidden />
+              </Link>
+            ))}
+          </div>
+
           {SETTINGS_GROUPS.map((group) => (
             <div key={group.label} className="si-group">
               <h2 className="settings-group-label">{group.label}</h2>
@@ -56,6 +75,12 @@ export default function Settings() {
             </div>
           ))}
         </nav>
+
+        <footer className="si-version-foot">
+          <LogoMark size={28} />
+          <strong>Keuanganku</strong>
+          <span>VERSI {APP_VERSION}</span>
+        </footer>
       </div>
     );
 

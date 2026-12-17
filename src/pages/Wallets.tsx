@@ -293,13 +293,14 @@ export default function Wallets() {
                       <span className="acc-group-title">{g.meta.label}</span>
                       <span className={`acc-group-delta num${isZero(g.delta1M) ? '' : gDeltaGood ? ' pos' : ' neg'}`}>
                         {isZero(g.delta1M) ? (
-                          'Rp 0 · 1 bulan'
+                          <span>Rp 0 · 1 bulan</span>
                         ) : (
                           <>
-                            {g.delta1M > 0 ? '↑' : '↓'}{' '}
-                            <span className="money-val">{formatMoney(Math.abs(g.delta1M), { compact: true })}</span>
-                            {g.deltaPct1M !== null && ` (${formatPercent(Math.abs(g.deltaPct1M) / 100, 1)})`}
-                            <span className="acc-group-delta-tf"> 1 bulan</span>
+                            <span className="money-val">
+                              {g.delta1M > 0 ? '↑' : '↓'} {formatMoney(Math.abs(g.delta1M), { compact: true })}
+                              {g.deltaPct1M !== null && ` (${formatPercent(Math.abs(g.deltaPct1M) / 100, 1)})`}
+                            </span>
+                            <span className="acc-group-delta-tf">1 bulan</span>
                           </>
                         )}
                       </span>
