@@ -87,21 +87,6 @@
   color: var(--accent-ink);
 }
 
-/* Arus Kas Visual Monarch */
-.cf-wrap {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-6);
-}
-
-.cf-chart-card {
-  background: var(--surface);
-}
-
-.cf-chart-body {
-  padding-top: 14px;
-}
-
 .cf-cadence {
   display: inline-flex;
   align-items: center;
@@ -133,7 +118,6 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: var(--space-3) var(--space-4);
-  margin-top: 2px;
 }
 
 .cf-period-lead {
@@ -144,42 +128,18 @@
   min-width: 0;
 }
 
-.cf-period-actions {
-  display: inline-flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-5);
-  margin-left: auto;
-}
-
 .cf-period-title {
   margin: 0;
-  font-size: 1.1875rem;
+  font-size: 1.125rem;
   font-weight: 700;
   letter-spacing: -0.02em;
   color: var(--text);
 }
 
-.cf-tx-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  color: var(--teal);
-}
-
-.cf-tx-link:hover {
-  color: var(--teal-ink);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-/* 4 Kartu KPI Tengah ala Monarch Cash Flow */
 .cf-kpi-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-6);
+  gap: var(--space-4);
 }
 
 @container rep (width < 52rem) {
@@ -194,23 +154,18 @@
   align-items: center;
   justify-content: center;
   text-align: center;
-  gap: 6px;
-  padding: 22px 14px;
+  gap: 4px;
+  padding: 16px 12px;
   background: var(--surface);
   min-width: 0;
-  container-type: inline-size;
 }
 
 .cf-kpi-val {
   font-family: var(--font-num);
-  font-size: clamp(0.9375rem, 11.2cqi, 1.375rem);
+  font-size: 1.1875rem;
   font-weight: 700;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.02em;
   color: var(--text);
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .cf-kpi-val.pos {
@@ -228,133 +183,361 @@
 .cf-kpi-lbl {
   font-size: 0.6875rem;
   font-weight: 700;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
   color: var(--text-3);
 }
 
-/* Kartu Rincian Kategori Batang Horizontal ala Monarch */
-.cf-cat-card {
-  background: var(--surface);
+/* ═══════════ Arus Kas Monarch iOS ═══════════ */
+.cf-monarch,
+.cf-drill-page,
+.cf-formal-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
 }
 
-.cf-cat-total {
+.cf-hero-chart {
+  padding: 6px 0 2px;
+}
+
+.cf-flat-sec {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: 16px;
+  background: var(--surface);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+@media (width < 600px) {
+  .rep-header {
+    display: none;
+  }
+  .cf-flat-sec {
+    margin-inline: calc(var(--page-x) * -1);
+    padding-inline: var(--page-x);
+    border-radius: 0;
+    box-shadow: none;
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+  }
+  .cf-kpi-val {
+    font-size: 1.125rem;
+  }
+}
+
+.cf-sec-title {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: var(--text);
+}
+
+.cf-sum-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.cf-sum-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 44px;
+  border-top: 1px solid var(--line);
+  font-size: var(--fs-md);
+}
+
+.cf-sum-row:first-child {
+  border-top: 0;
+}
+
+.cf-sum-lbl {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 550;
+  color: var(--text-2);
+}
+
+.cf-dot {
+  width: 9px;
+  min-height: 9px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  flex: none;
+}
+
+.cf-dot.is-inc {
+  background: var(--chart-inc);
+}
+
+.cf-dot.is-exp {
+  background: var(--chart-exp);
+}
+
+.cf-dot.is-sav {
+  background: var(--text);
+}
+
+.cf-sum-row strong.pos {
+  color: var(--pos);
+}
+
+.cf-sum-row strong.neg {
+  color: var(--neg);
+}
+
+.cf-sav-btn {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+}
+
+.cf-sav-dashed {
+  border-bottom: 1.5px dashed var(--line-strong);
+  padding-bottom: 1px;
+  color: var(--text);
+}
+
+.cf-rate-pill {
+  font-size: var(--fs-xs);
+  font-weight: 650;
+  color: var(--teal-ink);
+  background: var(--teal-soft);
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+}
+
+.cf-bd-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.cf-bd-total {
   font-size: var(--fs-md);
   font-weight: 700;
   color: var(--text);
 }
 
-.cf-cat-total.pos {
+.cf-bd-total.pos {
   color: var(--pos);
 }
 
-.cf-bar-list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 14px 16px 18px;
+/* Tab KATEGORI | GRUP | MERCHANT */
+.cf-dim-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-bottom: 2px;
 }
 
-.cf-bar-row {
-  position: relative;
+.cf-dim-pill {
+  min-height: 30px;
+  padding: 0 12px;
+  border-radius: var(--radius-pill);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--text-3);
+  background: transparent;
+  transition: background-color var(--dur-1), color var(--dur-1);
+}
+
+.cf-dim-pill.on {
+  background: var(--surface-3);
+  color: var(--text);
+}
+
+.cf-empty-note {
+  padding: 16px 0;
+  font-size: var(--fs-sm);
+  color: var(--text-3);
+}
+
+.cf-bd-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.cf-bd-row {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  width: 100%;
+  padding: 11px 0;
+  text-align: left;
+  border-top: 1px solid var(--line);
+  transition: opacity var(--dur-1);
+}
+
+.cf-bd-row:first-child {
+  border-top: 0;
+}
+
+.cf-bd-row:active {
+  opacity: 0.72;
+}
+
+.cf-bd-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-4);
-  width: 100%;
-  min-height: 44px;
-  padding: 8px 14px;
-  border-radius: var(--radius-sm);
-  overflow: hidden;
-  text-align: left;
-  transition: filter var(--dur-1);
-}
-
-.cf-bar-row:hover {
-  filter: brightness(0.97);
-}
-
-:root[data-theme='dark'] .cf-bar-row:hover {
-  filter: brightness(1.1);
-}
-
-.cf-bar-fill {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  min-height: 100%;
-  max-height: 100%;
-  pointer-events: none;
-}
-
-.cf-cat-card.is-inc .cf-bar-fill rect {
-  fill: var(--pos-soft);
-}
-
-.cf-cat-card.is-exp .cf-bar-fill rect {
-  fill: var(--neg-soft);
-}
-
-:root[data-theme='dark'] .cf-cat-card.is-inc .cf-bar-fill rect {
-  fill: rgba(46, 153, 104, 0.24);
-}
-
-:root[data-theme='dark'] .cf-cat-card.is-exp .cf-bar-fill rect {
-  fill: rgba(168, 66, 72, 0.34);
-}
-
-.cf-bar-left,
-.cf-bar-right {
-  position: relative;
-  z-index: 1;
-}
-
-.cf-bar-left {
-  display: inline-flex;
-  align-items: center;
   gap: var(--space-3);
   min-width: 0;
 }
 
-.cf-bar-name {
+.cf-bd-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.cf-bd-name {
   font-size: var(--fs-md);
-  font-weight: 550;
+  font-weight: 600;
   color: var(--text);
 }
 
-.cf-bar-right {
+.cf-bd-right {
   display: inline-flex;
   align-items: baseline;
-  gap: 6px;
+  gap: 5px;
   white-space: nowrap;
   flex: none;
   font-size: var(--fs-sm);
 }
 
-.cf-bar-right strong {
+.cf-bd-right strong {
   font-weight: 650;
   color: var(--text);
 }
 
-.cf-bar-pct {
+.cf-bd-pct {
   font-size: var(--fs-xs);
-  color: var(--text-2);
+  color: var(--text-3);
+}
+
+.cf-bd-chev {
+  font-size: var(--icon-xs);
+  color: var(--text-4);
+}
+
+.cf-bd-track {
+  width: 100%;
+  min-height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  overflow: hidden;
+}
+
+.cf-bd-fill {
+  display: block;
+  min-height: 6px;
+  border-radius: var(--radius-pill);
+}
+
+.cf-bd-fill.is-inc {
+  background: var(--chart-inc);
+}
+
+.cf-bd-fill.is-exp {
+  background: var(--chart-exp);
+}
+
+/* Drilldown Arus Kas */
+.cf-drill-desk-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  min-height: 48px;
+}
+
+.cf-drill-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-right: auto;
+}
+
+.cf-drill-title h1 {
+  font-size: 1.25rem;
+  font-weight: 700;
 }
 
 @media (width < 600px) {
-  .rep-header {
-    min-height: 0;
-    margin-bottom: 0;
-  }
-  .rep-header-left > .page-title {
+  .cf-drill-desk-head {
     display: none;
   }
-  .rep-header-right {
-    width: 100%;
-    justify-content: flex-end;
-  }
-  .cf-kpi-val {
-    font-size: 1.125rem;
+}
+
+.cf-drill-txs {
+  display: flex;
+  flex-direction: column;
+}
+
+.cf-drill-day {
+  padding: 8px 0 4px;
+  font-size: var(--fs-xs);
+  font-weight: 650;
+  color: var(--text-3);
+}
+
+.cf-drill-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 54px;
+  padding: 10px 0;
+  text-align: left;
+  border-top: 1px solid var(--line);
+}
+
+.cf-drill-mid {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.cf-drill-mid strong {
+  font-size: var(--fs-md);
+  font-weight: 600;
+  color: var(--text);
+}
+
+.cf-drill-mid span {
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+
+.cf-more-btn {
+  display: flex;
+  justify-content: center;
+  padding-top: 12px;
+}
+
+.cf-mobile-formal-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+@media (width >= 600px) {
+  .cf-formal-back-desk {
+    display: none;
   }
 }
 

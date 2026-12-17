@@ -1,34 +1,44 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { AnimatePresence, m as motion } from 'framer-motion';
-import { useTransformFrom } from '../lib/motion';
 import {
-  FileSpreadsheet,
-  Printer,
-  Download,
-  List,
-  CircleCheck,
-  Package,
-  TriangleAlert,
+  ArrowLeft,
+  CalendarDays,
   ChevronDown,
   ChevronRight,
-  TrendingUp,
+  CircleCheck,
+  Download,
+  Ellipsis,
+  FileSpreadsheet,
+  List,
+  Package,
+  Printer,
+  TriangleAlert,
 } from '../lib/glyphs';
 import { useBooks, useToday } from '../hooks/useApp';
 import { useExcelExport } from '../hooks/useExcelExport';
 import { usePrefs } from '../store/ui';
-import { buildReport, categoryBreakdown, monthlySeries, periodFlow, positionAt, ratios, type Books, type Ratio } from '../accounting/reports';
-import type { Report } from '../accounting/types';
+import { buildReport, periodFlow, positionAt, ratios, type Books, type Ratio } from '../accounting/reports';
+import {
+  consumerCashFlow,
+  type CashFlowBreakdownRow,
+  type CashFlowDimension,
+  type CashFlowTimeframe,
+} from '../accounting/consumer';
+import type { Report, Transaction } from '../accounting/types';
 import { resolveBounds } from '../accounting/periods';
-import { formatDate, formatMoney, formatMonth, formatPercent, formatRatio, periodLabel, round2 } from '../lib/format';
-import { Badge, Button, Dots, Switch, Checkbox, EmptyState, IconTile } from '../components/ui/primitives';
-import { modKey } from '../lib/layers';
-import { PeriodPicker, resolvePreset, type PeriodValue, describePeriod } from '../components/ui/PeriodPicker';
+import { formatDate, formatMoney, formatPercent, formatRatio, periodLabel, round2 } from '../lib/format';
+import { Badge, Button, Checkbox, Dots, IconTile, Switch } from '../components/ui/primitives';
+import { PeriodPicker, describePeriod, resolvePreset, type PeriodValue } from '../components/ui/PeriodPicker';
 import { Segmented } from '../components/ui/Segmented';
 import { Menu } from '../components/ui/Popover';
 import { Modal } from '../components/ui/Modal';
-import { CashflowChart, TrendArea } from '../components/charts/Charts';
+import { MonarchBarChart } from '../components/charts/MonarchCharts';
 import { ReportView } from '../components/report/ReportView';
+import { useTopbar } from '../components/layout/TopbarContext';
+import { CashFlowDrilldownView } from '../components/reports/CashFlowDrilldownView';
+import { TransactionDetailView } from '../components/transactions/TransactionDetailView';
+import { SplitTransactionSheet } from '../components/transactions/SplitTransactionSheet';
+import { RuleModal } from '../components/transactions/RuleModal';
 import { REPORTS, type ReportKey } from '../app/reports';
 import '../styles/pages/reports.css';
 
@@ -44,8 +54,19 @@ const PRIMARY_TABS: { key: ViewTab; label: string }[] = [
 ];
 
 const EXTRA_REPORTS: ReportKey[] = ['arus-kas', 'ekuitas', 'lajur', 'umur-piutang', 'umur-hutang', 'anggaran'];
-
 const AS_OF_REPORTS = new Set<ReportKey>(['neraca', 'umur-piutang', 'umur-hutang']);
+
+const TF_ITEMS: { id: CashFlowTimeframe; label: string }[] = [
+  { id: 'monthly', label: 'Bulanan' },
+  { id: 'quarterly', label: 'Kuartalan' },
+  { id: 'yearly', label: 'Tahunan' },
+];
+
+const DIM_ITEMS: { id: CashFlowDimension; label: string }[] = [
+  { id: 'category', label: 'KATEGORI' },
+  { id: 'group', label: 'GRUP' },
+  { id: 'merchant', label: 'MERCHANT' },
+];
 
 function rowVal(report: Report | null, key: string, col = 0): number {
   return report?.rows.find((r) => r.key === key)?.values[col] ?? 0;
@@ -165,28 +186,28 @@ function buildReportKpis(
   }
 }
 
-function contextualLinkFor(reportKey: ReportKey | null): { to: string; label: string } | null {
-  if (!reportKey || reportKey === 'laba-rugi' || reportKey === 'arus-kas') return { to: '/transaksi', label: 'Lihat transaksi' };
-  if (reportKey === 'neraca') return { to: '/dompet', label: 'Lihat akun' };
-  if (reportKey === 'anggaran') return { to: '/anggaran', label: 'Kelola anggaran' };
-  if (reportKey === 'umur-piutang' || reportKey === 'umur-hutang') return { to: '/hutang-piutang', label: 'Lihat hutang & piutang' };
-  return null;
-}
-
 export default function Reports() {
-  const tf = useTransformFrom();
   const b = useBooks();
   const today = useToday();
   const nav = useNavigate();
   const [params, setParams] = useSearchParams();
   const rawR = params.get('r');
-  const activeTab: ViewTab =
-    rawR && REPORTS.some((r) => r.key === rawR) ? (rawR as ReportKey) : 'ringkasan';
+  const activeTab: ViewTab = rawR && REPORTS.some((r) => r.key === rawR) ? (rawR as ReportKey) : 'ringkasan';
   const reportPreset = usePrefs((s) => s.reportPreset);
   const [period, setPeriod] = useState<PeriodValue>(() => resolvePreset(reportPreset, b.fyStartMonth, today));
   const [compare, setCompare] = useState(false);
-  const [cadence, setCadence] = useState<'monthly' | 'quarterly'>('monthly');
-  const [nwMetric, setNwMetric] = useState<'netWorth' | 'assets'>('netWorth');
+
+  // State khusus Arus Kas Monarch
+  const [cfTf, setCfTf] = useState<CashFlowTimeframe>('monthly');
+  const [cfPeriodKey, setCfPeriodKey] = useState<string | undefined>(undefined);
+  const [incDim, setIncDim] = useState<CashFlowDimension>('category');
+  const [expDim, setExpDim] = useState<CashFlowDimension>('category');
+  const [showSavingsRate, setShowSavingsRate] = useState(false);
+  const [drilldown, setDrilldown] = useState<{ direction: 'income' | 'expense'; dimension: CashFlowDimension; targetKey: string } | null>(null);
+  const [detailTxId, setDetailTxId] = useState<string | null>(null);
+  const [splitTx, setSplitTx] = useState<Transaction | null>(null);
+  const [ruleSeedTx, setRuleSeedTx] = useState<Transaction | null>(null);
+
   const { exporting, run: runExport } = useExcelExport();
   const [pack, setPack] = useState(params.get('ekspor') === '1');
 
@@ -199,6 +220,23 @@ export default function Reports() {
     }
   }, [params, setParams]);
 
+  const selectTab = (k: ViewTab) => {
+    setDrilldown(null);
+    setDetailTxId(null);
+    if (k === 'ringkasan') setParams({}, { replace: true });
+    else setParams({ r: k }, { replace: true });
+  };
+
+  const cfInc = useMemo(
+    () => consumerCashFlow(b.data, cfTf, incDim, cfPeriodKey, today),
+    [b.data, cfTf, incDim, cfPeriodKey, today],
+  );
+  const cfExp = useMemo(
+    () => consumerCashFlow(b.data, cfTf, expDim, cfPeriodKey, today),
+    [b.data, cfTf, expDim, cfPeriodKey, today],
+  );
+  const cfSelected = cfInc.selected;
+
   const reportKey: ReportKey | null = activeTab === 'ringkasan' ? null : activeTab;
   const meta = reportKey ? REPORTS.find((r) => r.key === reportKey)! : null;
   const { from, to } = resolveBounds(period, b.entries, today);
@@ -208,65 +246,11 @@ export default function Reports() {
   );
   const ratioList = useMemo(() => (reportKey === 'rasio' ? ratios(b, { from, to, label: '' }) : []), [b, reportKey, from, to]);
   const checks = report?.checks ?? [];
-
-  const selectTab = (k: ViewTab) => {
-    if (k === 'ringkasan') setParams({}, { replace: true });
-    else setParams({ r: k }, { replace: true });
-  };
-
-  const rawSeries = useMemo(() => monthlySeries(b, today.slice(0, 7), 12, today), [b, today]);
-
-  const cfSeries = useMemo(() => {
-    if (cadence === 'monthly') {
-      return rawSeries.map((s) => ({
-        ...s,
-        full: formatMonth(s.month) + (s.partial ? ' (berjalan)' : ''),
-      }));
-    }
-    const qMap = new Map<string, { label: string; full: string; income: number; expense: number; net: number }>();
-    for (const s of rawSeries) {
-      const yr = s.month.slice(0, 4);
-      const q = Math.floor((Number(s.month.slice(5, 7)) - 1) / 3) + 1;
-      const k = `${yr}-Q${q}`;
-      const cur = qMap.get(k) ?? { label: `Q${q} ${yr.slice(2)}`, full: `Kuartal ${q} ${yr}`, income: 0, expense: 0, net: 0 };
-      cur.income = round2(cur.income + s.income);
-      cur.expense = round2(cur.expense + s.expense);
-      cur.net = round2(cur.income - cur.expense);
-      qMap.set(k, cur);
-    }
-    return [...qMap.values()];
-  }, [rawSeries, cadence]);
-
-  const nwChartData = useMemo(
-    () =>
-      rawSeries.map((s) => ({
-        label: s.label,
-        full: formatMonth(s.month) + (s.partial ? ' (berjalan)' : ''),
-        netWorth: s.netWorth,
-        assets: s.assets,
-      })),
-    [rawSeries],
-  );
-
-  const revBreak = useMemo(() => categoryBreakdown(b, from, to, 'revenue'), [b, from, to]);
-  const expBreak = useMemo(() => categoryBreakdown(b, from, to, 'expense'), [b, from, to]);
-  const totalSavings = round2(revBreak.total - expBreak.total);
-  const savingsRate = revBreak.total > 0.005 ? totalSavings / revBreak.total : null;
-
-  const ringkasanKpis: KpiItem[] = [
-    { label: 'Pemasukan', value: formatMoney(revBreak.total), tone: 'pos', money: true },
-    { label: 'Pengeluaran', value: formatMoney(expBreak.total), tone: 'neg', money: true },
-    { label: 'Total tabungan', value: formatMoney(totalSavings, { sign: 'always' }), tone: signedTone(totalSavings), money: true },
-    { label: 'Rasio tabungan', value: savingsRate === null ? '0%' : formatPercent(savingsRate, 0) },
-  ];
-
   const reportKpis = useMemo(
     () => (reportKey ? buildReportKpis(reportKey, report, ratioList, b, from, to) : []),
     [reportKey, report, ratioList, b, from, to],
   );
-
   const periodHeading = reportKey && AS_OF_REPORTS.has(reportKey) ? `Per ${formatDate(to, 'long')}` : periodLabel(from, to);
-  const quickLink = contextualLinkFor(reportKey);
 
   const exportOne = () =>
     runExport(async ({ exportReports, exportRatios }) => {
@@ -286,14 +270,151 @@ export default function Reports() {
       await exportTransactions(b, rows, { from, to });
     });
 
+  const formalMenuItems = [
+    { label: 'Laporan Laba Rugi', onSelect: () => selectTab('laba-rugi') },
+    { label: 'Posisi Keuangan (Neraca)', onSelect: () => selectTab('neraca') },
+    { label: 'Analisis Rasio', onSelect: () => selectTab('rasio') },
+    { label: 'Arus Kas PSAK', onSelect: () => selectTab('arus-kas') },
+    {
+      label: 'Laporan lainnya',
+      submenu: EXTRA_REPORTS.filter((k) => k !== 'arus-kas').map((k) => ({
+        label: REPORTS.find((r) => r.key === k)?.label ?? k,
+        onSelect: () => selectTab(k),
+      })),
+    },
+    { separator: true as const },
+    { label: 'Paket Excel lengkap (.xlsx)', icon: FileSpreadsheet, onSelect: () => setPack(true) },
+    { label: 'Ekspor transaksi (.xlsx)', icon: List, onSelect: exportTx },
+    { label: 'Cetak', icon: Printer, onSelect: () => window.print() },
+  ];
+
+  const activeDetailTx = useMemo(
+    () => (detailTxId ? b.data.transactions.find((t) => t.id === detailTxId) ?? null : null),
+    [detailTxId, b.data.transactions],
+  );
+
+  // Konfigurasi Topbar mobile ala Monarch iOS
+  useTopbar(
+    activeDetailTx || drilldown
+      ? {}
+      : reportKey && meta
+        ? {
+            title: meta.label,
+            onBack: () => selectTab('ringkasan'),
+            backLabel: 'Kembali ke Arus Kas',
+            right: (
+              <div className="tb-action-pair">
+                <button type="button" className="tb-btn" onClick={exportOne} disabled={exporting} aria-label="Unduh Excel">
+                  <Download aria-hidden />
+                </button>
+                <Menu
+                  ariaLabel="Menu laporan keuangan"
+                  items={formalMenuItems}
+                  trigger={(p) => (
+                    <button type="button" className="tb-btn" aria-label="Laporan lainnya" {...p}>
+                      <Ellipsis aria-hidden />
+                    </button>
+                  )}
+                />
+              </div>
+            ),
+          }
+        : {
+            title: 'Arus Kas',
+            right: (
+              <div className="tb-action-pair">
+                <Menu
+                  ariaLabel="Rentang waktu arus kas"
+                  items={TF_ITEMS.map((t) => ({
+                    label: t.label,
+                    checked: cfTf === t.id,
+                    onSelect: () => {
+                      setCfTf(t.id);
+                      setCfPeriodKey(undefined);
+                    },
+                  }))}
+                  trigger={(p) => (
+                    <button type="button" className="tb-btn" aria-label="Rentang waktu" {...p}>
+                      <CalendarDays aria-hidden />
+                    </button>
+                  )}
+                />
+                <Menu
+                  ariaLabel="Laporan keuangan dan ekspor"
+                  items={formalMenuItems}
+                  trigger={(p) => (
+                    <button type="button" className="tb-btn" aria-label="Laporan keuangan dan ekspor" {...p}>
+                      <Ellipsis aria-hidden />
+                    </button>
+                  )}
+                />
+              </div>
+            ),
+          },
+    [activeDetailTx?.id, drilldown?.targetKey, reportKey, meta?.label, cfTf, exporting],
+  );
+
+  // Drill-through ke Detail Transaksi
+  if (activeDetailTx) {
+    return (
+      <>
+        <TransactionDetailView
+          key={activeDetailTx.id}
+          tx={activeDetailTx}
+          onBack={() => setDetailTxId(null)}
+          onSelectSibling={(other) => setDetailTxId(other.id)}
+          onOpenSplit={(t) => setSplitTx(t)}
+          onOpenRule={(t) => setRuleSeedTx(t)}
+        />
+        {splitTx && (
+          <SplitTransactionSheet
+            key={splitTx.id}
+            open
+            tx={splitTx}
+            onClose={() => setSplitTx(null)}
+            onSplitDone={(created) => {
+              setSplitTx(null);
+              if (created[0]) setDetailTxId(created[0].id);
+            }}
+            onCreateRuleFrom={(t) => setRuleSeedTx(t)}
+          />
+        )}
+        {ruleSeedTx && <RuleModal key={ruleSeedTx.id} open seedTx={ruleSeedTx} onClose={() => setRuleSeedTx(null)} />}
+      </>
+    );
+  }
+
+  // Drilldown Kategori / Grup / Merchant
+  if (drilldown && activeTab === 'ringkasan') {
+    return (
+      <CashFlowDrilldownView
+        data={b.data}
+        direction={drilldown.direction}
+        dimension={drilldown.dimension}
+        targetKey={drilldown.targetKey}
+        tf={cfTf}
+        selectedKey={cfSelected.key}
+        anchorDate={today}
+        onChangeTf={(nextTf) => {
+          setCfTf(nextTf);
+          setCfPeriodKey(undefined);
+        }}
+        onSelectPeriod={(k) => setCfPeriodKey(k)}
+        onBack={() => setDrilldown(null)}
+        onSelectTx={(tx) => setDetailTxId(tx.id)}
+      />
+    );
+  }
+
   const isExtraActive = reportKey !== null && EXTRA_REPORTS.includes(reportKey);
   const extraActiveLabel = isExtraActive && meta ? meta.label : 'Laporan lain';
 
   return (
     <div className="reports-page">
+      {/* Header desktop — disembunyikan pada ponsel agar 100% bersih seperti Monarch iOS */}
       <header className="rep-header no-print">
         <div className="rep-header-left">
-          <h1 className="page-title">Laporan</h1>
+          <h1 className="page-title">{activeTab === 'ringkasan' ? 'Arus Kas' : meta?.label ?? 'Laporan'}</h1>
           <nav className="mn-inline-tabs" role="tablist" aria-label="Jenis laporan">
             {PRIMARY_TABS.map((t) => (
               <button
@@ -307,56 +428,57 @@ export default function Reports() {
                 {t.label}
               </button>
             ))}
+            <Menu
+              placement="bottom-start"
+              ariaLabel="Laporan akuntansi lainnya"
+              items={EXTRA_REPORTS.map((k) => {
+                const r = REPORTS.find((x) => x.key === k)!;
+                return { label: r.label, checked: reportKey === k, onSelect: () => selectTab(k) };
+              })}
+              trigger={(p) => (
+                <button type="button" className={`rep-more-btn${isExtraActive ? ' active' : ''}`} {...p}>
+                  <span>{extraActiveLabel}</span>
+                  <ChevronDown className="rep-more-chev" aria-hidden />
+                </button>
+              )}
+            />
           </nav>
-
-          <Menu
-            placement="bottom-start"
-            minWidth={248}
-            className="card-dd-menu"
-            ariaLabel="Laporan lain"
-            items={EXTRA_REPORTS.map((k) => {
-              const r = REPORTS.find((x) => x.key === k)!;
-              return {
-                label: r.label,
-                sub: r.desc,
-                icon: r.icon,
-                role: 'radio',
-                checked: activeTab === k,
-                onSelect: () => selectTab(k),
-              };
-            })}
-            trigger={(p) => (
-              <button
-                type="button"
-                className={`rep-more-btn${isExtraActive ? ' active' : ''}`}
-                {...p}
-                aria-label={`Laporan lain: ${extraActiveLabel}`}
-              >
-                <span>{extraActiveLabel}</span>
-                <ChevronDown className="rep-more-chev" aria-hidden />
-              </button>
-            )}
-          />
         </div>
 
         <div className="rep-header-right">
-          <PeriodPicker value={period} onChange={setPeriod} fyStartMonth={b.fyStartMonth} />
+          {activeTab === 'ringkasan' ? (
+            <div className="cf-cadence" role="tablist" aria-label="Rentang waktu arus kas">
+              {TF_ITEMS.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={cfTf === t.id}
+                  className={`cf-cad-btn${cfTf === t.id ? ' active' : ''}`}
+                  onClick={() => {
+                    setCfTf(t.id);
+                    setCfPeriodKey(undefined);
+                  }}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <PeriodPicker value={period} onChange={setPeriod} fyStartMonth={b.fyStartMonth} />
+          )}
+
           <Menu
-            placement="bottom-end"
-            minWidth={230}
+            ariaLabel="Ekspor dan cetak laporan"
             items={[
-              {
-                label: meta ? `${meta.label} (.xlsx)` : 'Arus Kas & Laba Rugi (.xlsx)',
-                icon: FileSpreadsheet,
-                onSelect: exportOne,
-              },
-              { label: 'Daftar transaksi (.xlsx)', icon: List, onSelect: exportTx },
-              { label: 'Paket laporan lengkap…', icon: Package, onSelect: () => setPack(true) },
+              { label: 'Unduh laporan ini (.xlsx)', icon: Download, onSelect: exportOne },
+              { label: 'Paket laporan lengkap (.xlsx)', icon: FileSpreadsheet, onSelect: () => setPack(true) },
+              { label: 'Ekspor transaksi (.xlsx)', icon: List, onSelect: exportTx },
               { separator: true },
-              { label: 'Cetak', icon: Printer, kbd: modKey('P'), onSelect: () => window.print() },
+              { label: 'Cetak', icon: Printer, onSelect: () => window.print() },
             ]}
             trigger={(p) => (
-              <Button size="sm" variant="primary" icon={exporting ? undefined : Download} disabled={exporting} {...p}>
+              <Button size="sm" icon={exporting ? undefined : Download} disabled={exporting} {...p}>
                 {exporting ? <Dots /> : 'Unduh'}
               </Button>
             )}
@@ -364,285 +486,215 @@ export default function Reports() {
         </div>
       </header>
 
-      <AnimatePresence mode="wait">
-        {activeTab === 'ringkasan' ? (
-          <motion.div
-            key={'ringkasan' + from + to + cadence}
-            className="cf-wrap"
-            initial={{ opacity: 0, transform: tf('translateY(6px)', 'translateY(0px)') }}
-            animate={{ opacity: 1, transform: 'translateY(0px)' }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.16 }}
-          >
-            <section className="card mn-card cf-chart-card" aria-label="Grafik tren arus kas">
-              <div className="mn-head">
-                <div className="mn-head-inline">
-                  <h2 className="card-title">Arus kas</h2>
-                  <span className="mn-head-sub">
-                    {cadence === 'monthly' ? '12 bulan terakhir' : 'Per kuartal'}
-                  </span>
-                </div>
-                <div className="cf-chart-tools">
-                  <div className="cf-cadence" role="tablist" aria-label="Interval grafik arus kas">
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={cadence === 'monthly'}
-                      className={`cf-cad-btn${cadence === 'monthly' ? ' active' : ''}`}
-                      onClick={() => setCadence('monthly')}
-                    >
-                      Bulanan
-                    </button>
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={cadence === 'quarterly'}
-                      className={`cf-cad-btn${cadence === 'quarterly' ? ' active' : ''}`}
-                      onClick={() => setCadence('quarterly')}
-                    >
-                      Kuartalan
-                    </button>
-                  </div>
-                </div>
-              </div>
-              <div className="mn-body cf-chart-body">
-                <CashflowChart data={cfSeries} height={240} showNet />
-              </div>
-            </section>
+      {activeTab === 'ringkasan' ? (
+        <div className="cf-monarch">
+          {/* Grafik Batang Arus Kas penuh tanpa kotak kaku */}
+          <section className="cf-hero-chart" aria-label="Grafik pemasukan dan pengeluaran">
+            <MonarchBarChart
+              mode="cashflow"
+              items={cfInc.periods.map((p) => ({
+                key: p.key,
+                label: p.label,
+                shortLabel: p.shortLabel,
+                income: p.income,
+                expense: p.expense,
+              }))}
+              selectedKey={cfSelected.key}
+              onSelect={(k) => setCfPeriodKey(k)}
+              ariaLabel="Grafik arus kas per periode"
+            />
+          </section>
 
-            <div className="cf-period-bar">
-              <h2 className="cf-period-title">{periodLabel(from, to)}</h2>
-              <Link to="/transaksi" className="cf-tx-link">
-                Lihat transaksi <ChevronRight aria-hidden />
-              </Link>
+          {/* Ringkasan Datar ala Monarch iOS: Pemasukan / Pengeluaran / Tabungan */}
+          <section className="cf-flat-sec" aria-label="Ringkasan arus kas">
+            <h2 className="cf-sec-title">{cfSelected.label}</h2>
+            <div className="cf-sum-list">
+              <div className="cf-sum-row">
+                <span className="cf-sum-lbl">
+                  <span className="cf-dot is-inc" aria-hidden />
+                  Pemasukan
+                </span>
+                <strong className="num money-val pos">{formatMoney(cfSelected.income)}</strong>
+              </div>
+              <div className="cf-sum-row">
+                <span className="cf-sum-lbl">
+                  <span className="cf-dot is-exp" aria-hidden />
+                  Pengeluaran
+                </span>
+                <strong className="num money-val neg">{formatMoney(cfSelected.expense)}</strong>
+              </div>
+              <div className="cf-sum-row">
+                <span className="cf-sum-lbl">
+                  <span className="cf-dot is-sav" aria-hidden />
+                  Tabungan
+                </span>
+                <button
+                  type="button"
+                  className="cf-sav-btn"
+                  onClick={() => setShowSavingsRate((v) => !v)}
+                  aria-expanded={showSavingsRate}
+                >
+                  <strong className={`num money-val cf-sav-dashed${cfSelected.savings < 0 ? ' neg' : ''}`}>
+                    {formatMoney(cfSelected.savings, { sign: cfSelected.savings < 0 ? 'auto' : 'never' })}
+                  </strong>
+                  {showSavingsRate && cfSelected.savingsRate !== null && (
+                    <span className="cf-rate-pill num">{Math.round(cfSelected.savingsRate)}% rasio tabungan</span>
+                  )}
+                </button>
+              </div>
             </div>
+          </section>
 
-            <KpiStrip items={ringkasanKpis} ariaLabel="Ringkasan arus kas" />
+          {/* Rincian Pemasukan: KATEGORI | GRUP | MERCHANT */}
+          <BreakdownSection
+            title="Pemasukan"
+            tone="inc"
+            total={cfSelected.income}
+            dimension={incDim}
+            onDimension={setIncDim}
+            rows={cfInc.incomeBreakdown}
+            onPick={(key) => setDrilldown({ direction: 'income', dimension: incDim, targetKey: key })}
+          />
 
-            <CategoryFillCard
-              title="Pemasukan"
-              tone="inc"
-              total={revBreak.total}
-              items={revBreak.list}
-              onPick={(id) => nav(`/transaksi?kategori=${id}`)}
-            />
-
-            <CategoryFillCard
-              title="Pengeluaran"
-              tone="exp"
-              total={expBreak.total}
-              items={expBreak.list}
-              onPick={(id) => nav(`/transaksi?kategori=${id}`)}
-            />
-          </motion.div>
-        ) : (
-          <motion.div
-            key={activeTab + from + to + compare}
-            className="cf-wrap report-main"
-            initial={{ opacity: 0, transform: tf('translateY(6px)', 'translateY(0px)') }}
-            animate={{ opacity: 1, transform: 'translateY(0px)' }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.16 }}
-          >
-            {reportKey === 'laba-rugi' && (
-              <section className="card mn-card cf-chart-card no-print" aria-label="Grafik tren pendapatan dan beban">
-                <div className="mn-head">
-                  <div className="mn-head-inline">
-                    <h2 className="card-title">Pendapatan &amp; beban</h2>
-                    <span className="mn-head-sub">
-                      {cadence === 'monthly' ? '12 bulan terakhir' : 'Per kuartal'}
-                    </span>
-                  </div>
-                  <div className="cf-chart-tools">
-                    <div className="cf-cadence" role="tablist" aria-label="Interval grafik laba rugi">
-                      <button
-                        type="button"
-                        role="tab"
-                        aria-selected={cadence === 'monthly'}
-                        className={`cf-cad-btn${cadence === 'monthly' ? ' active' : ''}`}
-                        onClick={() => setCadence('monthly')}
-                      >
-                        Bulanan
-                      </button>
-                      <button
-                        type="button"
-                        role="tab"
-                        aria-selected={cadence === 'quarterly'}
-                        className={`cf-cad-btn${cadence === 'quarterly' ? ' active' : ''}`}
-                        onClick={() => setCadence('quarterly')}
-                      >
-                        Kuartalan
-                      </button>
-                    </div>
-                  </div>
-                </div>
-                <div className="mn-body cf-chart-body">
-                  <CashflowChart data={cfSeries} height={240} showNet />
-                </div>
-              </section>
+          {/* Rincian Pengeluaran: KATEGORI | GRUP | MERCHANT */}
+          <BreakdownSection
+            title="Pengeluaran"
+            tone="exp"
+            total={cfSelected.expense}
+            dimension={expDim}
+            onDimension={setExpDim}
+            rows={cfExp.expenseBreakdown}
+            onPick={(key) => setDrilldown({ direction: 'expense', dimension: expDim, targetKey: key })}
+          />
+        </div>
+      ) : (
+        <div className="cf-formal-wrap">
+          <div className="cf-mobile-formal-bar no-print">
+            <Button size="sm" variant="ghost" icon={ArrowLeft} onClick={() => selectTab('ringkasan')} className="cf-formal-back-desk">
+              Arus Kas
+            </Button>
+            <PeriodPicker value={period} onChange={setPeriod} fyStartMonth={b.fyStartMonth} />
+            {meta?.compare && (
+              <label className="row compare-toggle">
+                <Switch checked={compare} onChange={setCompare} label="Bandingkan periode sebelumnya" />
+                <span>Bandingkan</span>
+              </label>
             )}
+          </div>
 
-            {reportKey === 'neraca' && (
-              <section className="card mn-card cf-chart-card no-print" aria-label="Grafik tren posisi keuangan">
-                <div className="mn-head">
-                  <div className="mn-head-inline">
-                    <h2 className="card-title">{nwMetric === 'netWorth' ? 'Kekayaan bersih' : 'Total aset'}</h2>
-                    <span className="mn-head-sub">12 bulan terakhir</span>
-                  </div>
-                  <div className="cf-chart-tools">
-                    <div className="cf-cadence" role="tablist" aria-label="Metrik posisi keuangan">
-                      <button
-                        type="button"
-                        role="tab"
-                        aria-selected={nwMetric === 'netWorth'}
-                        className={`cf-cad-btn${nwMetric === 'netWorth' ? ' active' : ''}`}
-                        onClick={() => setNwMetric('netWorth')}
-                      >
-                        Kekayaan bersih
-                      </button>
-                      <button
-                        type="button"
-                        role="tab"
-                        aria-selected={nwMetric === 'assets'}
-                        className={`cf-cad-btn${nwMetric === 'assets' ? ' active' : ''}`}
-                        onClick={() => setNwMetric('assets')}
-                      >
-                        Total aset
-                      </button>
-                    </div>
-                  </div>
-                </div>
-                <div className="mn-body cf-chart-body">
-                  <TrendArea
-                    data={nwChartData}
-                    dataKey={nwMetric}
-                    height={240}
-                    color={nwMetric === 'netWorth' ? 'var(--chart-nw)' : 'var(--pos)'}
-                    showAxis
-                    showYAxis
-                    label={nwMetric === 'netWorth' ? 'Kekayaan bersih' : 'Total aset'}
-                  />
-                </div>
-              </section>
-            )}
-
-            <div className="cf-period-bar no-print">
-              <div className="cf-period-lead">
-                <h2 className="cf-period-title">{periodHeading}</h2>
-                {checks.length > 0 &&
-                  (checks.every((c) => c.ok) ? (
-                    <Badge tone="pos" icon={CircleCheck}>
-                      Seimbang
+          <div className="cf-period-bar no-print">
+            <div className="cf-period-lead">
+              <h2 className="cf-period-title">{periodHeading}</h2>
+              {checks.length > 0 &&
+                (checks.every((c) => c.ok) ? (
+                  <Badge tone="pos" icon={CircleCheck}>
+                    Seimbang
+                  </Badge>
+                ) : (
+                  <Link to="/pengaturan/data#integritas" className="badge-link">
+                    <Badge tone="neg" icon={TriangleAlert}>
+                      {checks.filter((c) => !c.ok).length} uji gagal
                     </Badge>
-                  ) : (
-                    <Link to="/pengaturan/data#integritas" className="badge-link">
-                      <Badge tone="neg" icon={TriangleAlert}>
-                        {checks.filter((c) => !c.ok).length} uji keseimbangan gagal
-                      </Badge>
-                    </Link>
-                  ))}
-              </div>
-              <div className="cf-period-actions">
-                {meta?.compare && (
-                  <label className="row compare-toggle">
-                    <Switch checked={compare} onChange={setCompare} label="Bandingkan periode sebelumnya" />
-                    <span>Bandingkan periode</span>
-                  </label>
-                )}
-                {quickLink && (
-                  <Link to={quickLink.to} className="cf-tx-link">
-                    {quickLink.label} <ChevronRight aria-hidden />
                   </Link>
-                )}
-              </div>
+                ))}
             </div>
+          </div>
 
-            {reportKpis.length > 0 && <KpiStrip items={reportKpis} ariaLabel={`Ringkasan ${meta?.label ?? 'laporan'}`} />}
+          {reportKpis.length > 0 && (
+            <section className="cf-kpi-grid" aria-label={`Ringkasan ${meta?.label ?? 'laporan'}`}>
+              {reportKpis.map((k) => (
+                <div key={k.label} className="card cf-kpi">
+                  <strong className={`cf-kpi-val num${k.money ? ' money-val' : ''}${k.tone && k.tone !== 'default' ? ` ${k.tone}` : ''}`}>
+                    {k.value}
+                  </strong>
+                  <span className="cf-kpi-lbl">{k.label}</span>
+                </div>
+              ))}
+            </section>
+          )}
 
-            {reportKey === 'rasio' ? (
-              <RatiosView list={ratioList} from={from} to={to} entity={b.data.profile.entityName || 'Buku Keuangan'} />
-            ) : report ? (
-              <ReportView
-                report={report}
-                entity={b.data.profile.entityName || 'Buku Keuangan'}
-                accounts={b.acc}
-                onAccount={(id) => nav(`/buku-besar?akun=${id}`)}
-              />
-            ) : null}
-          </motion.div>
-        )}
-      </AnimatePresence>
+          {reportKey === 'rasio' ? (
+            <RatiosView list={ratioList} from={from} to={to} entity={b.data.profile.entityName || 'Buku Keuangan'} />
+          ) : report ? (
+            <ReportView
+              report={report}
+              entity={b.data.profile.entityName || 'Buku Keuangan'}
+              accounts={b.acc}
+              onAccount={(id) => nav(`/buku-besar?akun=${id}`)}
+            />
+          ) : null}
+        </div>
+      )}
 
       {pack && <PackModal onClose={() => setPack(false)} initialPeriod={period} />}
     </div>
   );
 }
 
-function KpiStrip({ items, ariaLabel = 'Ringkasan periode' }: { items: KpiItem[]; ariaLabel?: string }) {
-  return (
-    <section className="cf-kpi-grid" aria-label={ariaLabel}>
-      {items.map((k) => (
-        <div key={k.label} className="card cf-kpi">
-          <strong className={`cf-kpi-val num${k.money ? ' money-val' : ''}${k.tone && k.tone !== 'default' ? ` ${k.tone}` : ''}`}>
-            {k.value}
-          </strong>
-          <span className="cf-kpi-lbl">{k.label}</span>
-        </div>
-      ))}
-    </section>
-  );
-}
-
-function CategoryFillCard({
+function BreakdownSection({
   title,
   tone,
   total,
-  items,
+  dimension,
+  onDimension,
+  rows,
   onPick,
 }: {
   title: string;
   tone: 'inc' | 'exp';
   total: number;
-  items: ReturnType<typeof categoryBreakdown>['list'];
-  onPick: (id: string) => void;
+  dimension: CashFlowDimension;
+  onDimension: (d: CashFlowDimension) => void;
+  rows: CashFlowBreakdownRow[];
+  onPick: (key: string) => void;
 }) {
-  const maxVal = items[0]?.value ?? 0;
+  const maxVal = rows[0]?.amount ?? 0;
+
   return (
-    <section className={`card mn-card cf-cat-card is-${tone}`} aria-label={`Rincian ${title.toLowerCase()}`}>
-      <div className="mn-head">
-        <div className="mn-head-inline">
-          <h2 className="card-title">{title}</h2>
-          <span className="mn-head-sub">{items.length} kategori</span>
-        </div>
-        <strong className={`cf-cat-total num money-val${tone === 'inc' ? ' pos' : ''}`}>
-          {formatMoney(total)}
-        </strong>
+    <section className={`cf-flat-sec is-${tone}`} aria-label={`Rincian ${title.toLowerCase()}`}>
+      <div className="cf-bd-head">
+        <h2 className="cf-sec-title">{title}</h2>
+        <strong className={`num money-val cf-bd-total${tone === 'inc' ? ' pos' : ''}`}>{formatMoney(total)}</strong>
       </div>
 
-      {items.length === 0 ? (
-        <EmptyState
-          compact
-          icon={TrendingUp}
-          title={`Belum ada ${title.toLowerCase()}`}
-          text={`Catatan ${title.toLowerCase()} pada periode ini akan tampil di sini.`}
-        />
+      <div className="cf-dim-bar" role="tablist" aria-label={`Kelompokkan ${title.toLowerCase()}`}>
+        {DIM_ITEMS.map((d) => (
+          <button
+            key={d.id}
+            type="button"
+            role="tab"
+            aria-selected={dimension === d.id}
+            className={`cf-dim-pill${dimension === d.id ? ' on' : ''}`}
+            onClick={() => onDimension(d.id)}
+          >
+            {d.label}
+          </button>
+        ))}
+      </div>
+
+      {rows.length === 0 ? (
+        <p className="cf-empty-note">Belum ada {title.toLowerCase()} pada periode ini.</p>
       ) : (
-        <div className="cf-bar-list">
-          {items.map((c) => {
-            const widthPct = maxVal > 0 ? Math.max(2, (c.value / maxVal) * 100) : 0;
+        <div className="cf-bd-list">
+          {rows.map((r) => {
+            const pctWidth = maxVal > 0 ? Math.max(4, (r.amount / maxVal) * 100) : 0;
+            const barStyle: CSSProperties = { width: `${pctWidth}%` };
             return (
-              <button key={c.account.id} type="button" className="cf-bar-row" onClick={() => onPick(c.account.id)}>
-                <svg className="cf-bar-fill" viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden>
-                  <rect x="0" y="0" width={widthPct} height="10" rx="1" />
-                </svg>
-                <span className="cf-bar-left">
-                  <IconTile icon={c.account.icon} color={c.account.color} size="xs" />
-                  <span className="cf-bar-name truncate">{c.account.name}</span>
-                </span>
-                <span className="cf-bar-right num">
-                  <strong className="money-val">{formatMoney(c.value)}</strong>
-                  <span className="cf-bar-pct">({formatPercent(c.share, 1)})</span>
-                </span>
+              <button key={r.key} type="button" className="cf-bd-row" onClick={() => onPick(r.key)}>
+                <div className="cf-bd-top">
+                  <span className="cf-bd-left">
+                    <IconTile icon={r.icon} color={r.color} round size="xs" />
+                    <span className="cf-bd-name truncate">{r.label}</span>
+                  </span>
+                  <span className="cf-bd-right num">
+                    <strong className="money-val">{formatMoney(r.amount)}</strong>
+                    <span className="cf-bd-pct">({formatPercent(r.pct / 100, 1)})</span>
+                    <ChevronRight className="cf-bd-chev" aria-hidden />
+                  </span>
+                </div>
+                <div className="cf-bd-track" aria-hidden>
+                  <span className={`cf-bd-fill is-${tone}`} style={barStyle} />
+                </div>
               </button>
             );
           })}
