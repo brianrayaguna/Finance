@@ -90,7 +90,7 @@
 /* Strip kolom: Kategori | Anggaran | Aktual | Tersisa */
 .bgt-sec-strip {
   display: grid;
-  grid-template-columns: minmax(0, 1.4fr) 128px 116px 116px;
+  grid-template-columns: minmax(0, 1.4fr) 8.25rem 7.75rem 7.75rem;
   align-items: center;
   gap: var(--space-3);
   min-height: 34px;
@@ -114,7 +114,7 @@
 .bgt-group-head,
 .bgt-total-bar {
   display: grid;
-  grid-template-columns: minmax(0, 1.4fr) 128px 116px 116px;
+  grid-template-columns: minmax(0, 1.4fr) 8.25rem 7.75rem 7.75rem;
   align-items: center;
   gap: var(--space-3);
   width: 100%;
@@ -196,7 +196,7 @@
 
 .bgt-row-main {
   display: grid;
-  grid-template-columns: minmax(0, 1.4fr) 128px 116px 116px;
+  grid-template-columns: minmax(0, 1.4fr) 8.25rem 7.75rem 7.75rem;
   align-items: center;
   gap: var(--space-3);
 }
@@ -321,7 +321,7 @@
 
 .bgt-unb-row {
   display: grid;
-  grid-template-columns: minmax(0, 1.4fr) 128px 116px 116px;
+  grid-template-columns: minmax(0, 1.4fr) 8.25rem 7.75rem 7.75rem;
   align-items: center;
   gap: var(--space-3);
   min-height: 48px;

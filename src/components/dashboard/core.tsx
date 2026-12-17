@@ -1,22 +1,23 @@
-import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
-  Plus, ChevronDown, ChevronRight, Handshake, HandCoins,
+  Plus, ChevronDown, ChevronRight, CircleCheck, Handshake, HandCoins,
   Receipt, Wallet, ChartLine, ChartPie, ChartColumnBig, TrendingUp, BookOpen, TriangleAlert,
 } from '../../lib/glyphs';
-import { useUI } from '../../store/ui';
+import { usePrefs, useUI } from '../../store/ui';
+import { useWindowClass } from '../../hooks/useApp';
 import { compareCode } from '../../accounting/coa';
 import { budgetStatus } from '../../accounting/budgets';
-import { budgetSummary, budgetVsActual, categoryBreakdown, dailyExpense, debtInfos, ratios, walletBalances, type MonthPoint } from '../../accounting/reports';
+import { bal, balancesAt, budgetSummary, budgetVsActual, categoryBreakdown, dailyExpense, debtInfos, positionAt, ratios, walletBalances, type MonthPoint } from '../../accounting/reports';
 import { KPI_LABEL, type KpiMetric } from '../../app/dashboardLayout';
 import { KPI_DEST, budgetDetailUrl, budgetPageUrl, debtDetailUrl, debtTabUrl } from '../../app/dashboardLinks';
-import { addMonths, daysBetween, endOfMonth, formatDate, formatMoney, formatMonth, formatPercent, formatRatio, isZero, relativeDay, round2, startOfMonth } from '../../lib/format';
+import { addDays, addMonths, daysBetween, endOfMonth, formatDate, formatMoney, formatMonth, formatPercent, formatRatio, isZero, relativeDay, round2, startOfMonth } from '../../lib/format';
 import { AnimatedMoney, Badge, Button, IconTile, Money, Progress } from '../ui/primitives';
 import { Menu, type MenuItem } from '../ui/Popover';
 import { CashflowChart, Donut, SpendingComparisonChart, TrendArea } from '../charts/Charts';
 import { txFlow, txView } from '../tx/txDisplay';
 import {
-  ChartFigure, Delta, Spark, WidgetShell, budgetBarColor, shortMoney, sortNewest, sumDebts, trimSeries, useDash,
+  CardSheetTrigger, ChartFigure, Delta, Spark, WidgetShell, budgetBarColor, shortMoney, sortNewest, sumDebts, trimSeries, useDash,
   type DashData, type WidgetProps,
 } from './common';
 
@@ -27,6 +28,7 @@ export function CardDropdown({
   placement = 'bottom-end',
   active = false,
   minWidth = 196,
+  mobileSheetTitle,
 }: {
   label: string;
   items: MenuItem[];
@@ -34,7 +36,12 @@ export function CardDropdown({
   placement?: 'bottom-start' | 'bottom-end' | 'top-start' | 'right-start';
   active?: boolean;
   minWidth?: number;
+  mobileSheetTitle?: string;
 }) {
+  const isCompact = useWindowClass() === 'compact';
+  if (isCompact && mobileSheetTitle) {
+    return <CardSheetTrigger sheetTitle={mobileSheetTitle} ariaLabel={ariaLabel} items={items} />;
+  }
   return (
     <Menu
       placement={placement}
@@ -59,34 +66,262 @@ export function CardDropdown({
 }
 
 const NW_RANGES = [
+  { key: 1, label: '1 bulan' },
   { key: 3, label: '3 bulan' },
   { key: 6, label: '6 bulan' },
   { key: 12, label: '1 tahun' },
-  { key: 0, label: 'Semua' },
+  { key: 0, label: 'Semua waktu' },
 ] as const;
 
 export function HeroWidget({ settings }: WidgetProps) {
-  const { series, pos, prevPos, compact, compactWidth, startMonth } = useDash();
+  const { b, asOf, series, pos, prevPos, compact, compactWidth, startMonth } = useDash();
   const [rangeKey, setRangeKey] = useState<number>(() => Number(settings.range) || 12);
-  const data = useMemo(() => {
+  const [slide, setSlide] = useState(0);
+  const trackRef = useRef<HTMLDivElement>(null);
+
+  const chartPoints = useMemo(() => {
+    if (rangeKey === 1) {
+      const pts: { label: string; full: string; nw: number }[] = [];
+      const steps = 10;
+      const span = 30;
+      for (let i = steps; i >= 0; i--) {
+        const d = addDays(asOf, -Math.round((span * i) / steps));
+        const p = positionAt(b, d);
+        pts.push({
+          label: formatDate(d).replace(/ \d{4}$/, ''),
+          full: formatDate(d, 'full'),
+          nw: p.netWorth,
+        });
+      }
+      return pts;
+    }
     const sliced = rangeKey > 0 ? series.slice(-rangeKey) : series;
-    return trimSeries(sliced, startMonth);
-  }, [series, rangeKey, startMonth]);
-  const hasHistory = useMemo(() => data.some((s) => Math.abs(s.netWorth) > 0.004), [data]);
-  const activeRange = NW_RANGES.find((r) => r.key === rangeKey) ?? NW_RANGES[2];
-  const diff = round2(pos.netWorth - prevPos.netWorth);
-  const showDelta = !isZero(diff) && !isZero(prevPos.netWorth);
+    return trimSeries(sliced, startMonth).map((s) => ({
+      label: s.label,
+      full: formatMonth(s.month),
+      nw: s.netWorth,
+    }));
+  }, [b, asOf, series, rangeKey, startMonth]);
+
+  const breakdown = useMemo(() => {
+    if (!compactWidth) return null;
+    const map = balancesAt(b, asOf);
+    let cash = 0;
+    let invest = 0;
+    let fixed = 0;
+    let rec = 0;
+    let otherA = 0;
+    let cc = 0;
+    let pay = 0;
+    let loan = 0;
+    let otherL = 0;
+    for (const a of b.accounts) {
+      const raw = bal(a, map);
+      if (isZero(raw)) continue;
+      if (a.type === 'asset') {
+        const v = a.subtype === 'accum_depreciation' ? -raw : raw;
+        if (b.cashIds.has(a.id)) cash += v;
+        else if (a.subtype === 'investment') invest += v;
+        else if (a.subtype === 'fixed_asset' || a.subtype === 'accum_depreciation') fixed += v;
+        else if (a.subtype === 'receivable') rec += v;
+        else otherA += v;
+      } else if (a.type === 'liability') {
+        if (a.subtype === 'credit_card') cc += raw;
+        else if (a.subtype === 'payable') pay += raw;
+        else if (a.subtype === 'loan' || a.subtype === 'long_term_liability') loan += raw;
+        else otherL += raw;
+      }
+    }
+    const assets = [
+      { label: 'Kas & Bank', value: round2(cash), color: 'var(--teal)', to: '/dompet' },
+      { label: 'Investasi', value: round2(invest), color: 'var(--pos)', to: '/aset' },
+      { label: 'Aset Tetap', value: round2(fixed), color: 'var(--accent)', to: '/aset' },
+      { label: 'Piutang', value: round2(rec), color: '#6366f1', to: debtTabUrl('receivable') },
+      { label: 'Persediaan & Lainnya', value: round2(otherA), color: 'var(--warn)', to: '/persediaan' },
+    ].filter((r) => !isZero(r.value));
+    const liabilities = [
+      { label: 'Kartu Kredit', value: round2(cc), color: 'var(--neg)', to: '/dompet' },
+      { label: 'Hutang', value: round2(pay), color: 'var(--accent)', to: debtTabUrl('payable') },
+      { label: 'Pinjaman', value: round2(loan), color: '#8b5cf6', to: debtTabUrl('payable') },
+      { label: 'Liabilitas Lainnya', value: round2(otherL), color: 'var(--text-3)', to: debtTabUrl('payable') },
+    ].filter((r) => !isZero(r.value));
+    return { assets, liabilities };
+  }, [b, asOf, compactWidth]);
+
+  const hasHistory = useMemo(() => chartPoints.some((s) => Math.abs(s.nw) > 0.004), [chartPoints]);
+  const activeRange = NW_RANGES.find((r) => r.key === rangeKey) ?? NW_RANGES[3];
+  const baseVal = chartPoints.length > 1 ? chartPoints[0].nw : prevPos.netWorth;
+  const diff = round2(pos.netWorth - (rangeKey === 1 ? baseVal : prevPos.netWorth));
+  const refBase = rangeKey === 1 ? baseVal : prevPos.netWorth;
+  const showDelta = !isZero(diff) && !isZero(refBase);
   const deltaUp = diff > 0;
+  const deltaPct = showDelta ? formatPercent(Math.abs(diff / Math.abs(refBase))) : '';
   const chartSummary = `Tren kekayaan bersih ${activeRange.label}: saat ini ${formatMoney(pos.netWorth)}${
-    showDelta ? `, ${deltaUp ? 'naik' : 'turun'} ${formatMoney(Math.abs(diff))} dibanding bulan sebelumnya` : ''
+    showDelta ? `, ${deltaUp ? 'naik' : 'turun'} ${formatMoney(Math.abs(diff))} (${deltaPct})` : ''
   }.`;
+
+  const rangeMenu = (
+    <CardDropdown
+      label={activeRange.label}
+      ariaLabel="Rentang waktu kekayaan bersih"
+      mobileSheetTitle="Rentang kekayaan bersih"
+      items={NW_RANGES.map((r) => ({
+        label: r.label,
+        role: 'radio',
+        checked: rangeKey === r.key,
+        onSelect: () => setRangeKey(r.key),
+      }))}
+    />
+  );
+
+  const jumpSlide = (idx: number) => {
+    setSlide(idx);
+    const el = trackRef.current;
+    if (!el) return;
+    el.scrollTo({ left: idx * el.clientWidth, behavior: 'smooth' });
+  };
+
+  const onTrackScroll = () => {
+    const el = trackRef.current;
+    if (!el || el.clientWidth <= 0) return;
+    const next = Math.max(0, Math.min(2, Math.round(el.scrollLeft / el.clientWidth)));
+    if (next !== slide) setSlide(next);
+  };
+
+  if (compactWidth) {
+    const slideLabels = ['Grafik kekayaan bersih', 'Rincian aset', 'Rincian liabilitas'];
+    const mobileTitle =
+      slide === 1 ? (
+        'Aset'
+      ) : slide === 2 ? (
+        'Liabilitas'
+      ) : (
+        <span className={`mn-nw-val${pos.netWorth < 0 ? ' is-neg' : ''}`}>
+          <AnimatedMoney value={pos.netWorth} compact={compact && Math.abs(pos.netWorth) >= 1e9} />
+          <span className="mn-nw-suffix"> kekayaan bersih</span>
+        </span>
+      );
+    const mobileSub =
+      slide === 1 ? (
+        <>
+          <span className="money-val num">{shortMoney(pos.assets, compact)}</span> · {activeRange.label}
+        </>
+      ) : slide === 2 ? (
+        <>
+          <span className="money-val num">{shortMoney(pos.liabilities, compact)}</span> · {activeRange.label}
+        </>
+      ) : (
+        <span className="mn-nw-mob-sub">
+          {showDelta && (
+            <span className={`mn-nw-delta num ${deltaUp ? 'pos' : 'neg'}`}>
+              {deltaUp ? '↑' : '↓'} <span className="money-val">{shortMoney(Math.abs(diff), compact)}</span> ({deltaUp ? '+' : '−'}{deltaPct})
+            </span>
+          )}
+          <span>{activeRange.label}</span>
+        </span>
+      );
+
+    return (
+      <WidgetShell
+        cardClass="hero-card is-carousel"
+        title={mobileTitle}
+        titleTo="/dompet"
+        titleLabel={`Kekayaan bersih ${formatMoney(pos.netWorth)}, buka halaman Akun`}
+        sub={mobileSub}
+        actions={rangeMenu}
+      >
+        <div
+          ref={trackRef}
+          className="mn-nw-carousel"
+          onScroll={onTrackScroll}
+          aria-label="Carousel kekayaan bersih"
+        >
+          <section className="mn-nw-slide" aria-label="Tren kekayaan bersih">
+            {hasHistory ? (
+              <ChartFigure summary={chartSummary} className="mn-chart">
+                <TrendArea
+                  data={chartPoints}
+                  dataKey="nw"
+                  height={176}
+                  label="Kekayaan bersih"
+                  color="var(--chart-nw)"
+                  showZeroBaseline
+                />
+              </ChartFigure>
+            ) : (
+              <div className="hero-chart-empty">
+                <ChartLine aria-hidden />
+                <span>Tren kekayaan bersih tampil setelah saldo atau transaksi tercatat.</span>
+              </div>
+            )}
+          </section>
+
+          <section className="mn-nw-slide" aria-label="Rincian aset">
+            {breakdown && breakdown.assets.length > 0 ? (
+              <ul className="mn-nw-bd-list" role="list">
+                {breakdown.assets.map((r) => {
+                  const dotStyle: CSSProperties = { '--c': r.color } as CSSProperties;
+                  return (
+                    <li key={r.label}>
+                      <Link to={r.to} className="mn-nw-bd-row">
+                        <span className="mn-tx-cat-dot" style={dotStyle} aria-hidden />
+                        <span className="grow truncate">{r.label}</span>
+                        <span className="num money-val">{shortMoney(r.value, compact)}</span>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <p className="mn-nw-bd-empty">Belum ada aset tercatat.</p>
+            )}
+          </section>
+
+          <section className="mn-nw-slide" aria-label="Rincian liabilitas">
+            {breakdown && breakdown.liabilities.length > 0 ? (
+              <ul className="mn-nw-bd-list" role="list">
+                {breakdown.liabilities.map((r) => {
+                  const dotStyle: CSSProperties = { '--c': r.color } as CSSProperties;
+                  return (
+                    <li key={r.label}>
+                      <Link to={r.to} className="mn-nw-bd-row">
+                        <span className="mn-tx-cat-dot" style={dotStyle} aria-hidden />
+                        <span className="grow truncate">{r.label}</span>
+                        <span className="num money-val">{shortMoney(r.value, compact)}</span>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <p className="mn-nw-bd-empty">Tidak ada hutang atau liabilitas aktif.</p>
+            )}
+          </section>
+        </div>
+
+        <div className="mn-nw-dots" role="tablist" aria-label="Pilih tampilan kekayaan bersih">
+          {slideLabels.map((lbl, idx) => (
+            <button
+              key={lbl}
+              type="button"
+              role="tab"
+              aria-selected={slide === idx}
+              aria-label={lbl}
+              className={`mn-nw-dot${slide === idx ? ' is-on' : ''}`}
+              onClick={() => jumpSlide(idx)}
+            />
+          ))}
+        </div>
+      </WidgetShell>
+    );
+  }
 
   const sub =
     showDelta || settings.split === true ? (
       <div className="mn-nw-sub">
         {showDelta && (
           <span className={`mn-nw-delta num ${deltaUp ? 'pos' : 'neg'}`}>
-            {deltaUp ? '↑' : '↓'} <span className="money-val">{shortMoney(Math.abs(diff), compact)}</span>
+            {deltaUp ? '↑' : '↓'} <span className="money-val">{shortMoney(Math.abs(diff), compact)}</span> ({deltaUp ? '+' : '−'}{deltaPct})
           </span>
         )}
         {settings.split === true && (
@@ -106,7 +341,7 @@ export function HeroWidget({ settings }: WidgetProps) {
   return (
     <WidgetShell
       cardClass="hero-card"
-      headLead
+      headLead={settings.split === true}
       title={
         <span className={`mn-nw-val${pos.netWorth < 0 ? ' is-neg' : ''}`}>
           <AnimatedMoney value={pos.netWorth} compact={compact && Math.abs(pos.netWorth) >= 1e9} />
@@ -116,24 +351,14 @@ export function HeroWidget({ settings }: WidgetProps) {
       titleTo="/dompet"
       titleLabel={`Kekayaan bersih ${formatMoney(pos.netWorth)}, buka halaman Akun`}
       sub={sub}
-      actions={
-        <CardDropdown
-          label={activeRange.label}
-          ariaLabel="Rentang waktu kekayaan bersih"
-          items={NW_RANGES.map((r) => ({
-            label: r.label,
-            checked: rangeKey === r.key,
-            onSelect: () => setRangeKey(r.key),
-          }))}
-        />
-      }
+      actions={rangeMenu}
     >
       {hasHistory ? (
         <ChartFigure summary={chartSummary} className="mn-chart">
           <TrendArea
-            data={data.map((s) => ({ label: s.label, full: formatMonth(s.month), nw: s.netWorth }))}
+            data={chartPoints}
             dataKey="nw"
-            height={compactWidth ? 176 : 224}
+            height={224}
             label="Kekayaan bersih"
             color="var(--chart-nw)"
             showAxis
@@ -379,11 +604,13 @@ function MonthlySpendingCard() {
           </>
         )
       }
+      mobileSub={view === 'cashflow' ? '6 bulan terakhir' : activeMode.label}
       actions={
         <CardDropdown
           minWidth={210}
           label={activeMode.label}
           ariaLabel="Tampilan grafik pengeluaran"
+          mobileSheetTitle="Tampilan pengeluaran"
           items={SPEND_MODES.map((m) => ({
             label: m.label,
             icon: m.icon,
@@ -478,20 +705,21 @@ function MonthlySpendingCard() {
           <ChartFigure summary={chartSummary} className="mn-chart">
             <SpendingComparisonChart
               data={comparison}
-              height={d.compactWidth ? 172 : 204}
+              height={d.compactWidth ? 168 : 204}
               currentLabel="Bulan ini"
               prevLabel={prevLegend}
               endLabel={endLabel}
+              hideXAxis={d.compactWidth}
             />
           </ChartFigure>
           <div className="mn-spend-legend" aria-hidden>
-            <span>
-              <i className="mn-lg-prev" />
-              {prevLegend}
-            </span>
             <span className="mn-lg-cur-lbl">
               <i className="mn-lg-cur" />
               Bulan ini
+            </span>
+            <span>
+              <i className="mn-lg-prev" />
+              {prevLegend}
             </span>
           </div>
         </>
@@ -657,26 +885,40 @@ export function CompositionWidget({ settings }: WidgetProps) {
   );
 }
 
-type TxFilter = 'all' | 'expense' | 'income';
+type TxFilter = 'all' | 'review' | 'expense' | 'income';
 
 export function RecentWidget({ settings }: WidgetProps) {
-  const { b, today } = useDash();
+  const { b, today, compactWidth } = useDash();
+  const lastReviewDate = usePrefs((s) => s.lastReviewDate);
   const nav = useNavigate();
   const openTx = useUI((s) => s.openTx);
   const editTx = useUI((s) => s.editTx);
   const [filter, setFilter] = useState<TxFilter>('all');
   const count = Number(settings.count) || 5;
-  const recent = useMemo(() => {
+  const reviewCutoff = lastReviewDate || addDays(today, -7);
+  const { recent, totalMatching } = useMemo(() => {
     const filtered = b.data.transactions.filter((t) => {
       if (t.date > today) return false;
+      if (filter === 'review') {
+        const uncat = (t.type === 'expense' || t.type === 'income') && !t.categoryId;
+        const newer = t.date > reviewCutoff;
+        return uncat || newer;
+      }
       if (filter === 'expense') return t.type === 'expense';
       if (filter === 'income') return t.type === 'income';
       return true;
     });
-    return sortNewest(filtered, count);
-  }, [b, today, count, filter]);
+    return { recent: sortNewest(filtered, count), totalMatching: filtered.length };
+  }, [b, today, count, filter, reviewCutoff]);
 
-  const filterLabel = filter === 'expense' ? 'Pengeluaran' : filter === 'income' ? 'Pemasukan' : 'Semua transaksi';
+  const filterLabel =
+    filter === 'review'
+      ? 'Perlu ditinjau'
+      : filter === 'expense'
+        ? 'Pengeluaran'
+        : filter === 'income'
+          ? 'Pemasukan'
+          : 'Semua transaksi';
 
   return (
     <WidgetShell
@@ -684,31 +926,52 @@ export function RecentWidget({ settings }: WidgetProps) {
       titleTo="/transaksi"
       link="Semua"
       sub="Terbaru"
+      mobileSub={filter === 'all' ? 'Terbaru' : filterLabel}
       flush
       actions={
         <CardDropdown
           label={filterLabel}
           ariaLabel="Saring transaksi terbaru"
+          mobileSheetTitle="Transaksi"
           items={[
-            { label: 'Semua transaksi', checked: filter === 'all', onSelect: () => setFilter('all') },
-            { label: 'Pengeluaran', checked: filter === 'expense', onSelect: () => setFilter('expense') },
-            { label: 'Pemasukan', checked: filter === 'income', onSelect: () => setFilter('income') },
+            { heading: 'Tampilkan' },
+            { label: 'Semua transaksi', role: 'radio', checked: filter === 'all', onSelect: () => setFilter('all') },
+            { label: 'Perlu ditinjau', role: 'radio', checked: filter === 'review', onSelect: () => setFilter('review') },
+            { label: 'Pengeluaran', role: 'radio', checked: filter === 'expense', onSelect: () => setFilter('expense') },
+            { label: 'Pemasukan', role: 'radio', checked: filter === 'income', onSelect: () => setFilter('income') },
             { separator: true },
             { label: 'Lihat semua transaksi', onSelect: () => nav('/transaksi') },
           ]}
         />
       }
       empty={
-        recent.length === 0 && {
-          icon: Receipt,
-          title: 'Belum ada transaksi',
-          text: 'Catat pemasukan atau pengeluaran untuk memantau aktivitas Anda di sini.',
-          action: (
-            <Button size="sm" icon={Plus} onClick={() => openTx()}>
-              Tambah transaksi
-            </Button>
-          ),
-        }
+        recent.length === 0 &&
+        (filter === 'review'
+          ? {
+              icon: CircleCheck,
+              tone: 'green',
+              title: 'Semua sudah ditinjau!',
+              text: 'Tidak ada transaksi yang perlu diperiksa saat ini.',
+            }
+          : {
+              icon: Receipt,
+              title: 'Belum ada transaksi',
+              text: 'Catat pemasukan atau pengeluaran untuk memantau aktivitas Anda di sini.',
+              action: (
+                <Button size="sm" icon={Plus} onClick={() => openTx()}>
+                  Tambah transaksi
+                </Button>
+              ),
+            })
+      }
+      after={
+        compactWidth && recent.length > 0 && totalMatching > recent.length ? (
+          <div className="mn-card-foot">
+            <Link to="/transaksi" className="mn-foot-btn">
+              Lihat semua {totalMatching.toLocaleString('id-ID')} transaksi
+            </Link>
+          </div>
+        ) : undefined
       }
     >
       <ul className="mn-tx-list" role="list">
@@ -782,19 +1045,39 @@ export function WalletsWidget({ settings }: WidgetProps) {
   );
 }
 
+type BudgetViewMode = 'summary' | 'used' | 'code';
+
 export function BudgetsWidget({ settings }: WidgetProps) {
-  const { b, from, to, asOf, month, today, isCurrent, compact } = useDash();
+  const { b, from, to, asOf, month, today, isCurrent, compact, series } = useDash();
   const nav = useNavigate();
-  const [sortMode, setSortMode] = useState<'used' | 'code'>(() => (settings.sort === 'code' ? 'code' : 'used'));
+  const [viewMode, setViewMode] = useState<BudgetViewMode>(() =>
+    settings.sort === 'code' ? 'code' : settings.view === 'categories' ? 'used' : 'summary',
+  );
   const count = Number(settings.count) || 3;
   const all = useMemo(() => budgetVsActual(b, from, to, asOf).filter((l) => l.kind === 'expense' || l.activeInPeriod), [b, from, to, asOf]);
+  const summary = useMemo(() => budgetSummary(all), [all]);
   const budgets = useMemo(() => {
-    const list = sortMode === 'code' ? [...all].sort((x, y) => compareCode(x.sortCode, y.sortCode)) : all;
+    const list = viewMode === 'code' ? [...all].sort((x, y) => compareCode(x.sortCode, y.sortCode)) : all;
     return list.slice(0, count);
-  }, [all, sortMode, count]);
+  }, [all, viewMode, count]);
+
+  const cur = series[series.length - 1];
+  const prev3 = series.slice(-4, -1).filter((m) => m.income > 0);
+  const avgInc = prev3.length > 0 ? round2(prev3.reduce((s, m) => s + m.income, 0) / prev3.length) : cur.income;
+  const plannedIncome = Math.max(cur.income, avgInc, summary.totalBudget);
+  const netSaved = round2(Math.max(0, cur.income - cur.expense));
+  const plannedSavings = round2(Math.max(0, plannedIncome - summary.totalBudget));
+
   const dayNum = Number(today.slice(8));
   const dayShare = isCurrent ? dayNum / Number(to.slice(8)) : 1;
-  const sortLabel = sortMode === 'code' ? 'Urutan kategori' : 'Paling terpakai';
+  const modeLabel =
+    viewMode === 'summary' ? 'Ringkasan' : viewMode === 'code' ? 'Urutan kategori' : 'Per kategori';
+  const expUsed = summary.totalBudget > 0 ? summary.totalActual / summary.totalBudget : 0;
+  const expStatus = budgetStatus(expUsed, dayShare);
+  const expRem = round2(summary.totalBudget - summary.totalActual);
+  const incUsed = plannedIncome > 0 ? cur.income / plannedIncome : 0;
+  const savTarget = plannedSavings > 0 ? plannedSavings : plannedIncome * 0.2;
+  const savUsed = savTarget > 0 ? netSaved / savTarget : 0;
 
   return (
     <WidgetShell
@@ -805,80 +1088,174 @@ export function BudgetsWidget({ settings }: WidgetProps) {
       flush
       actions={
         <CardDropdown
-          label={sortLabel}
-          ariaLabel="Urutan anggaran"
+          label={modeLabel}
+          ariaLabel="Tampilan anggaran"
+          mobileSheetTitle="Tampilan anggaran"
           items={[
-            { label: 'Paling terpakai', checked: sortMode === 'used', onSelect: () => setSortMode('used') },
-            { label: 'Urutan kategori', checked: sortMode === 'code', onSelect: () => setSortMode('code') },
+            { label: 'Ringkasan', role: 'radio', checked: viewMode === 'summary', onSelect: () => setViewMode('summary') },
+            { label: 'Per kategori (terpakai)', role: 'radio', checked: viewMode === 'used', onSelect: () => setViewMode('used') },
+            { label: 'Per kategori (urutan)', role: 'radio', checked: viewMode === 'code', onSelect: () => setViewMode('code') },
             { separator: true },
             { label: 'Buka halaman Anggaran', onSelect: () => nav(budgetPageUrl(month)) },
           ]}
         />
       }
       empty={
-        budgets.length === 0 && {
+        all.length === 0 && {
           icon: BookOpen,
-          title: 'Belum ada anggaran bulan ini',
-          text: 'Tetapkan batas pengeluaran per kategori agar ringkasan bulanan Anda tampil di sini.',
+          tone: 'pink',
+          title: 'Belum ada anggaran',
+          text: 'Buat anggaran bulanan untuk memantau pemasukan dan pengeluaran Anda.',
           action: (
             <Button size="sm" onClick={() => nav(budgetPageUrl(month))}>
-              Buat anggaran saya
+              Buat anggaran
             </Button>
           ),
         }
       }
     >
-      <ul className="mn-budget-list" role="list">
-        {budgets.map((bl) => {
-          const rem = round2(bl.budget - bl.actual);
-          const st = budgetStatus(bl.used, dayShare);
-          const barColor = st === 'over' ? 'var(--neg)' : st === 'warn' ? 'var(--warn)' : 'var(--pos)';
-          const dotStyle = { '--c': bl.color } as CSSProperties;
-          return (
-            <li key={bl.key}>
-              <Link to={budgetDetailUrl(bl.key, month)} className="mn-budget-row">
-                <div className="mn-budget-top">
-                  <span className="mn-budget-head">
-                    <span className="mn-tx-cat-dot" style={dotStyle} aria-hidden />
-                    <span className="mn-budget-name truncate">{bl.label}</span>
-                  </span>
-                  <span className="mn-budget-cap num">
-                    <span className="money-val">{shortMoney(bl.budget, compact)}</span> dianggarkan
-                  </span>
-                </div>
-                <div title={isCurrent ? `Laju bulan berjalan: hari ke-${dayNum} (${formatPercent(dayShare, 0)})` : undefined}>
-                  <Progress
-                    value={bl.used}
-                    thin
-                    color={barColor}
-                    marker={isCurrent ? dayShare : undefined}
-                    label={`Anggaran ${bl.label} terpakai`}
-                  />
-                </div>
-                <div className="mn-budget-bot">
-                  <span className="mn-budget-spent num">
-                    <strong className="money-val">{shortMoney(bl.actual, compact)}</strong> terpakai
-                  </span>
-                  {st === 'over' ? (
-                    <span className="mn-budget-rem num neg">
-                      <TriangleAlert className="mn-st-ico" aria-hidden />
-                      Lebih <strong className="money-val">{shortMoney(Math.abs(rem), compact)}</strong>
-                    </span>
-                  ) : st === 'warn' ? (
-                    <span className="mn-budget-rem num warn">
-                      <strong className="money-val">{shortMoney(rem, compact)}</strong> tersisa
-                    </span>
+      {viewMode === 'summary' ? (
+        <ul className="mn-budget-list" role="list">
+          <li>
+            <Link to={`/transaksi?tipe=in&bulan=${month}`} className="mn-budget-row">
+              <div className="mn-budget-top">
+                <span className="mn-budget-name">Pemasukan</span>
+                <span className="mn-budget-cap num">
+                  <span className="money-val">{shortMoney(plannedIncome, compact)}</span> perkiraan
+                </span>
+              </div>
+              <Progress value={incUsed} thin color="var(--pos)" label="Realisasi pemasukan bulan ini" />
+              <div className="mn-budget-bot">
+                <span className="mn-budget-spent num">
+                  <strong className="money-val">{shortMoney(cur.income, compact)}</strong> diterima
+                </span>
+                <span className="mn-budget-rem num pos">
+                  {cur.income >= plannedIncome ? (
+                    'Tercapai'
                   ) : (
-                    <span className="mn-budget-rem num pos">
-                      <strong className="money-val">{shortMoney(rem, compact)}</strong> tersisa
-                    </span>
+                    <>
+                      <strong className="money-val">{shortMoney(round2(plannedIncome - cur.income), compact)}</strong> tersisa
+                    </>
                   )}
-                </div>
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
+                </span>
+              </div>
+            </Link>
+          </li>
+
+          <li>
+            <Link to={budgetPageUrl(month)} className="mn-budget-row">
+              <div className="mn-budget-top">
+                <span className="mn-budget-name">Pengeluaran</span>
+                <span className="mn-budget-cap num">
+                  <span className="money-val">{shortMoney(summary.totalBudget, compact)}</span> dianggarkan
+                </span>
+              </div>
+              <div title={isCurrent ? `Laju bulan berjalan: hari ke-${dayNum} (${formatPercent(dayShare, 0)})` : undefined}>
+                <Progress
+                  value={expUsed}
+                  thin
+                  color={expStatus === 'over' ? 'var(--neg)' : expStatus === 'warn' ? 'var(--warn)' : 'var(--pos)'}
+                  marker={isCurrent ? dayShare : undefined}
+                  label="Total pengeluaran terhadap anggaran"
+                />
+              </div>
+              <div className="mn-budget-bot">
+                <span className="mn-budget-spent num">
+                  <strong className="money-val">{shortMoney(summary.totalActual, compact)}</strong> terpakai
+                </span>
+                {expStatus === 'over' ? (
+                  <span className="mn-budget-rem num neg">
+                    <TriangleAlert className="mn-st-ico" aria-hidden />
+                    Lebih <strong className="money-val">{shortMoney(Math.abs(expRem), compact)}</strong>
+                  </span>
+                ) : (
+                  <span className={`mn-budget-rem num ${expStatus === 'warn' ? 'warn' : 'pos'}`}>
+                    <strong className="money-val">{shortMoney(expRem, compact)}</strong> tersisa
+                  </span>
+                )}
+              </div>
+            </Link>
+          </li>
+
+          <li>
+            <Link to="/anggaran#target" className="mn-budget-row">
+              <div className="mn-budget-top">
+                <span className="mn-budget-name">Tabungan</span>
+                <span className="mn-budget-cap num">
+                  <span className="money-val">{shortMoney(savTarget, compact)}</span> direncanakan
+                </span>
+              </div>
+              <Progress value={savUsed} thin color="var(--teal)" label="Progres tabungan bulan ini" />
+              <div className="mn-budget-bot">
+                <span className="mn-budget-spent num">
+                  <strong className="money-val">{shortMoney(netSaved, compact)}</strong> ditabung
+                </span>
+                <span className="mn-budget-rem num mn-budget-teal">
+                  {netSaved >= savTarget && savTarget > 0 ? (
+                    'Tercapai'
+                  ) : (
+                    <>
+                      <strong className="money-val">{shortMoney(round2(Math.max(0, savTarget - netSaved)), compact)}</strong> tersisa
+                    </>
+                  )}
+                </span>
+              </div>
+            </Link>
+          </li>
+        </ul>
+      ) : (
+        <ul className="mn-budget-list" role="list">
+          {budgets.map((bl) => {
+            const rem = round2(bl.budget - bl.actual);
+            const st = budgetStatus(bl.used, dayShare);
+            const barColor = st === 'over' ? 'var(--neg)' : st === 'warn' ? 'var(--warn)' : 'var(--pos)';
+            const dotStyle = { '--c': bl.color } as CSSProperties;
+            return (
+              <li key={bl.key}>
+                <Link to={budgetDetailUrl(bl.key, month)} className="mn-budget-row">
+                  <div className="mn-budget-top">
+                    <span className="mn-budget-head">
+                      <span className="mn-tx-cat-dot" style={dotStyle} aria-hidden />
+                      <span className="mn-budget-name truncate">{bl.label}</span>
+                    </span>
+                    <span className="mn-budget-cap num">
+                      <span className="money-val">{shortMoney(bl.budget, compact)}</span> dianggarkan
+                    </span>
+                  </div>
+                  <div title={isCurrent ? `Laju bulan berjalan: hari ke-${dayNum} (${formatPercent(dayShare, 0)})` : undefined}>
+                    <Progress
+                      value={bl.used}
+                      thin
+                      color={barColor}
+                      marker={isCurrent ? dayShare : undefined}
+                      label={`Anggaran ${bl.label} terpakai`}
+                    />
+                  </div>
+                  <div className="mn-budget-bot">
+                    <span className="mn-budget-spent num">
+                      <strong className="money-val">{shortMoney(bl.actual, compact)}</strong> terpakai
+                    </span>
+                    {st === 'over' ? (
+                      <span className="mn-budget-rem num neg">
+                        <TriangleAlert className="mn-st-ico" aria-hidden />
+                        Lebih <strong className="money-val">{shortMoney(Math.abs(rem), compact)}</strong>
+                      </span>
+                    ) : st === 'warn' ? (
+                      <span className="mn-budget-rem num warn">
+                        <strong className="money-val">{shortMoney(rem, compact)}</strong> tersisa
+                      </span>
+                    ) : (
+                      <span className="mn-budget-rem num pos">
+                        <strong className="money-val">{shortMoney(rem, compact)}</strong> tersisa
+                      </span>
+                    )}
+                  </div>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </WidgetShell>
   );
 }

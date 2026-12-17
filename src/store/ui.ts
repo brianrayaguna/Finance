@@ -46,6 +46,8 @@ export interface PrefsState {
   backupDone: boolean;
   /** ID pengingat yang sudah diklik — disembunyikan dari strip Ringkasan */
   readReminders: string[];
+  /** Tanggal terakhir pengguna menyelesaikan peninjauan berkala (YYYY-MM-DD) */
+  lastReviewDate?: string;
 }
 
 interface Prefs extends PrefsState {
@@ -93,6 +95,9 @@ export function sanitizePrefs(raw: Record<string, unknown>): Partial<PrefsState>
   const preset = pick(raw.reportPreset, REPORT_PRESETS);
   if (preset) p.reportPreset = preset;
   p.readReminders = Array.isArray(raw.readReminders) ? raw.readReminders.filter((id): id is string => typeof id === 'string') : [];
+  if (typeof raw.lastReviewDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.lastReviewDate)) {
+    p.lastReviewDate = raw.lastReviewDate;
+  }
   return p;
 }
 
@@ -174,6 +179,7 @@ interface UIState {
   palette: boolean;
   shortcuts: boolean;
   mobileNav: boolean;
+  notificationsOpen: boolean;
   onboardingOpen: boolean;
   /** Bulan yang dilihat di Ringkasan (YYYY-MM); null = bulan berjalan. Dipakai bersama bilah atas ponsel. */
   dashMonth: string | null;
@@ -184,6 +190,7 @@ interface UIState {
   setPalette: (v: boolean) => void;
   setShortcuts: (v: boolean) => void;
   setMobileNav: (v: boolean) => void;
+  setNotificationsOpen: (v: boolean) => void;
   openOnboarding: () => void;
   closeOnboarding: () => void;
 }
@@ -193,17 +200,19 @@ export const useUI = create<UIState>()((set) => ({
   palette: false,
   shortcuts: false,
   mobileNav: false,
+  notificationsOpen: false,
   onboardingOpen: false,
   dashMonth: null,
   setDashMonth: (v) => set({ dashMonth: v }),
   // Membuka formulir dari laci ponsel juga menutup lacinya.
-  openTx: (defaults) => set({ tx: { open: true, defaults }, palette: false, mobileNav: false }),
+  openTx: (defaults) => set({ tx: { open: true, defaults }, palette: false, mobileNav: false, notificationsOpen: false }),
   editTx: (t) => set({ tx: { open: true, editing: t }, palette: false }),
   closeTx: () => set((s) => ({ tx: { ...s.tx, open: false } })),
-  setPalette: (v) => set(v ? { palette: true, mobileNav: false } : { palette: false }),
+  setPalette: (v) => set(v ? { palette: true, mobileNav: false, notificationsOpen: false } : { palette: false }),
   setShortcuts: (v) => set({ shortcuts: v }),
-  setMobileNav: (v) => set({ mobileNav: v }),
-  openOnboarding: () => set({ onboardingOpen: true, palette: false, mobileNav: false }),
+  setMobileNav: (v) => set(v ? { mobileNav: true, notificationsOpen: false } : { mobileNav: false }),
+  setNotificationsOpen: (v) => set(v ? { notificationsOpen: true, mobileNav: false } : { notificationsOpen: false }),
+  openOnboarding: () => set({ onboardingOpen: true, palette: false, mobileNav: false, notificationsOpen: false }),
   closeOnboarding: () => set({ onboardingOpen: false }),
 }));
 

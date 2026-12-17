@@ -169,6 +169,7 @@ export function TrendArea({
   color = 'var(--chart-nw)',
   showAxis,
   showYAxis,
+  showZeroBaseline,
   label = 'Nilai',
   inverse,
 }: {
@@ -178,6 +179,7 @@ export function TrendArea({
   color?: string;
   showAxis?: boolean;
   showYAxis?: boolean;
+  showZeroBaseline?: boolean;
   label?: string;
   /** Untuk grafik di atas latar gelap/berwarna (kartu utama) */
   inverse?: boolean;
@@ -185,20 +187,21 @@ export function TrendArea({
   const id = useId().replace(/:/g, '');
   const reduced = useLessMotion();
   const values = data.map((d) => Number(d[dataKey]) || 0);
-  const min = Math.min(...values);
-  const max = Math.max(...values);
+  const min = Math.min(...values, showZeroBaseline ? 0 : Infinity);
+  const max = Math.max(...values, showZeroBaseline ? 0 : -Infinity);
   const pad = (max - min) * 0.15 || Math.abs(max) * 0.1 || 1;
   const ticks = showYAxis ? niceTicks(min, max) : undefined;
   return (
     <ResponsiveContainer width="100%" height={height}>
-      <AreaChart data={data} margin={{ top: 8, right: 8, left: showYAxis ? 0 : 0, bottom: 0 }}>
+      <AreaChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
         <defs>
           <linearGradient id={`ta-${id}`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor={color} stopOpacity={inverse ? 0.24 : 0.24} />
+            <stop offset="0" stopColor={color} stopOpacity={inverse ? 0.24 : 0.22} />
             <stop offset="1" stopColor={color} stopOpacity={0} />
           </linearGradient>
         </defs>
         {showYAxis && <CartesianGrid vertical={false} stroke="var(--line)" strokeDasharray="0" />}
+        {showZeroBaseline && <ReferenceLine y={0} stroke="var(--line-2)" strokeDasharray="4 4" />}
         {showAxis && (
           <XAxis
             dataKey="label"
@@ -248,12 +251,14 @@ export function SpendingComparisonChart({
   currentLabel = 'Bulan ini',
   prevLabel = 'Bulan lalu',
   endLabel,
+  hideXAxis,
 }: {
   data: { label: string; full: string; current?: number; prev: number }[];
   height?: number;
   currentLabel?: string;
   prevLabel?: string;
   endLabel?: string;
+  hideXAxis?: boolean;
 }) {
   const id = useId().replace(/:/g, '');
   const reduced = useLessMotion();
@@ -267,13 +272,14 @@ export function SpendingComparisonChart({
       <ComposedChart data={data} margin={{ top: 10, right: 16, left: 0, bottom: 0 }}>
         <defs>
           <linearGradient id={`sc-${id}`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="var(--chart-spend)" stopOpacity={0.38} />
+            <stop offset="0" stopColor="var(--chart-spend)" stopOpacity={0.34} />
             <stop offset="1" stopColor="var(--chart-spend)" stopOpacity={0.02} />
           </linearGradient>
         </defs>
         <CartesianGrid vertical={false} stroke="var(--line)" strokeDasharray="0" />
         <XAxis
           dataKey="label"
+          hide={hideXAxis}
           tick={axisTick}
           tickLine={false}
           axisLine={false}

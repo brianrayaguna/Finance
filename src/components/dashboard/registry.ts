@@ -17,7 +17,9 @@ import {
   ChartLine,
   Lightbulb,
   Package,
+  Rocket,
   ShieldCheck,
+  Sparkles,
   type Glyph,
 } from '../../lib/glyphs';
 import type { SettingValue, WidgetId } from '../../app/dashboardLayout';
@@ -25,6 +27,8 @@ import type { SettingDef, WidgetProps } from './common';
 import { BudgetsWidget, CashflowWidget, CompositionWidget, DebtsWidget, HealthWidget, HeroWidget, KpiWidget, RecentWidget, WalletsWidget } from './core';
 import { FinanceWidget, FlowWidget, StockComboWidget } from './combo';
 import { DailyCashWidget, FavoritesWidget, GoalsWidget, HeatmapWidget, InsightsWidget, IntegrityWidget, TopCatsWidget, UpcomingWidget } from './extra';
+import { ReviewWidget } from './ReviewWidget';
+import { GettingStartedCard } from '../onboarding/GettingStartedCard';
 
 export const WIDGET_GROUPS = ['Ringkasan', 'Aktivitas', 'Perencanaan', 'Pembukuan'] as const;
 export type WidgetGroup = (typeof WIDGET_GROUPS)[number];
@@ -52,6 +56,20 @@ const compKind = (label = 'Tampilkan') => choice('kind', label, 'expense', [['ex
 const budgetSort = (label = 'Urutan') => choice('sort', label, 'used', [['used', 'Paling terpakai'], ['code', 'Urutan akun']]);
 
 export const WIDGETS: Record<WidgetId, WidgetMeta> = {
+  getting_started: {
+    title: 'Mulai cepat',
+    desc: 'Checklist persiapan akun, kategori, anggaran, dan target',
+    icon: Rocket,
+    group: 'Ringkasan',
+    Component: GettingStartedCard,
+  },
+  review: {
+    title: 'Ulasan & ringkasan',
+    desc: 'Ringkasan mingguan (Web) dan kalender ulasan bulanan (ponsel)',
+    icon: Sparkles,
+    group: 'Ringkasan',
+    Component: ReviewWidget,
+  },
   hero: {
     title: 'Kekayaan bersih',
     desc: 'Aset dikurangi liabilitas beserta trennya',
@@ -61,7 +79,7 @@ export const WIDGETS: Record<WidgetId, WidgetMeta> = {
     Component: HeroWidget,
   },
   kpi: {
-    title: 'Tren pengeluaran',
+    title: 'Pengeluaran',
     desc: 'Perbandingan pengeluaran bulan ini, per kategori, dan arus kas 6 bulan',
     icon: LayoutGrid,
     group: 'Ringkasan',
@@ -155,8 +173,8 @@ export const WIDGETS: Record<WidgetId, WidgetMeta> = {
     Component: FavoritesWidget,
   },
   goals: {
-    title: 'Target tabungan',
-    desc: 'Kemajuan menuju tujuan keuangan',
+    title: 'Target',
+    desc: 'Kemajuan menuju tujuan keuangan Anda',
     icon: Flag,
     group: 'Perencanaan',
     Component: GoalsWidget,

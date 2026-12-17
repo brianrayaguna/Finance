@@ -450,37 +450,131 @@
   }
 
   .gs-card {
-    padding: 20px 22px 16px;
+    padding: 16px 20px 14px 24px;
     display: flex;
     flex-direction: column;
-    gap: var(--space-4);
+    gap: var(--space-3);
+  }
+  @media (width < 600px) {
+    .gs-card {
+      padding: 16px 16px 14px;
+    }
   }
 
   .gs-head {
     display: flex;
-    align-items: baseline;
+    align-items: center;
     justify-content: space-between;
     gap: var(--space-3);
   }
 
-  .gs-head-inline {
+  .gs-head-stack {
     display: flex;
-    align-items: baseline;
-    flex-wrap: wrap;
-    gap: 2px var(--space-3);
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
   }
 
   .gs-title {
     margin: 0;
-    font-size: 1rem;
-    font-weight: 700;
+    font-size: 0.9375rem;
+    font-weight: 600;
     letter-spacing: -0.015em;
     color: var(--text);
   }
+  @media (width < 600px) {
+    .gs-title {
+      font-size: 1.0625rem;
+    }
+  }
 
   .gs-sub {
-    font-size: var(--fs-sm);
+    font-size: 0.84375rem;
+    font-weight: 400;
     color: var(--text-3);
+  }
+
+  .gs-count {
+    font-size: var(--fs-xs);
+    font-weight: 700;
+    color: var(--text-3);
+    flex: none;
+  }
+
+  .gs-ring {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 36px;
+    min-height: 36px;
+    aspect-ratio: 1;
+    flex: none;
+  }
+
+  .gs-ring-txt {
+    position: absolute;
+    font-size: 0.65625rem;
+    font-weight: 700;
+    color: var(--text-2);
+  }
+
+  .gs-next-pill {
+    padding: 2px 8px;
+    border-radius: var(--radius-pill);
+    background: var(--accent-soft);
+    color: var(--accent-ink);
+    font-size: 0.6875rem;
+    font-weight: 650;
+    white-space: nowrap;
+    flex: none;
+  }
+
+  .gs-done-group {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    border-top: 1px solid var(--line);
+    padding-top: var(--space-2);
+  }
+
+  .gs-done-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    min-height: 30px;
+    font-size: var(--fs-xs);
+    font-weight: 650;
+    color: var(--text-3);
+  }
+
+  .gs-done-chev {
+    font-size: var(--icon-xs);
+    transition: transform var(--dur-2) var(--ease-out);
+  }
+
+  .gs-done-chev.is-open {
+    transform: rotate(180deg);
+  }
+
+  .gs-list.is-done-list {
+    border-top: 0;
+  }
+
+  .gs-sq-check {
+    display: inline-grid;
+    place-items: center;
+    width: 18px;
+    min-height: 18px;
+    aspect-ratio: 1;
+    border-radius: 5px;
+    background: var(--accent);
+    color: var(--on-accent);
+    flex: none;
+  }
+
+  .gs-sq-check .fi {
+    font-size: 0.6875rem;
   }
 
   .gs-dismiss {

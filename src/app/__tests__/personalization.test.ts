@@ -1,5 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { defaultLayout, moveWidget, packSpans, presetLayout, sanitizeLayout, sizeOf, stepWidget, PRESETS, type WidgetId } from '../dashboardLayout';
+import {
+  columnOf,
+  defaultLayout,
+  moveWidget,
+  moveWidgetToColumn,
+  packSpans,
+  presetLayout,
+  sanitizeLayout,
+  sizeOf,
+  splitColumns,
+  stepWidget,
+  PRESETS,
+  type WidgetId,
+} from '../dashboardLayout';
 import { monthMatrix, weekDays, dayIndex } from '../../lib/week';
 import { trimSeries } from '../../components/dashboard/common';
 import { buildNav, defaultNavPrefs, resolveTabBar, sanitizeNavPrefs } from '../nav';
@@ -13,12 +26,24 @@ import type { AppData, Transaction } from '../../accounting/types';
 import { todayISO } from '../../lib/format';
 
 describe('tata letak dasbor', () => {
-  it('bawaan = tata letak Monarch 2 kolom 6 widget', () => {
+  it('bawaan = tata letak Monarch 2 kolom 8 widget', () => {
     const l = defaultLayout();
-    expect(l.order).toEqual(['budgets', 'kpi', 'hero', 'recent', 'goals', 'upcoming']);
+    expect(l.order).toEqual(['getting_started', 'review', 'hero', 'kpi', 'budgets', 'recent', 'upcoming', 'goals']);
+    expect(splitColumns(l)).toEqual({
+      left: ['getting_started', 'review', 'hero', 'budgets', 'goals'],
+      right: ['kpi', 'recent', 'upcoming'],
+    });
     expect(l.kpi).toEqual(['income', 'expense', 'net', 'cash']);
     expect(sizeOf(l, 'cashflow')).toBe('l');
     expect(sizeOf(l, 'stock')).toBe('m');
+  });
+
+  it('memindahkan widget antar kolom masonry', () => {
+    const l = defaultLayout();
+    const moved = moveWidgetToColumn(l, 'goals', 'right', 'recent', false);
+    expect(columnOf(moved, 'goals')).toBe('right');
+    expect(splitColumns(moved).right).toEqual(['kpi', 'goals', 'recent', 'upcoming']);
+    expect(splitColumns(moved).left).not.toContain('goals');
   });
 
   it('memindahkan widget sebelum/sesudah target', () => {
@@ -41,11 +66,11 @@ describe('tata letak dasbor', () => {
 
   it('baris selalu penuh: widget terakhir melebar bila berikutnya tidak muat', () => {
     const l = defaultLayout();
-    expect(packSpans(l, 1200)).toEqual([6, 6, 6, 6, 6, 6]);
+    expect(packSpans(l, 1200)).toEqual([6, 6, 6, 6, 6, 6, 6, 6]);
     const gap = { ...l, order: ['cashflow', 'insights', 'wallets'] as WidgetId[] };
     expect(packSpans(gap, 1200)).toEqual([12, 6, 4]);
-    expect(packSpans(l, 700)).toEqual([12, 12, 12, 6, 6, 6]);
-    expect(packSpans(l, 944)).toEqual([6, 6, 6, 6, 6, 6]);
+    expect(packSpans(l, 700)).toEqual([6, 6, 12, 12, 6, 6, 6, 6]);
+    expect(packSpans(l, 944)).toEqual([6, 6, 6, 6, 6, 6, 6, 6]);
     expect(new Set(packSpans(l, 400))).toEqual(new Set([12]));
     for (const w of [400, 700, 900, 1200]) for (const s of packSpans(presetLayout('akuntan'), w)) expect(s).toBeLessThanOrEqual(12);
   });
@@ -63,8 +88,15 @@ describe('tata letak dasbor', () => {
       settings: {},
       kpi: ['income', 'expense', 'net', 'cash'],
     };
+    const legacyV5 = {
+      order: ['budgets', 'kpi', 'hero', 'recent', 'goals', 'upcoming'],
+      sizes: { budgets: 'm', kpi: 'm', hero: 'm', recent: 'm', goals: 'm', upcoming: 'm' },
+      settings: {},
+      kpi: ['income', 'expense', 'net', 'cash'],
+    };
     expect(sanitizeLayout(legacy)).toEqual(defaultLayout());
     expect(sanitizeLayout(legacyV2)).toEqual(defaultLayout());
+    expect(sanitizeLayout(legacyV5)).toEqual(defaultLayout());
     // yang sudah disesuaikan pengguna tidak disentuh
     const custom = { ...legacy, sizes: { hero: 'xl' } };
     expect(sanitizeLayout(custom).order).toEqual(legacy.order);

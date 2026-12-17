@@ -1,11 +1,13 @@
-import { createContext, useContext, type ReactNode } from 'react';
+import { createContext, useContext, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowDownRight, ArrowUpRight, ChevronRight, type Glyph } from '../../lib/glyphs';
+import { ArrowDownRight, ArrowUpRight, Check, ChevronRight, Ellipsis, type Glyph } from '../../lib/glyphs';
 import type { Books, MonthPoint, Position } from '../../accounting/reports';
 import type { DashLayout, SettingValue, WidgetSize } from '../../app/dashboardLayout';
 import { formatMoney, formatPercent, isZero, round2 } from '../../lib/format';
 import { usePrefs } from '../../store/ui';
 import { Sparkline } from '../charts/Charts';
+import { DialogSurface } from '../ui/Modal';
+import type { MenuItem } from '../ui/Popover';
 import { EmptyState } from '../ui/primitives';
 
 export interface WidgetProps {
@@ -137,6 +139,8 @@ export interface CardHeadProps {
   titleTo?: string;
   titleLabel?: string;
   sub?: ReactNode;
+  mobileSub?: ReactNode;
+  mobileSubTo?: string | false;
   to?: string;
   link?: string;
   actions?: ReactNode;
@@ -144,17 +148,40 @@ export interface CardHeadProps {
   headLead?: boolean;
 }
 
-export function CardHead({ title, titleTo, titleLabel, sub, to, link, actions, inlineSub = true, headLead = false }: CardHeadProps) {
+export function CardHead({
+  title,
+  titleTo,
+  titleLabel,
+  sub,
+  mobileSub,
+  mobileSubTo,
+  to,
+  link,
+  actions,
+  inlineSub = true,
+  headLead = false,
+}: CardHeadProps) {
   const embedded = useEmbedded();
-  const mainClass = headLead ? 'card-head-lead grow' : inlineSub ? 'card-head-main is-inline grow' : 'card-head-main grow';
+  const dash = useContext(DashCtx);
+  const compactWidth = dash?.compactWidth ?? false;
+  const shownSub = compactWidth && mobileSub !== undefined ? mobileSub : sub;
+  const subHref = compactWidth && !embedded ? (mobileSubTo === false ? undefined : (mobileSubTo ?? (headLead ? undefined : titleTo))) : undefined;
+  const useSubLink = Boolean(compactWidth && shownSub && subHref);
+  const mainClass = headLead
+    ? 'card-head-lead grow'
+    : compactWidth
+      ? 'card-head-main is-stacked grow'
+      : inlineSub
+        ? 'card-head-main is-inline grow'
+        : 'card-head-main grow';
   const rightTo = to ?? (embedded ? titleTo : undefined);
   const rightLabel = link ?? 'Lihat';
   return (
-    <header className={`card-head${embedded ? ' embedded' : ''}`}>
+    <header className={`card-head${embedded ? ' embedded' : ''}${compactWidth ? ' is-compact' : ''}`}>
       <div className={mainClass}>
         {embedded ? (
           <h2 className="sr-only">{title}</h2>
-        ) : titleTo ? (
+        ) : titleTo && !useSubLink ? (
           <h2 className="card-title">
             <Link to={titleTo} className="card-title-link" aria-label={titleLabel}>
               {title}
@@ -163,7 +190,15 @@ export function CardHead({ title, titleTo, titleLabel, sub, to, link, actions, i
         ) : (
           <h2 className="card-title">{title}</h2>
         )}
-        {sub && <div className="card-sub">{sub}</div>}
+        {shownSub &&
+          (useSubLink && subHref ? (
+            <Link to={subHref} className="card-sub card-sub-link" aria-label={titleLabel}>
+              <span className="card-sub-text">{shownSub}</span>
+              <ChevronRight className="card-sub-chev" aria-hidden />
+            </Link>
+          ) : (
+            <div className="card-sub">{shownSub}</div>
+          ))}
       </div>
       {actions}
       {rightTo && (
@@ -172,6 +207,100 @@ export function CardHead({ title, titleTo, titleLabel, sub, to, link, actions, i
         </Link>
       )}
     </header>
+  );
+}
+
+export function CardSheetTrigger({
+  sheetTitle,
+  ariaLabel,
+  items,
+}: {
+  sheetTitle: string;
+  ariaLabel: string;
+  items: MenuItem[];
+}) {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <>
+      <button
+        type="button"
+        className="mn-dots-btn"
+        onClick={() => setOpen(true)}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-label={ariaLabel}
+      >
+        <Ellipsis aria-hidden />
+      </button>
+
+      <DialogSurface
+        open={open}
+        onClose={() => setOpen(false)}
+        dialogClassName="modal-dialog mn-btm-sheet-dlg"
+        panelClassName="modal mn-btm-sheet"
+        ariaLabel={sheetTitle}
+        freezeBackground={false}
+      >
+        <div className="mn-bs-grabber" aria-hidden />
+        <header className="mn-bs-head">
+          <span className="mn-bs-spacer" aria-hidden />
+          <h2 className="mn-bs-title">{sheetTitle}</h2>
+          <button type="button" className="mn-bs-done" onClick={() => setOpen(false)}>
+            Selesai
+          </button>
+        </header>
+        <div className="mn-bs-body" role="listbox" aria-label={sheetTitle}>
+          {items.map((it, i) => {
+            if (it.separator) return <div key={`sep-${i}`} className="mn-bs-sep" role="separator" />;
+            if (it.heading) {
+              return (
+                <div key={`h-${i}`} className="mn-bs-heading">
+                  {it.heading}
+                </div>
+              );
+            }
+            if (it.note) {
+              return (
+                <div key={`n-${i}`} className="mn-bs-note">
+                  {it.note}
+                </div>
+              );
+            }
+            const Icon = it.icon;
+            const isChoice = it.checked !== undefined || it.role === 'radio' || it.role === 'checkbox';
+            return (
+              <button
+                key={`${it.label ?? i}-${i}`}
+                type="button"
+                role={isChoice ? 'option' : undefined}
+                aria-selected={isChoice ? Boolean(it.checked) : undefined}
+                disabled={it.disabled}
+                className={`mn-bs-row${it.checked ? ' is-checked' : ''}`}
+                onClick={() => {
+                  it.onSelect?.();
+                  if (!it.keepOpen) setOpen(false);
+                }}
+              >
+                {Icon && (
+                  <span className="mn-bs-ico" aria-hidden>
+                    <Icon />
+                  </span>
+                )}
+                <span className="mn-bs-label">{it.label}</span>
+                {isChoice ? (
+                  <span className={`mn-bs-check${it.checked ? ' on' : ''}`} aria-hidden>
+                    {it.checked && <Check />}
+                  </span>
+                ) : (
+                  <ChevronRight className="mn-bs-chev" aria-hidden />
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </DialogSurface>
+    </>
   );
 }
 
@@ -185,10 +314,23 @@ export interface WidgetEmptyProps {
   title: string;
   text?: ReactNode;
   action?: ReactNode;
+  tone?: 'default' | 'pink' | 'orange' | 'green';
 }
 
-export function WidgetEmpty({ icon, title, text, action }: WidgetEmptyProps) {
-  return <EmptyState compact heading="h3" icon={icon} title={title} text={text} action={action} />;
+export function WidgetEmpty({ icon: Icon, title, text, action, tone = 'default' }: WidgetEmptyProps) {
+  if (tone !== 'default') {
+    return (
+      <div className={`mn-empty is-tone-${tone}`}>
+        <span className="mn-empty-circle" aria-hidden>
+          <Icon />
+        </span>
+        <h3>{title}</h3>
+        {text && <p>{text}</p>}
+        {action && <div className="mn-empty-cta">{action}</div>}
+      </div>
+    );
+  }
+  return <EmptyState compact heading="h3" icon={Icon} title={title} text={text} action={action} />;
 }
 
 export function WidgetShell({
@@ -196,6 +338,8 @@ export function WidgetShell({
   titleTo,
   titleLabel,
   sub,
+  mobileSub,
+  mobileSubTo,
   to,
   link,
   actions,
@@ -223,6 +367,8 @@ export function WidgetShell({
         titleTo={titleTo}
         titleLabel={titleLabel}
         sub={sub}
+        mobileSub={mobileSub}
+        mobileSubTo={mobileSubTo}
         to={to}
         link={link}
         actions={actions}

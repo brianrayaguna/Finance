@@ -31,6 +31,109 @@
   margin-top: var(--space-4);
 }
 
+/* Pratinjau kosong ala Monarch iOS di ponsel */
+.dash-mob-empty {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding-top: var(--space-1);
+}
+.dash-mob-preview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  opacity: 0.48;
+  pointer-events: none;
+  user-select: none;
+}
+.dash-pv-card {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.dash-pv-card.is-faded {
+  opacity: 0.65;
+}
+.dash-pv-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.dash-pv-title {
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--text);
+}
+.dash-pv-pill {
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+.dash-pv-val {
+  font-size: 1.375rem;
+  font-weight: 750;
+  letter-spacing: -0.025em;
+  color: var(--text);
+}
+.dash-pv-delta {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+}
+.dash-pv-svg {
+  width: 100%;
+  min-height: 76px;
+  aspect-ratio: 320 / 96;
+  margin-top: 4px;
+}
+.dash-pv-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+}
+.dash-pv-dot {
+  width: 24px;
+  min-height: 24px;
+  aspect-ratio: 1;
+  border-radius: var(--radius-sm);
+  background: var(--surface-3);
+}
+.dash-pv-line {
+  flex: 1;
+  min-height: 10px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-3);
+}
+.dash-pv-line.is-short {
+  max-width: 56%;
+}
+.dash-pv-amt {
+  width: 58px;
+  min-height: 10px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-3);
+}
+.dash-mob-cta {
+  padding: 24px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: var(--space-3);
+  box-shadow: var(--shadow-md);
+}
+.dash-mob-actions {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+.dash-mob-actions > .btn {
+  width: 100%;
+}
+
 /* ───────── Kartu Monarch (dipakai juga di Laporan, Transaksi, Dompet, Tagihan) ───────── */
 .mn-card {
   display: flex;
@@ -152,18 +255,16 @@
   display: inline-flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 2px 6px;
+  gap: 2px 5px;
   font-family: var(--font-num);
   font-size: 0.9375rem;
-  font-weight: 650;
-  letter-spacing: -0.018em;
+  font-weight: 600;
+  letter-spacing: -0.016em;
   line-height: 1.35;
   color: inherit;
 }
-@container (width < 380px) {
-  .mn-nw-val {
-    font-size: 0.875rem;
-  }
+.card-head.is-compact .mn-nw-val {
+  font-size: 1.0625rem;
 }
 .mn-nw-val.is-neg {
   color: var(--neg);
@@ -172,14 +273,20 @@
   font-weight: 600;
 }
 .mn-nw-sub {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 4px var(--space-3);
 }
+.mn-nw-mob-sub {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+}
 .mn-nw-delta {
-  font-size: var(--fs-xs);
-  font-weight: 600;
+  font-size: 0.84375rem;
+  font-weight: 500;
   white-space: nowrap;
 }
 .mn-nw-meta {
@@ -207,6 +314,513 @@
 }
 .mn-chart {
   margin: 0 -6px;
+}
+
+/* Carousel Kekayaan Bersih 3-slide (Monarch iOS) */
+.hero-card.is-carousel > .card-body {
+  padding: 6px 0 14px;
+}
+.mn-nw-carousel {
+  display: flex;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+.mn-nw-carousel::-webkit-scrollbar {
+  display: none;
+}
+.mn-nw-slide {
+  flex: 0 0 100%;
+  width: 100%;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  padding: 0 16px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.mn-nw-hero-top {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.mn-nw-big {
+  font-family: var(--font-num);
+  font-size: 1.5rem;
+  font-weight: 750;
+  letter-spacing: -0.028em;
+  line-height: 1.2;
+  color: var(--text);
+}
+.mn-nw-big.is-neg {
+  color: var(--neg);
+}
+.mn-nw-bd-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 4px 0 8px;
+  border-bottom: 1px solid var(--line);
+  font-size: var(--fs-md);
+}
+.mn-nw-bd-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.mn-nw-bd-list > li {
+  border-bottom: 1px solid var(--line);
+}
+.mn-nw-bd-list > li:last-child {
+  border-bottom: 0;
+}
+.mn-nw-bd-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 6px 0;
+  font-size: var(--fs-sm);
+  color: var(--text);
+}
+.mn-nw-bd-empty {
+  padding: 24px 0;
+  font-size: var(--fs-sm);
+  color: var(--text-3);
+  text-align: center;
+}
+.mn-nw-dots {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding-top: 8px;
+}
+.mn-nw-dot {
+  width: 7px;
+  min-height: 7px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--line-2);
+  transition: background-color var(--dur-1), transform var(--dur-1);
+}
+.mn-nw-dot.is-on {
+  background: var(--text);
+  transform: scale(1.15);
+}
+
+/* Ringkasan Mingguan (Web 2-zona) & Kalender Ulasan Bulanan (Mobile) + Modal Stepper */
+.mn-recap-card {
+  padding: 0;
+}
+.mn-recap-btn {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  text-align: left;
+  transition: background-color var(--dur-1), transform var(--dur-1) var(--ease-out);
+}
+@media (hover: hover) and (pointer: fine) {
+  .mn-recap-btn:hover {
+    background: var(--fill);
+  }
+  .mn-recap-btn:hover .mn-row-chev {
+    color: var(--text-2);
+    transform: translateX(2px);
+  }
+}
+.mn-recap-btn:active {
+  background: var(--fill-2);
+  transform: scale(0.994);
+}
+.mn-recap-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 44px;
+  padding: 10px 20px 10px 24px;
+  border-bottom: 1px solid var(--line);
+}
+.mn-recap-title-row {
+  display: inline-flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  min-width: 0;
+}
+.mn-recap-spark {
+  font-size: 0.875rem;
+  color: var(--accent);
+  align-self: center;
+}
+.mn-recap-title {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  letter-spacing: -0.014em;
+  color: var(--accent-ink);
+}
+.mn-recap-date {
+  font-size: 0.875rem;
+  font-weight: 400;
+  color: var(--text-3);
+}
+.mn-recap-done {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--pos-soft);
+  color: var(--pos-ink);
+  font-size: 0.71875rem;
+  font-weight: 600;
+  flex: none;
+}
+.mn-recap-done .fi {
+  font-size: 0.7rem;
+}
+.mn-recap-body {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: 13px 20px 14px 24px;
+}
+.mn-recap-sub {
+  font-size: 0.875rem;
+  font-weight: 400;
+  color: var(--text-2);
+  line-height: 1.48;
+}
+.mn-recap-sub strong {
+  color: var(--text);
+  font-weight: 600;
+}
+.mn-prog-collapsed {
+  padding: 0;
+}
+.mn-prog-done-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  width: 100%;
+  padding: 14px 16px;
+  text-align: left;
+  transition: background-color var(--dur-1);
+}
+.mn-prog-done-btn:active {
+  background: var(--fill-2);
+}
+.mn-prog-done-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.mn-prog-card {
+  padding: 14px 16px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.mn-cal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.mn-cal-month {
+  font-size: var(--fs-md);
+  font-weight: 700;
+  color: var(--text);
+}
+.mn-cal-nav {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  min-height: 30px;
+  border-radius: 50%;
+  color: var(--text-2);
+  transition: background-color var(--dur-1);
+}
+.mn-cal-nav:disabled {
+  opacity: 0.3;
+}
+.mn-cal-nav:active:not(:disabled) {
+  background: var(--fill-2);
+}
+.mn-cal-week,
+.mn-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px 0;
+  text-align: center;
+}
+.mn-cal-week span {
+  font-size: 0.65625rem;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  color: var(--text-4);
+}
+.mn-cal-cell {
+  display: grid;
+  place-items: center;
+  min-height: 32px;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-3);
+}
+.mn-cal-cell.is-out {
+  visibility: hidden;
+}
+.mn-cal-cell.is-reviewed {
+  background: var(--pos-soft);
+  color: var(--pos-ink);
+}
+.mn-cal-cell.is-pending {
+  background: var(--teal-soft);
+  color: var(--teal-ink);
+}
+.mn-cal-cell.is-r-start {
+  border-top-left-radius: var(--radius-pill);
+  border-bottom-left-radius: var(--radius-pill);
+}
+.mn-cal-cell.is-r-end {
+  border-top-right-radius: var(--radius-pill);
+  border-bottom-right-radius: var(--radius-pill);
+}
+.mn-cal-cell.is-future {
+  color: var(--text-4);
+}
+.mn-cal-num {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  min-height: 26px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+.mn-cal-cell.is-reviewed-end .mn-cal-num {
+  background: var(--pos);
+  color: var(--on-accent);
+}
+.mn-cal-cell.is-today .mn-cal-num {
+  background: var(--teal);
+  color: var(--on-accent);
+}
+.mn-cal-cell .fi {
+  font-size: 0.72rem;
+}
+.mn-prog-foot {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.mn-prog-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.mn-prog-title {
+  font-size: 1.0625rem;
+  font-weight: 600;
+  letter-spacing: -0.018em;
+  color: var(--text);
+}
+.mn-prog-sub {
+  font-size: 0.875rem;
+  font-weight: 450;
+  color: var(--text-3);
+  line-height: 1.4;
+}
+.mn-prog-cta {
+  width: auto;
+  min-height: 40px;
+  padding: 0 20px;
+  border-radius: var(--radius);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+/* Modal Ringkasan Berkala (6 langkah) */
+.rv-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+.rv-stepper {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 4px;
+}
+.rv-step-bar {
+  min-height: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-3);
+  transition: background-color var(--dur-2) var(--ease);
+}
+.rv-step-bar.is-on {
+  background: var(--accent);
+}
+.rv-pane {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-height: 210px;
+}
+.rv-heading {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+.rv-lead {
+  margin: 0;
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  color: var(--text-2);
+}
+.rv-bars,
+.rv-list,
+.rv-trend-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.rv-bar-item,
+.rv-budget-item,
+.rv-trend-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.rv-bar-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-size: var(--fs-sm);
+}
+.rv-bar-track {
+  position: relative;
+  min-height: 10px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-3);
+  overflow: hidden;
+}
+.rv-bar-track.is-slim {
+  min-height: 7px;
+}
+.rv-bar-fill {
+  position: absolute;
+  inset: 0;
+  clip-path: inset(0 var(--cut, 100%) 0 0 round 999px);
+  transition: clip-path 420ms var(--ease-out);
+}
+.rv-bar-fill.is-inc {
+  background: var(--pos);
+}
+.rv-bar-fill.is-exp {
+  background: var(--chart-exp);
+}
+.rv-bar-fill.is-sav {
+  background: var(--teal);
+}
+.rv-dual-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.rv-pill-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.rv-cat-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: var(--fs-sm);
+}
+.rv-cat-row:last-child {
+  border-bottom: 0;
+}
+.rv-dot-neg {
+  background: var(--neg);
+}
+.rv-nw-box {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+.rv-nw-val {
+  font-size: 1.375rem;
+  font-weight: 750;
+  letter-spacing: -0.025em;
+  color: var(--text);
+}
+.rv-done {
+  align-items: center;
+  text-align: center;
+  justify-content: center;
+  padding: 12px 0;
+}
+.rv-done-ico {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  min-height: 56px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--pos-soft);
+  color: var(--pos);
+}
+.rv-done-ico .fi {
+  font-size: 1.5rem;
+}
+.rv-done-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  width: 100%;
+  margin-top: var(--space-2);
+}
+.rv-done-stats > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px;
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+.rv-done-stats span {
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+.rv-done-stats strong {
+  font-size: var(--fs-md);
+  font-weight: 700;
 }
 .mn-spend-legend {
   display: flex;
@@ -281,14 +895,14 @@
   }
 }
 
-/* Kosong seragam */
+/* Kosong seragam & gaya lingkaran berwarna ala Monarch */
 .mn-empty {
   display: flex;
   flex-direction: column;
   align-items: center;
   text-align: center;
   gap: var(--space-2);
-  padding: 26px 14px 16px;
+  padding: 26px 14px 18px;
   color: var(--text-3);
 }
 .mn-empty > .fi {
@@ -296,19 +910,74 @@
   color: var(--text-4);
   margin-bottom: var(--space-1);
 }
+.mn-empty-circle {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  min-height: 48px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  margin-bottom: var(--space-2);
+  background: var(--surface-2);
+  color: var(--text-2);
+}
+.mn-empty-circle .fi {
+  font-size: 1.3125rem;
+}
+.mn-empty.is-tone-pink .mn-empty-circle {
+  background: color-mix(in srgb, #e84393 13%, transparent);
+  color: #d63384;
+}
+.mn-empty.is-tone-orange .mn-empty-circle {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.mn-empty.is-tone-green .mn-empty-circle {
+  background: var(--pos-soft);
+  color: var(--pos);
+}
+.mn-empty h3,
 .mn-empty strong {
+  margin: 0;
   font-size: var(--fs-md);
   font-weight: 650;
   color: var(--text);
   text-wrap: balance;
 }
 .mn-empty p {
-  margin: 0 0 var(--space-3);
+  margin: 0 0 var(--space-2);
   max-width: 300px;
   font-size: var(--fs-sm);
   line-height: 1.5;
   color: var(--text-3);
   text-wrap: pretty;
+}
+.mn-empty-cta {
+  margin-top: var(--space-1);
+}
+.mn-budget-teal {
+  color: var(--teal);
+}
+.mn-card-foot {
+  padding: 10px 16px 14px;
+  border-top: 1px solid var(--line);
+}
+.mn-foot-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 40px;
+  border-radius: var(--radius);
+  border: 1px solid var(--line-2);
+  background: var(--surface);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--text);
+  transition: background-color var(--dur-1);
+}
+.mn-foot-btn:active {
+  background: var(--fill-2);
 }
 
 /* ───────── Kartu Anggaran di Dasbor ───────── */
@@ -337,9 +1006,9 @@
 .mn-budget-row {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
   width: 100%;
-  padding: 11px 20px;
+  padding: 13px 20px 13px 24px;
   text-align: left;
   transition: background-color var(--dur-1) var(--ease), transform var(--dur-1) var(--ease-out);
 }
@@ -395,18 +1064,20 @@
   flex: none;
 }
 .mn-budget-name {
-  font-size: var(--fs-sm);
-  font-weight: 550;
+  font-size: 0.875rem;
+  font-weight: 500;
   color: var(--text);
 }
 .mn-budget-cap {
-  font-size: var(--fs-xs);
+  font-size: 0.8125rem;
+  font-weight: 400;
   color: var(--text-3);
   white-space: nowrap;
 }
 .mn-budget-spent,
 .mn-budget-rem {
-  font-size: var(--fs-xs);
+  font-size: 0.8125rem;
+  font-weight: 400;
   white-space: nowrap;
 }
 .mn-budget-rem {
@@ -415,7 +1086,7 @@
   gap: 4px;
 }
 .mn-budget-spent {
-  color: var(--text-2);
+  color: var(--text-3);
 }
 .mn-budget-spent strong {
   color: var(--text);
@@ -432,22 +1103,23 @@
   align-items: center;
   gap: var(--space-3);
   width: 100%;
-  min-height: 41px;
-  padding: 6px 20px;
+  min-height: 46px;
+  padding: 8px 20px 8px 24px;
   text-align: left;
   transition: background-color var(--dur-1) var(--ease), transform var(--dur-1) var(--ease-out);
 }
 .mn-tx-name {
-  font-size: var(--fs-sm);
-  font-weight: 500;
+  font-size: 0.875rem;
+  font-weight: 480;
   color: var(--text);
 }
 .mn-tx-cat {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: var(--fs-xs);
-  color: var(--text-2);
+  font-size: 0.8125rem;
+  font-weight: 400;
+  color: var(--text-3);
   min-width: 0;
 }
 .mn-tx-cat-dot {
@@ -459,8 +1131,8 @@
   background: var(--c, var(--text-4));
 }
 .mn-tx-amt {
-  font-size: var(--fs-sm);
-  font-weight: 600;
+  font-size: 0.875rem;
+  font-weight: 500;
   color: var(--text);
   text-align: right;
   white-space: nowrap;
@@ -483,8 +1155,8 @@
   align-items: center;
   gap: var(--space-3);
   width: 100%;
-  min-height: 46px;
-  padding: 8px 20px;
+  min-height: 52px;
+  padding: 10px 20px 10px 24px;
   text-align: left;
   transition: background-color var(--dur-1) var(--ease), transform var(--dur-1) var(--ease-out);
 }
@@ -493,80 +1165,133 @@
   flex-direction: column;
   flex: 1;
   min-width: 0;
-  gap: 1px;
+  gap: 2px;
 }
 .mn-rec-title {
-  font-size: var(--fs-sm);
-  font-weight: 550;
+  font-size: 0.875rem;
+  font-weight: 500;
   color: var(--text);
 }
 .mn-rec-sub {
-  font-size: var(--fs-xs);
+  font-size: 0.8125rem;
+  font-weight: 400;
   color: var(--text-3);
 }
 .mn-rec-end {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 1px;
+  gap: 2px;
   flex: none;
   white-space: nowrap;
 }
 .mn-rec-end strong {
-  font-size: var(--fs-sm);
-  font-weight: 650;
+  font-size: 0.875rem;
+  font-weight: 550;
   color: var(--text);
 }
 .mn-rec-due {
-  font-size: var(--fs-xs);
+  font-size: 0.8125rem;
+  font-weight: 400;
   color: var(--text-3);
 }
 .mn-rec-due.neg {
   color: var(--neg);
-  font-weight: 600;
+  font-weight: 550;
 }
 
-/* ───────── Target di Dasbor ───────── */
+/* ───────── Target di Dasbor (Monarch 2026) ───────── */
 .mn-goal-row {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: 10px;
   width: 100%;
-  padding: 12px 20px;
+  padding: 14px 20px 14px 24px;
   text-align: left;
   transition: background-color var(--dur-1) var(--ease), transform var(--dur-1) var(--ease-out);
 }
 .mn-goal-top {
   display: flex;
   align-items: center;
-  gap: var(--space-4);
+  gap: 12px;
 }
 .mn-goal-meta {
   display: flex;
   flex-direction: column;
   flex: 1;
   min-width: 0;
-  gap: 2px;
+  gap: 4px;
 }
-.mn-goal-kicker {
-  font-size: 0.6875rem;
-  font-weight: 650;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--text-3);
-}
-.mn-goal-nums {
+.mn-goal-head-line {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: var(--space-3);
 }
-.mn-goal-val {
-  font-size: 1rem;
-  font-weight: 700;
+.mn-goal-name {
+  font-size: var(--fs-md);
+  font-weight: 650;
   color: var(--text);
 }
+.mn-goal-val {
+  font-size: var(--fs-md);
+  font-weight: 700;
+  color: var(--text);
+  white-space: nowrap;
+}
+.mn-goal-sub-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+.mn-goal-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: var(--radius-pill);
+  font-size: 0.6875rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.mn-goal-pill.is-track,
+.mn-goal-pill.is-done {
+  background: var(--pos-soft);
+  color: var(--pos-ink);
+}
+.mn-goal-pill.is-behind {
+  background: var(--warn-soft);
+  color: var(--warn-ink);
+}
+.mn-goal-pill.is-overdue {
+  background: var(--neg-soft);
+  color: var(--neg-ink);
+}
+.mn-goal-pill.is-active {
+  background: var(--teal-soft);
+  color: var(--teal-ink);
+}
+.mn-goal-pill.is-idle {
+  background: var(--fill-2);
+  color: var(--text-3);
+}
+@media (width < 600px) {
+  .w-card > .card-body {
+    padding: 10px 16px 16px;
+  }
+  .mn-budget-row,
+  .mn-tx-row,
+  .mn-rec-row,
+  .mn-goal-row {
+    padding-inline: 16px;
+  }
+}
+.mn-goal-date {
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
 .mn-goal-cap {
+  margin-left: auto;
   font-size: var(--fs-xs);
   color: var(--text-3);
   white-space: nowrap;

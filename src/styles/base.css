@@ -28,9 +28,10 @@ body,
 body {
   margin: 0;
   font-family: var(--font-sans);
+  font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
   font-size: var(--fs-md);
-  line-height: 1.5;
-  letter-spacing: -0.004em;
+  line-height: 1.48;
+  letter-spacing: -0.011em;
   color: var(--text);
   background: var(--canvas);
   overflow-x: clip;

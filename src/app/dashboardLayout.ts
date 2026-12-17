@@ -5,6 +5,8 @@
  */
 
 export type WidgetId =
+  | 'getting_started'
+  | 'review'
   | 'hero'
   | 'kpi'
   | 'cashflow'
@@ -25,6 +27,8 @@ export type WidgetId =
   | 'stock'
   | 'flow'
   | 'finance';
+
+export type DashColumn = 'left' | 'right';
 
 /** s = 1/3 lebar, m = 1/2, l = 2/3, xl = penuh (grid 12 kolom) */
 export type WidgetSize = 's' | 'm' | 'l' | 'xl';
@@ -62,6 +66,8 @@ export type SettingValue = string | number | boolean;
 export interface DashLayout {
   /** Widget yang tampil, sesuai urutan. Widget yang tidak ada di sini tersembunyi. */
   order: WidgetId[];
+  /** Penempatan kolom kiri/kanan pada dasbor masonry 2 kolom (Web). */
+  columns?: Partial<Record<WidgetId, DashColumn>>;
   sizes: Partial<Record<WidgetId, WidgetSize>>;
   settings: Partial<Record<WidgetId, Record<string, SettingValue>>>;
   /** Isi empat kartu angka utama */
@@ -70,6 +76,8 @@ export interface DashLayout {
 
 /** Ukuran yang diizinkan & bawaan per widget. Urutan array = urutan pilihan di UI. */
 export const WIDGET_SIZES: Record<WidgetId, { sizes: WidgetSize[]; def: WidgetSize }> = {
+  getting_started: { sizes: ['m'], def: 'm' },
+  review: { sizes: ['m'], def: 'm' },
   hero: { sizes: ['m', 'l', 'xl'], def: 'm' },
   kpi: { sizes: ['m', 'l', 'xl'], def: 'm' },
   cashflow: { sizes: ['m', 'l', 'xl'], def: 'l' },
@@ -92,18 +100,78 @@ export const WIDGET_SIZES: Record<WidgetId, { sizes: WidgetSize[]; def: WidgetSi
   finance: { sizes: ['s', 'm'], def: 's' },
 };
 
+/** Kolom bawaan tiap widget pada dasbor masonry 2 kolom ala Monarch. */
+export const DEFAULT_COLUMN: Record<WidgetId, DashColumn> = {
+  getting_started: 'left',
+  review: 'left',
+  hero: 'left',
+  budgets: 'left',
+  goals: 'left',
+  wallets: 'left',
+  debts: 'left',
+  finance: 'left',
+  health: 'left',
+  integrity: 'left',
+  kpi: 'right',
+  recent: 'right',
+  upcoming: 'right',
+  cashflow: 'right',
+  flow: 'right',
+  composition: 'right',
+  topcats: 'right',
+  heatmap: 'right',
+  favorites: 'right',
+  dailycash: 'right',
+  insights: 'right',
+  stock: 'right',
+};
+
+/** Widget utama Monarch yang tampil di dua kolom inti modal Sesuaikan. */
+export const CORE_WIDGETS: readonly WidgetId[] = [
+  'getting_started',
+  'review',
+  'hero',
+  'budgets',
+  'goals',
+  'kpi',
+  'recent',
+  'upcoming',
+  'wallets',
+  'insights',
+];
+
 export const ALL_WIDGETS = Object.keys(WIDGET_SIZES) as WidgetId[];
 export const ALL_KPI = Object.keys(KPI_LABEL) as KpiMetric[];
 export const DEFAULT_KPI: KpiMetric[] = ['income', 'expense', 'net', 'cash'];
 
 export type PresetId = 'lengkap' | 'sederhana' | 'akuntan';
 
-export const PRESETS: Record<PresetId, { name: string; desc: string; order: WidgetId[]; sizes?: Partial<Record<WidgetId, WidgetSize>>; kpi: KpiMetric[] }> = {
+export const PRESETS: Record<
+  PresetId,
+  {
+    name: string;
+    desc: string;
+    order: WidgetId[];
+    columns?: Partial<Record<WidgetId, DashColumn>>;
+    sizes?: Partial<Record<WidgetId, WidgetSize>>;
+    kpi: KpiMetric[];
+  }
+> = {
   lengkap: {
     name: 'Monarch',
-    desc: 'Anggaran, tren pengeluaran, kekayaan bersih, transaksi terbaru, target, dan jatuh tempo',
-    order: ['budgets', 'kpi', 'hero', 'recent', 'goals', 'upcoming'],
-    sizes: { budgets: 'm', kpi: 'm', hero: 'm', recent: 'm', goals: 'm', upcoming: 'm' },
+    desc: 'Ringkasan berkala, kekayaan bersih, pengeluaran, anggaran, transaksi, tagihan rutin, dan target',
+    order: ['getting_started', 'review', 'hero', 'kpi', 'budgets', 'recent', 'upcoming', 'goals'],
+    columns: {
+      getting_started: 'left',
+      review: 'left',
+      hero: 'left',
+      budgets: 'left',
+      goals: 'left',
+      kpi: 'right',
+      recent: 'right',
+      upcoming: 'right',
+    },
+    sizes: { getting_started: 'm', review: 'm', hero: 'm', kpi: 'm', budgets: 'm', recent: 'm', upcoming: 'm', goals: 'm' },
     kpi: DEFAULT_KPI,
   },
   sederhana: {
@@ -124,7 +192,13 @@ export const PRESETS: Record<PresetId, { name: string; desc: string; order: Widg
 
 export function presetLayout(id: PresetId): DashLayout {
   const p = PRESETS[id];
-  return { order: [...p.order], sizes: { ...(p.sizes ?? {}) }, settings: {}, kpi: [...p.kpi] };
+  return {
+    order: [...p.order],
+    ...(p.columns ? { columns: { ...p.columns } } : {}),
+    sizes: { ...(p.sizes ?? {}) },
+    settings: {},
+    kpi: [...p.kpi],
+  };
 }
 
 export const defaultLayout = (): DashLayout => presetLayout('lengkap');
@@ -134,10 +208,26 @@ export function sizeOf(l: DashLayout, id: WidgetId): WidgetSize {
   return s && WIDGET_SIZES[id].sizes.includes(s) ? s : WIDGET_SIZES[id].def;
 }
 
+export function columnOf(l: DashLayout, id: WidgetId): DashColumn {
+  const c = l.columns?.[id];
+  return c === 'left' || c === 'right' ? c : DEFAULT_COLUMN[id];
+}
+
+export function splitColumns(l: DashLayout, order: readonly WidgetId[] = l.order): { left: WidgetId[]; right: WidgetId[] } {
+  const left: WidgetId[] = [];
+  const right: WidgetId[] = [];
+  for (const id of order) {
+    if (columnOf(l, id) === 'left') left.push(id);
+    else right.push(id);
+  }
+  return { left, right };
+}
+
 const LEGACY_DEFAULT_ORDER = ['hero', 'kpi', 'cashflow', 'composition', 'recent', 'wallets', 'budgets', 'debts', 'health'];
 const LEGACY_V2_ORDER = ['hero', 'kpi', 'flow', 'health', 'recent', 'finance', 'stock'];
 const LEGACY_V3_ORDER = ['hero', 'kpi', 'flow', 'health', 'recent', 'finance'];
 const LEGACY_V4_ORDER = ['kpi', 'hero', 'recent', 'topcats', 'flow', 'upcoming'];
+const LEGACY_V5_ORDER = ['budgets', 'kpi', 'hero', 'recent', 'goals', 'upcoming'];
 
 function sameDefaultKpi(kpi: unknown): boolean {
   return !Array.isArray(kpi) || (kpi.length === DEFAULT_KPI.length && kpi.every((k, i) => k === DEFAULT_KPI[i]));
@@ -153,6 +243,15 @@ function isLegacyDefault(r: Partial<DashLayout>): boolean {
     return true;
   }
   const sizes = r.sizes ?? {};
+  if (
+    r.order.length === LEGACY_V5_ORDER.length &&
+    r.order.every((id, i) => id === LEGACY_V5_ORDER[i]) &&
+    !r.columns &&
+    Object.keys(sizes).length === 6 &&
+    LEGACY_V5_ORDER.every((id) => sizes[id as WidgetId] === 'm')
+  ) {
+    return true;
+  }
   if (
     r.order.length === LEGACY_V4_ORDER.length &&
     r.order.every((id, i) => id === LEGACY_V4_ORDER[i]) &&
@@ -196,6 +295,14 @@ export function sanitizeLayout(raw: unknown): DashLayout {
   const known = new Set<string>(ALL_WIDGETS);
   const order: WidgetId[] = [];
   if (Array.isArray(r.order)) for (const id of r.order) if (known.has(id) && !order.includes(id)) order.push(id);
+  let columns: DashLayout['columns'];
+  if (r.columns && typeof r.columns === 'object') {
+    const cleanCols: Partial<Record<WidgetId, DashColumn>> = {};
+    for (const [id, c] of Object.entries(r.columns)) {
+      if (known.has(id) && (c === 'left' || c === 'right')) cleanCols[id as WidgetId] = c;
+    }
+    if (Object.keys(cleanCols).length > 0) columns = cleanCols;
+  }
   const sizes: DashLayout['sizes'] = {};
   if (r.sizes && typeof r.sizes === 'object')
     for (const [id, s] of Object.entries(r.sizes)) if (known.has(id) && WIDGET_SIZES[id as WidgetId].sizes.includes(s as WidgetSize)) sizes[id as WidgetId] = s as WidgetSize;
@@ -215,7 +322,37 @@ export function sanitizeLayout(raw: unknown): DashLayout {
     }
   }
   for (const k of DEFAULT_KPI) if (kpi.length < 4 && !kpi.includes(k)) kpi.push(k);
-  return { order: Array.isArray(r.order) ? order : d.order, sizes, settings, kpi };
+  return {
+    order: Array.isArray(r.order) ? order : d.order,
+    ...(columns ? { columns } : {}),
+    sizes,
+    settings,
+    kpi,
+  };
+}
+
+/** Pindahkan widget ke kolom target (dan sebelum/sesudah widget target bila ditentukan). */
+export function moveWidgetToColumn(
+  layout: DashLayout,
+  id: WidgetId,
+  targetCol: DashColumn,
+  targetId?: WidgetId,
+  after = false,
+): DashLayout {
+  if (!layout.order.includes(id)) return layout;
+  const prevCol = columnOf(layout, id);
+  const nextOrder =
+    targetId && targetId !== id && layout.order.includes(targetId)
+      ? moveWidget(layout.order, id, targetId, after)
+      : prevCol === targetCol
+        ? layout.order
+        : [...layout.order.filter((x) => x !== id), id];
+  if (prevCol === targetCol && nextOrder === layout.order) return layout;
+  return {
+    ...layout,
+    order: nextOrder,
+    columns: { ...(layout.columns ?? {}), [id]: targetCol },
+  };
 }
 
 /** Lebar dasar (kolom dari 12) sebuah widget pada lebar ruang dasbor tertentu. */

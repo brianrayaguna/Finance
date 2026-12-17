@@ -63,7 +63,7 @@ export function UpcomingWidget({ settings }: WidgetProps) {
       link="Semua"
       sub={
         <>
-          <span className="money-val num">{formatMoney(pay, { compact: true })}</span> tersisa
+          <span className="money-val num">{formatMoney(pay, { compact: true })}</span> jatuh tempo
         </>
       }
       flush
@@ -71,9 +71,11 @@ export function UpcomingWidget({ settings }: WidgetProps) {
         <CardDropdown
           label={activeRange.label}
           ariaLabel="Rentang tagihan rutin"
+          mobileSheetTitle="Tagihan rutin"
           items={[
             ...UPCOMING_RANGES.map((r) => ({
               label: r.label,
+              role: 'radio' as const,
               checked: horizon === r.key,
               onSelect: () => setHorizon(r.key),
             })),
@@ -85,8 +87,14 @@ export function UpcomingWidget({ settings }: WidgetProps) {
       empty={
         list.length === 0 && {
           icon: CalendarClock,
-          title: 'Belum ada tagihan mendatang pada periode ini',
-          text: 'Catat tagihan atau cicilan rutin untuk memantaunya di sini.',
+          tone: 'orange',
+          title: 'Belum ada tagihan pada periode ini',
+          text: 'Tambahkan tagihan atau cicilan rutin untuk memantaunya di sini.',
+          action: (
+            <Button size="sm" onClick={() => nav('/hutang-piutang')}>
+              Lihat tagihan
+            </Button>
+          ),
         }
       }
     >
@@ -289,27 +297,45 @@ export function GoalsWidget() {
   const gm = useGoalModal();
   const list = useMemo(() => goals.map((g) => goalProgress(b, g, today)), [b, goals, today]);
 
+  const statusMeta = (st: ReturnType<typeof goalProgress>['status']) => {
+    switch (st) {
+      case 'done':
+        return { label: 'Tercapai', cls: 'is-done' };
+      case 'on_track':
+        return { label: 'Sesuai rencana', cls: 'is-track' };
+      case 'behind':
+        return { label: 'Tertinggal', cls: 'is-behind' };
+      case 'overdue':
+        return { label: 'Lewat tenggat', cls: 'is-overdue' };
+      case 'no_date':
+        return { label: 'Berjalan', cls: 'is-active' };
+      default:
+        return { label: 'Belum tertaut', cls: 'is-idle' };
+    }
+  };
+
   return (
     <>
       <WidgetShell
         title="Target"
         titleTo="/anggaran#target"
         link="Kelola"
-        sub={list.length > 0 ? `${Math.min(list.length, 3)} prioritas utama` : 'Prioritas utama Anda'}
+        sub={list.length > 0 ? `${Math.min(list.length, 3)} prioritas utama` : 'Prioritas utama'}
         flush
         actions={
           <Button size="sm" variant="ghost" icon={Plus} onClick={() => gm.openNew()}>
-            Target
+            Tambah
           </Button>
         }
         empty={
           list.length === 0 && {
             icon: Flag,
-            title: 'Mulai target pertama Anda',
-            text: 'Arahkan tabungan Anda untuk dana darurat, liburan, atau rencana besar lainnya.',
+            tone: 'orange',
+            title: 'Belum ada target',
+            text: 'Buat target untuk dana darurat, liburan, atau rencana keuangan Anda.',
             action: (
               <Button size="sm" onClick={() => gm.openNew()}>
-                Mulai target
+                Buat target
               </Button>
             ),
           }
@@ -317,22 +343,27 @@ export function GoalsWidget() {
       >
         <ul className="mn-goal-list" role="list">
           {list.slice(0, 3).map((p) => {
-            const barColor = p.status === 'done' ? 'var(--pos)' : p.status === 'behind' ? 'var(--accent)' : 'var(--teal)';
+            const barColor = p.status === 'done' ? 'var(--pos)' : p.status === 'behind' ? 'var(--warn)' : 'var(--teal)';
+            const st = statusMeta(p.status);
+            const targetMonth = p.goal.targetDate ? formatMonth(p.goal.targetDate.slice(0, 7), true) : 'Tanpa tenggat';
             return (
               <li key={p.goal.id}>
                 <button type="button" className="mn-goal-row" onClick={() => gm.openEdit(p.goal)}>
                   <div className="mn-goal-top">
-                    <IconTile icon={p.goal.icon} color={p.goal.color} size="sm" />
+                    <IconTile icon={p.goal.icon} color={p.goal.color} size="lg" />
                     <div className="mn-goal-meta">
-                      <span className="mn-goal-kicker truncate">{p.goal.name}</span>
-                      <div className="mn-goal-nums">
+                      <div className="mn-goal-head-line">
+                        <strong className="mn-goal-name truncate">{p.goal.name}</strong>
                         <strong className="mn-goal-val num money-val">{shortMoney(p.current, compact)}</strong>
+                      </div>
+                      <div className="mn-goal-sub-line">
+                        <span className={`mn-goal-pill ${st.cls}`}>{st.label}</span>
+                        <span className="mn-goal-date truncate">{targetMonth}</span>
                         <span className="mn-goal-cap num">
-                          <span className="money-val">{shortMoney(p.goal.target, compact)}</span> ({formatPercent(p.pct, 0)})
+                          dari <span className="money-val">{shortMoney(p.goal.target, compact)}</span> ({formatPercent(p.pct, 0)})
                         </span>
                       </div>
                     </div>
-                    <ChevronRight className="mn-row-chev" aria-hidden />
                   </div>
                   <Progress value={p.pct} thin color={barColor} label={`Progres target ${p.goal.name}`} />
                 </button>
