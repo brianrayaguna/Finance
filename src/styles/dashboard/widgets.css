@@ -62,7 +62,7 @@
 .gw-check,
 .ins-ico,
 .ins-chev,
-.integ-status > .fi {
+.integ-status > .ico {
   flex: none;
 }
 .topcats,
@@ -134,10 +134,10 @@
 .tabbed-tab {
   white-space: nowrap;
 }
-.tc-delta .fi,
-.fav-del .fi,
-.ins-ico .fi,
-.tabbed-tab .fi {
+.tc-delta .ico,
+.fav-del .ico,
+.ins-ico .ico,
+.tabbed-tab .ico {
   font-size: var(--icon-xs);
 }
 @media (hover: hover) and (pointer: fine) {
@@ -456,7 +456,7 @@ button.hm-cell:active {
   background: var(--accent);
   box-shadow: none;
 }
-.gw-check .fi {
+.gw-check .ico {
   font-size: 0.75rem;
 }
 .goal-preview {
@@ -546,7 +546,7 @@ button.hm-cell:active {
 .integ-status-link:active {
   transform: scale(0.99);
 }
-.integ-status > .fi {
+.integ-status > .ico {
   font-size: 1.625rem;
 }
 .integ-status strong {
@@ -646,7 +646,7 @@ button.hm-cell:active {
     justify-content: center;
     padding: 0 var(--space-2);
   }
-  .tabbed-tab .fi {
+  .tabbed-tab .ico {
     display: none;
   }
 }

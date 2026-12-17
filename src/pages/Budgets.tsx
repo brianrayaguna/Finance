@@ -6,9 +6,9 @@ import {
   ChevronRight,
   Eye,
   EyeOff,
-  Flag,
   Handshake,
   Info,
+  MapFold,
   Plus,
   Target,
 } from '../lib/glyphs';
@@ -253,12 +253,12 @@ export default function Budgets() {
             {lines.length === 0 ? (
               <div className="card">
                 <EmptyState
-                  icon={Target}
-                  title="Belum ada anggaran"
-                  text="Tetapkan batas pengeluaran per kategori atau cicilan hutang bulanan agar arus kas tetap terkendali."
+                  icon={MapFold}
+                  title="Buat anggaran"
+                  text="Tetapkan batas pengeluaran bulanan agar arus kas tetap terkendali."
                   action={
                     <Button variant="primary" icon={Plus} onClick={() => setEdit({})}>
-                      Tambah anggaran
+                      Buat anggaran
                     </Button>
                   }
                 />
@@ -350,7 +350,7 @@ export default function Budgets() {
                 </section>
 
                 <div className="card bgt-total-bar">
-                  <strong>Total Pengeluaran</strong>
+                  <strong>Total pengeluaran</strong>
                   <strong className="bgt-gh-num num money-val">{formatMoney(expSum.totalBudget, { compact: phone })}</strong>
                   <strong className="bgt-gh-num num money-val">{formatMoney(expSum.totalActual, { compact: phone })}</strong>
                   <strong className={`bgt-gh-num num money-val${expSum.remaining < -0.004 ? ' neg' : ' pos'}`}>
@@ -561,9 +561,9 @@ export default function Budgets() {
       ) : goalList.length === 0 ? (
         <div className="card">
           <EmptyState
-            icon={Flag}
-            title="Belum ada target tabungan"
-            text="Tetapkan tujuan seperti dana darurat atau liburan, lalu tautkan ke akun tabungannya."
+            icon={Target}
+            title="Belum ada target"
+            text="Buat tujuan seperti dana darurat atau liburan, lalu hubungkan ke akun tabungan Anda."
             action={
               <Button variant="primary" icon={Plus} onClick={goalModal.openNew}>
                 Tambah target

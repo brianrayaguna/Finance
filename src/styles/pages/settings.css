@@ -51,9 +51,9 @@
 }
 
 .set-nav-head {
-  padding: 15px 18px 12px;
+  padding: 14px 18px 12px;
   font-size: 0.9375rem;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: -0.015em;
   color: var(--text);
   border-bottom: 1px solid var(--line);
@@ -121,7 +121,7 @@
 
 .settings-intro h2 {
   font-size: 1rem;
-  font-weight: 650;
+  font-weight: 600;
   letter-spacing: -0.015em;
   line-height: 1.35;
   color: var(--text);
@@ -421,7 +421,7 @@
   flex-wrap: wrap;
 }
 
-.storage-info > .fi {
+.storage-info > .ico {
   color: var(--text-3);
 }
 
@@ -545,7 +545,7 @@
   background: transparent;
 }
 
-.integrity.ok .integrity-head > .fi {
+.integrity.ok .integrity-head > .ico {
   color: var(--pos);
 }
 
@@ -553,7 +553,7 @@
   background: var(--warn-soft);
 }
 
-.integrity.warn .integrity-head > .fi {
+.integrity.warn .integrity-head > .ico {
   color: var(--warn);
 }
 
@@ -561,7 +561,7 @@
   background: var(--neg-soft);
 }
 
-.integrity.bad .integrity-head > .fi {
+.integrity.bad .integrity-head > .ico {
   color: var(--neg);
 }
 
@@ -683,7 +683,7 @@
   opacity: 0.3;
 }
 
-.navset-btn .fi {
+.navset-btn .ico {
   font-size: var(--icon-sm);
 }
 

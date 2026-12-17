@@ -4,7 +4,6 @@ import { Capacitor } from '@capacitor/core';
 import App from './App';
 import './styles/layers.css';
 import './styles/fonts.css';
-import './styles/uicons.css';
 import './styles/tokens.css';
 import './styles/base.css';
 import './styles/ui/controls.css';

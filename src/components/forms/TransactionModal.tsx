@@ -624,7 +624,7 @@ function TransactionModal({ open, onClose, editing, defaults }: ModalProps) {
                   set('accountId', v);
                 }}
                 options={wallets}
-                placeholder="Pilih dompet…"
+                placeholder="Pilih akun…"
                 invalid={!!err('accountId')}
                 advance
               />
@@ -633,12 +633,12 @@ function TransactionModal({ open, onClose, editing, defaults }: ModalProps) {
 
           {layout.showTransfer && (
             <>
-              <PropRow label="Ke dompet" error={err('toAccountId')}>
+              <PropRow label="Ke akun" error={err('toAccountId')}>
                 <Select
                   value={d.toAccountId}
                   onChange={(v) => set('toAccountId', v)}
                   options={wallets.map((w) => ({ ...w, disabled: w.value === d.accountId }))}
-                  placeholder="Pilih dompet tujuan…"
+                  placeholder="Pilih akun tujuan…"
                   invalid={!!err('toAccountId')}
                   advance
                 />

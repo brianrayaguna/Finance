@@ -303,9 +303,9 @@ function ReviewModal({
             <span className="rv-done-ico" aria-hidden>
               <PartyPopper />
             </span>
-            <h3 className="rv-heading">Semua sudah terpantau!</h3>
+            <h3 className="rv-heading">Ulasan selesai, kerja bagus!</h3>
             <p className="rv-lead">
-              Ulasan {monthTitle} selesai. Progres kalender Anda telah diperbarui hingga {formatDate(today)}.
+              Ringkasan {monthTitle} sudah tercatat hingga {formatDate(today)}.
             </p>
             <div className="rv-done-stats">
               <div>
@@ -383,14 +383,14 @@ export function ReviewWidget(_props: WidgetProps) {
               </span>
               {isUpToDate && (
                 <span className="mn-recap-done" aria-label="Sudah diulas">
-                  <CircleCheck aria-hidden /> Mutakhir
+                  <CircleCheck aria-hidden /> Sudah diulas
                 </span>
               )}
             </div>
             <div className="mn-recap-body">
               <span className="mn-recap-sub">
                 Pengeluaran 7 hari terakhir <strong className="num money-val">{shortMoney(weekFlow.expense, compact)}</strong>
-                {' · '}lihat perubahan kekayaan bersih dan arus kas bulan ini.
+                {' · '}lihat perubahan kekayaan bersih dan arus kas Anda.
               </span>
               <ChevronRight className="mn-row-chev" aria-hidden />
             </div>
@@ -408,7 +408,7 @@ export function ReviewWidget(_props: WidgetProps) {
           <button type="button" className="mn-prog-done-btn" onClick={() => setModalOpen(true)}>
             <span className="mn-prog-done-copy">
               <strong className="mn-prog-title">Ulasan {monthOnly}</strong>
-              <span className="mn-prog-sub">Kerja bagus! Keuangan Anda bulan ini sudah terpantau.</span>
+              <span className="mn-prog-sub">Kerja bagus! Keuangan bulan ini sudah Anda ulas.</span>
             </span>
             <ChevronRight className="mn-row-chev" aria-hidden />
           </button>
@@ -470,7 +470,7 @@ export function ReviewWidget(_props: WidgetProps) {
               .filter(Boolean)
               .join(' ');
             return (
-              <span key={d} className={cls} aria-label={`${formatDate(d, 'full')}${isReviewed ? ', sudah ditinjau' : isPending ? ', siap ditinjau' : ''}`}>
+              <span key={d} className={cls} aria-label={`${formatDate(d, 'full')}${isReviewed ? ', sudah diulas' : isPending ? ', siap diulas' : ''}`}>
                 <span className="mn-cal-num">{isReviewedEnd ? <Check aria-hidden /> : Number(d.slice(8))}</span>
               </span>
             );
@@ -482,8 +482,8 @@ export function ReviewWidget(_props: WidgetProps) {
             <strong className="mn-prog-title">Ulasan {monthOnly}</strong>
             <span className="mn-prog-sub">
               {pendingDays > 0
-                ? `Lihat progres keuangan bulan ${monthOnly} (${pendingDays} hari belum diulas)`
-                : `Semua hari pada bulan ${monthOnly} sudah diulas`}
+                ? `${pendingDays} hari pada ${monthOnly} siap diulas`
+                : `Semua hari pada ${monthOnly} sudah diulas`}
             </span>
           </div>
           <Button variant="primary" className="mn-prog-cta" onClick={() => setModalOpen(true)}>

@@ -295,8 +295,8 @@ export default function Debts() {
         {list.length === 0 ? (
           <EmptyState
             icon={tab === 'receivable' ? HandCoins : Handshake}
-            title={tab === 'paid' ? 'Belum ada yang lunas' : 'Belum ada tagihan pada tampilan ini'}
-            text="Catat hutang, cicilan, atau piutang agar jadwal jatuh temponya terpantau di sini."
+            title={tab === 'paid' ? 'Belum ada yang lunas' : 'Belum ada tagihan'}
+            text="Catat hutang, cicilan, atau piutang agar jatuh temponya terpantau di sini."
             action={
               <Button variant="primary" icon={Plus} onClick={() => openTx({ type: tab === 'receivable' ? 'receivable_new' : 'payable_new' })}>
                 {tab === 'receivable' ? 'Catat piutang' : 'Catat hutang'}

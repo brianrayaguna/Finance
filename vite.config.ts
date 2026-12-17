@@ -97,7 +97,6 @@ export default defineConfig(({ mode }) => ({
           '**/excel-*.js',
           '**/RechartsCharts-*.js',
           '**/inter-latin-ext-*.woff2',
-          '**/plus-jakarta-sans-latin-ext-*.woff2',
           'webview-update.html',
           'pwa-*.png',
         ],

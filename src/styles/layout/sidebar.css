@@ -27,8 +27,8 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--space-1);
-    min-height: 50px;
-    padding: 0 10px 0 14px;
+    min-height: 54px;
+    padding: 0 12px 0 16px;
   }
 
   .sb-brand,
@@ -58,8 +58,8 @@
     flex: none;
     display: grid;
     place-items: center;
-    width: 26px;
-    min-height: 26px;
+    width: 28px;
+    min-height: 28px;
     aspect-ratio: 1;
     border-radius: var(--radius-sm);
     color: var(--text-3);
@@ -78,8 +78,8 @@
     background: var(--nav-active);
   }
 
-  .sb-icon .fi {
-    font-size: 0.875rem;
+  .sb-icon .ico {
+    font-size: 1rem;
   }
 
   .sb-notif-dot {
@@ -150,11 +150,11 @@
     position: relative;
     display: flex;
     align-items: center;
-    gap: 9px;
-    min-height: 33px;
-    padding: 0 10px;
+    gap: 10px;
+    min-height: 36px;
+    padding: 0 11px;
     border-radius: var(--radius);
-    font-size: var(--fs-sm);
+    font-size: var(--fs-md);
     font-weight: 500;
     color: var(--text-2);
     white-space: nowrap;
@@ -186,13 +186,13 @@
     flex: none;
     display: grid;
     place-items: center;
-    width: 16px;
+    width: 18px;
     color: var(--text-3);
     transition: color var(--dur-1) var(--ease);
   }
 
-  .sb-ico .fi {
-    font-size: 0.875rem;
+  .sb-ico .ico {
+    font-size: 1.0625rem;
   }
 
   .sb-nav-item:hover:not(.active) .sb-ico {
@@ -281,8 +281,8 @@
   }
 
   .sb-sub-list .sb-nav-item {
-    min-height: 33px;
-    font-size: var(--fs-sm);
+    min-height: 35px;
+    font-size: var(--fs-md);
   }
 
   .sb-foot {
@@ -298,11 +298,11 @@
     position: relative;
     display: flex;
     align-items: center;
-    gap: 9px;
-    min-height: 32px;
-    padding: 0 10px;
+    gap: 10px;
+    min-height: 35px;
+    padding: 0 11px;
     border-radius: var(--radius);
-    font-size: var(--fs-sm);
+    font-size: var(--fs-md);
     font-weight: 500;
     color: var(--text-2);
     text-align: left;

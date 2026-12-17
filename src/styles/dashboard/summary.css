@@ -72,7 +72,7 @@
 }
 .dash-pv-val {
   font-size: 1.375rem;
-  font-weight: 750;
+  font-weight: 700;
   letter-spacing: -0.025em;
   color: var(--text);
 }
@@ -150,11 +150,11 @@
   flex-wrap: wrap;
   gap: var(--space-3) var(--space-4);
   min-height: 58px;
-  padding: 12px 20px;
+  padding: 14px 20px;
   border-bottom: 1px solid var(--line);
 }
 .mn-body {
-  padding: 16px 20px 18px;
+  padding: 16px 20px 20px;
   display: flex;
   flex-direction: column;
 }
@@ -481,7 +481,7 @@
   font-weight: 600;
   flex: none;
 }
-.mn-recap-done .fi {
+.mn-recap-done .ico {
   font-size: 0.7rem;
 }
 .mn-recap-body {
@@ -615,7 +615,7 @@
   background: var(--teal);
   color: var(--on-accent);
 }
-.mn-cal-cell .fi {
+.mn-cal-cell .ico {
   font-size: 0.72rem;
 }
 .mn-prog-foot {
@@ -795,7 +795,7 @@
   background: var(--pos-soft);
   color: var(--pos);
 }
-.rv-done-ico .fi {
+.rv-done-ico .ico {
   font-size: 1.5rem;
 }
 .rv-done-stats {
@@ -905,7 +905,7 @@
   padding: 26px 14px 18px;
   color: var(--text-3);
 }
-.mn-empty > .fi {
+.mn-empty > .ico {
   font-size: 1.5rem;
   color: var(--text-4);
   margin-bottom: var(--space-1);
@@ -921,7 +921,7 @@
   background: var(--surface-2);
   color: var(--text-2);
 }
-.mn-empty-circle .fi {
+.mn-empty-circle .ico {
   font-size: 1.3125rem;
 }
 .mn-empty.is-tone-pink .mn-empty-circle {
@@ -1308,7 +1308,7 @@
   color: var(--text-3);
   text-align: center;
 }
-.hero-chart-empty .fi {
+.hero-chart-empty .ico {
   font-size: var(--icon-sm);
   color: var(--text-4);
   flex: none;

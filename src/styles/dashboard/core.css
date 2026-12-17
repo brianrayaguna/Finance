@@ -10,13 +10,13 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: var(--space-3) var(--space-4);
-  min-height: 48px;
+  min-height: 52px;
   margin: 0 0 8px;
 }
 .dash-greeting {
-  font-size: 1.125rem;
+  font-size: 1.25rem;
   font-weight: 600;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.022em;
   line-height: 1.3;
   color: var(--text);
   text-wrap: balance;
@@ -291,7 +291,7 @@
   color: var(--text-2);
   transition: background-color var(--dur-1), color var(--dur-1), transform var(--dur-1);
 }
-.mn-dots-btn .fi {
+.mn-dots-btn .ico {
   font-size: var(--icon-sm);
 }
 .mn-dots-btn:active {
@@ -402,7 +402,7 @@
   color: var(--text-2);
   flex: none;
 }
-.mn-bs-ico .fi {
+.mn-bs-ico .ico {
   font-size: var(--icon-sm);
 }
 .mn-bs-label {
@@ -426,7 +426,7 @@
   border-color: var(--accent);
   color: var(--on-accent);
 }
-.mn-bs-check .fi {
+.mn-bs-check .ico {
   font-size: 0.72rem;
 }
 .mn-bs-chev {
@@ -503,7 +503,7 @@
     margin-left: 0;
     min-height: 24px;
   }
-  .kpi-foot > .fi,
+  .kpi-foot > .ico,
   .kpi-sub {
     display: none;
   }
@@ -806,7 +806,7 @@
   background: var(--accent);
   color: var(--on-accent);
 }
-.cz-mob-circle .fi {
+.cz-mob-circle .ico {
   font-size: 0.75rem;
 }
 .cz-mob-name {
@@ -828,7 +828,7 @@
   touch-action: none;
   flex: none;
 }
-.cz-mob-grip .fi {
+.cz-mob-grip .ico {
   font-size: var(--icon-sm);
 }
 .cz-mob-sec {
@@ -889,7 +889,7 @@ body.dragging-dash {
     background: var(--fill);
   }
 }
-.cz-grip .fi {
+.cz-grip .ico {
   font-size: var(--icon-xs);
 }
 .cz-mini-btn {
@@ -901,7 +901,7 @@ body.dragging-dash {
   color: var(--text-3);
   transition: background-color var(--dur-1), color var(--dur-1), transform var(--dur-1) var(--ease-out);
 }
-.cz-mini-btn .fi {
+.cz-mini-btn .ico {
   font-size: var(--icon-xs);
 }
 @media (hover: hover) and (pointer: fine) {

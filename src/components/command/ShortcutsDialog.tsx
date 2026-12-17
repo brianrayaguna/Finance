@@ -46,8 +46,8 @@ const GROUPS: { title: string; rows: [string, string[]][] }[] = [
   {
     title: 'Input nominal',
     rows: [
-      ['Kalikan ribu — 25k → 25.000 (juga r)', ['k']],
-      ['Kalikan juta — 1,5j → 1.500.000', ['j']],
+      ['Kalikan ribu (25k → 25.000, juga r)', ['k']],
+      ['Kalikan juta (1,5j → 1.500.000)', ['j']],
       ['Hitung langsung', ['+', '−', '×', '÷']],
       ['Selesaikan perhitungan', ['=']],
       ['Desimal', [',']],
@@ -78,7 +78,7 @@ export function ShortcutsDialog() {
   const open = useUI((s) => s.shortcuts);
   const set = useUI((s) => s.setShortcuts);
   return (
-    <Modal open={open} onClose={() => set(false)} size="lg" title="Pintasan keyboard" subtitle="Bekerja lebih cepat tanpa meninggalkan keyboard" icon={<IconTile icon={Keyboard} size="lg" color="var(--accent-ink)" />}>
+    <Modal open={open} onClose={() => set(false)} size="lg" title="Pintasan keyboard" subtitle="Navigasi dan pencatatan lebih cepat lewat keyboard." icon={<IconTile icon={Keyboard} size="lg" color="var(--accent-ink)" />}>
       <div className="sc-grid">
         {GROUPS.map((g) => (
           <div key={g.title} className="sc-group">

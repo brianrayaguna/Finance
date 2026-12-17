@@ -11,10 +11,10 @@ import {
   Pencil,
   CalendarPlus,
   CalendarDays,
+  CircleDollarSign,
   X,
-  Inbox,
   FilterX,
-  SlidersHorizontal,
+  ListFilter,
   NotebookPen,
   Check,
   ChevronRight,
@@ -490,7 +490,7 @@ export default function Transactions() {
           <Button
             ref={filterBtnRef}
             size="sm"
-            icon={SlidersHorizontal}
+            icon={ListFilter}
             className={popoverFilterCount > 0 || filterOpen ? 'is-filter-on' : undefined}
             aria-expanded={filterOpen}
             onClick={() => setFilterOpen((v) => !v)}
@@ -638,12 +638,12 @@ export default function Transactions() {
 
           {filtered.length === 0 ? (
             <EmptyState
-              icon={hasFilter ? FilterX : Inbox}
+              icon={hasFilter ? FilterX : CircleDollarSign}
               title={hasFilter ? 'Tidak ada transaksi yang cocok' : 'Belum ada transaksi'}
               text={
                 hasFilter
-                  ? 'Ubah kata kunci, periode, atau filter untuk melihat catatan lainnya.'
-                  : 'Catat transaksi pertama Anda untuk melihat riwayat keuangan di sini.'
+                  ? 'Ubah kata kunci, periode, atau filter untuk melihat transaksi lainnya.'
+                  : 'Catat transaksi pertama agar riwayat keuangan muncul di sini.'
               }
               action={
                 hasFilter ? (

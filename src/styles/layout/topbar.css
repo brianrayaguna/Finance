@@ -24,8 +24,8 @@
   color: var(--text-2);
   transition: background var(--dur-1), color var(--dur-1);
 }
-.tb-btn .fi {
-  font-size: var(--icon-sm);
+.tb-btn .ico {
+  font-size: 1.25rem;
 }
 @media (hover: hover) {
   .tb-btn:hover:not(:disabled) {
@@ -83,7 +83,7 @@
 }
 .mn-fs-title.is-caps {
   font-size: 0.78125rem;
-  font-weight: 750;
+  font-weight: 650;
   letter-spacing: 0.055em;
   text-transform: uppercase;
 }
@@ -96,7 +96,7 @@
   color: var(--text-2);
   transition: background-color var(--dur-1), color var(--dur-1), transform var(--dur-1);
 }
-.mn-fs-icon-btn .fi {
+.mn-fs-icon-btn .ico {
   font-size: var(--icon-sm);
 }
 .mn-fs-icon-btn:active {
@@ -153,7 +153,7 @@
   color: var(--pos);
   margin-bottom: var(--space-2);
 }
-.mn-notif-empty-ico .fi {
+.mn-notif-empty-ico .ico {
   font-size: 1.5rem;
 }
 .mn-notif-empty strong {
@@ -243,8 +243,8 @@
   }
   .tb-title {
     justify-self: center;
-    font-size: 1rem;
-    font-weight: 650;
+    font-size: 1.0625rem;
+    font-weight: 600;
     letter-spacing: -0.02em;
     color: var(--text);
     max-width: 52vw;

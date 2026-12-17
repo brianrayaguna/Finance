@@ -129,7 +129,7 @@
   color: var(--text);
 }
 
-.tx-panel-btn .fi {
+.tx-panel-btn .ico {
   font-size: var(--icon-sm);
 }
 
@@ -227,7 +227,7 @@
   color: var(--text);
 }
 
-.tx-active-chip .fi {
+.tx-active-chip .ico {
   font-size: 0.7rem;
 }
 

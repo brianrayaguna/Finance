@@ -21,9 +21,9 @@ import { Button, Field, TextInput } from '../ui/primitives';
 type WalletPresetId = 'cash' | 'bank' | 'ewallet';
 
 const WALLET_PRESETS: { id: WalletPresetId; label: string; subtype: AccountSubtype; icon: string; color: string; glyph: typeof Banknote }[] = [
-  { id: 'cash', label: 'Kas Tunai', subtype: 'cash', icon: 'banknote', color: '#195b32', glyph: Banknote },
-  { id: 'bank', label: 'Rekening Bank', subtype: 'bank', icon: 'landmark', color: '#1e5078', glyph: Landmark },
-  { id: 'ewallet', label: 'Dompet Digital', subtype: 'ewallet', icon: 'smartphone', color: '#6b385a', glyph: Smartphone },
+  { id: 'cash', label: 'Kas tunai', subtype: 'cash', icon: 'banknote', color: '#195b32', glyph: Banknote },
+  { id: 'bank', label: 'Rekening bank', subtype: 'bank', icon: 'landmark', color: '#1e5078', glyph: Landmark },
+  { id: 'ewallet', label: 'Dompet digital', subtype: 'ewallet', icon: 'smartphone', color: '#6b385a', glyph: Smartphone },
 ];
 
 const NAV_PREVIEW = ['Dasbor', 'Akun', 'Transaksi', 'Laporan', 'Anggaran', 'Pembukuan'];
@@ -156,7 +156,7 @@ export function OnboardingModal() {
           {step === 0 && (
             <div className="onb-content" data-form>
               <h2 className="onb-title">Siapkan buku keuangan Anda</h2>
-              <p className="onb-desc">Semua data tersimpan lokal di perangkat Anda. Seluruh fitur pencatatan, laporan, dan pembukuan siap digunakan langsung.</p>
+              <p className="onb-desc">Semua data tersimpan lokal di perangkat Anda. Pencatatan, anggaran, dan laporan siap dipakai langsung.</p>
 
               <div className="onb-fields">
                 <Field label="Nama panggilan" optional>
@@ -180,14 +180,14 @@ export function OnboardingModal() {
 
           {step === 1 && (
             <div className="onb-content" data-form>
-              <h2 className="onb-title">{isEmptyBook ? 'Akun pertama & saldo awal' : 'Tambah akun baru (opsional)'}</h2>
+              <h2 className="onb-title">{isEmptyBook ? 'Tambahkan akun pertama' : 'Tambah akun baru'}</h2>
               <p className="onb-desc">
                 {isEmptyBook
-                  ? 'Masukkan saldo saat ini agar Dasbor langsung menampilkan posisi keuangan Anda. Boleh dikosongkan dan diisi nanti.'
-                  : 'Buku Anda sudah berisi transaksi. Tambahkan akun baru bila perlu, atau langsung lanjut ke dasbor.'}
+                  ? 'Masukkan saldo saat ini agar Dasbor langsung menampilkan kekayaan bersih Anda.'
+                  : 'Tambahkan akun baru bila perlu, atau lanjut ke Dasbor.'}
               </p>
 
-              <div className="onb-presets" role="radiogroup" aria-label="Jenis dompet">
+              <div className="onb-presets" role="radiogroup" aria-label="Jenis akun">
                 {WALLET_PRESETS.map((p) => {
                   const Icon = p.glyph;
                   return (
@@ -207,14 +207,14 @@ export function OnboardingModal() {
               </div>
 
               <div className="onb-fields">
-                <Field label="Nama dompet" optional>
+                <Field label="Nama akun" optional>
                   <TextInput
                     value={walletName}
                     onChange={setWalletName}
                     placeholder={activePreset.label}
                   />
                 </Field>
-                <Field label="Saldo saat ini" optional hint="Tercatat sebagai saldo pembuka per hari ini">
+                <Field label="Saldo saat ini" optional hint="Dicatat sebagai saldo awal per hari ini.">
                   <AmountInput
                     value={opening}
                     onChange={setOpening}
@@ -240,8 +240,8 @@ export function OnboardingModal() {
               <div className="onb-done-badge" aria-hidden>
                 <Check />
               </div>
-              <h2 className="onb-title">Semua sudah siap</h2>
-              <p className="onb-desc">Anda dapat mengubah profil, tema, dan menu kapan saja melalui Pengaturan.</p>
+              <h2 className="onb-title">Semua siap</h2>
+              <p className="onb-desc">Profil, tema, dan navigasi dapat diubah kapan saja di Pengaturan.</p>
 
               <dl className="onb-summary">
                 <div>
@@ -256,7 +256,7 @@ export function OnboardingModal() {
                 )}
                 {(isEmptyBook || walletName.trim() || (opening ?? 0) > 0) && (
                   <div>
-                    <dt>{isEmptyBook ? 'Dompet awal' : 'Dompet tambahan'}</dt>
+                    <dt>{isEmptyBook ? 'Akun awal' : 'Akun tambahan'}</dt>
                     <dd>
                       {resolvedWalletName}
                       {opening && opening > 0 ? ` · ${formatMoney(opening)}` : ''}
@@ -321,7 +321,7 @@ export function OnboardingModal() {
               ))}
             </div>
           </div>
-          <p className="onb-pv-note">Pratinjau langsung berubah sesuai pilihan Anda. Data 100% lokal di perangkat ini.</p>
+          <p className="onb-pv-note">Pratinjau langsung mengikuti pilihan Anda. Data 100% lokal di perangkat.</p>
         </aside>
       </div>
     </Modal>

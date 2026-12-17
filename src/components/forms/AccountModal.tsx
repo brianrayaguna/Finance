@@ -82,7 +82,7 @@ export function AccountModal({
         ? `Periode sampai ${formatDate(lockDate!)} sudah dikunci`
         : null;
   const suggestedCode = editing ? editing.code : nextCode(accounts, subtype);
-  const kindLabel = kind === 'wallet' ? 'dompet' : kind === 'category' ? 'kategori' : 'akun';
+  const kindLabel = kind === 'category' ? 'kategori' : 'akun';
   const title = `${editing ? 'Ubah' : 'Tambah'} ${kindLabel}`;
 
   const onSubtype = (s: AccountSubtype) => {

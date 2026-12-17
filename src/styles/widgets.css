@@ -132,7 +132,7 @@
 .mini-cal,
 .mc-head,
 .mc-foot,
-.tx-warn .fi {
+.tx-warn .ico {
   flex: none;
 }
 .mc-week span,
@@ -152,8 +152,8 @@
 }
 .jp-chev,
 .jl-del,
-.palette-input .fi,
-.palette-item > .fi {
+.palette-input .ico,
+.palette-item > .ico {
   color: var(--text-3);
 }
 .mc-day,
@@ -211,7 +211,7 @@
   background: var(--fill-2);
   color: var(--text);
 }
-.mc-nav .fi {
+.mc-nav .ico {
   font-size: var(--icon-sm);
 }
 .mc-week,
@@ -344,7 +344,7 @@
 .tx-type-trigger:hover {
   background: var(--fill);
 }
-.tx-type-trigger .fi {
+.tx-type-trigger .ico {
   font-size: 0.85rem;
   color: var(--text-3);
 }
@@ -581,7 +581,7 @@
   color: var(--pos);
   cursor: default;
 }
-.tx-util-btn .fi {
+.tx-util-btn .ico {
   font-size: 0.8rem;
 }
 @container modal (width < 420px) {
@@ -607,7 +607,7 @@
   background: var(--warn-soft);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warn) 30%, transparent);
 }
-.tx-warn .fi {
+.tx-warn .ico {
   font-size: var(--icon-xs);
   margin-top: 1px;
   color: var(--warn);
@@ -616,7 +616,7 @@
   background: var(--info-soft);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--info) 24%, transparent);
 }
-.tx-warn.info .fi {
+.tx-warn.info .ico {
   color: var(--info);
 }
 .link-btn {
@@ -927,7 +927,7 @@
   padding: 0 18px;
   border-bottom: 1px solid var(--line);
 }
-.palette-input .fi {
+.palette-input .ico {
   font-size: var(--icon-md);
 }
 .palette-input input {

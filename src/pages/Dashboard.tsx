@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { FlaskConical, LayoutGrid, Plus, RotateCcw, Wallet } from '../lib/glyphs';
+import { FlaskConical, Layers, LayoutGrid, Plus, RotateCcw } from '../lib/glyphs';
 import { useBooks, useToday, useWindowClass } from '../hooks/useApp';
 import { usePointerReorder } from '../hooks/usePointerReorder';
 import { replaceData, useData } from '../store/data';
@@ -221,7 +221,9 @@ export default function Dashboard() {
   const dirty = compactWidth && !!mobileDraft && !sameLayout(mobileDraft, saved);
   const isEmptyBook = b.data.transactions.length === 0;
   const firstName = profile.name?.trim().split(/\s+/)[0];
-  const greeting = firstName ? `Halo, ${firstName}!` : 'Halo!';
+  const hour = new Date().getHours();
+  const salutation = hour >= 4 && hour < 11 ? 'Selamat pagi' : hour < 15 ? 'Selamat siang' : hour < 18 ? 'Selamat sore' : 'Selamat malam';
+  const greeting = firstName ? `${salutation}, ${firstName}!` : `${salutation}!`;
 
   const loadSample = () => {
     usePrefs.getState().set({ onboardingDismissed: true });
@@ -307,15 +309,15 @@ export default function Dashboard() {
             </div>
 
             <section className="card dash-mob-cta" aria-label="Mulai mencatat">
-              <h2 className="dash-empty-title">Pantau seluruh keuangan Anda dalam satu tempat</h2>
+              <h2 className="dash-empty-title">Pantau seluruh keuangan dalam satu tempat</h2>
               <p className="dash-empty-text">
-                Tambahkan akun atau catat transaksi pertama untuk melihat kekayaan bersih, pengeluaran, dan anggaran Anda.
+                Tambah akun atau catat transaksi pertama untuk melihat kekayaan bersih, pengeluaran, dan anggaran Anda.
               </p>
               <div className="dash-mob-actions">
                 <Button variant="primary" icon={Plus} onClick={() => openTx({ type: 'expense' })}>
                   Tambah transaksi
                 </Button>
-                <Button icon={Wallet} onClick={() => navigate('/dompet')}>
+                <Button icon={Layers} onClick={() => navigate('/dompet')}>
                   Tambah akun
                 </Button>
                 <Button variant="ghost" icon={FlaskConical} onClick={loadSample}>
@@ -330,13 +332,13 @@ export default function Dashboard() {
             <section className="card dash-empty" aria-label="Mulai mencatat">
               <h2 className="dash-empty-title">Belum ada transaksi</h2>
               <p className="dash-empty-text">
-                Tambah akun atau catat transaksi pertama agar anggaran, pengeluaran, dan tren kekayaan bersih tampil di sini.
+                Tambah akun atau catat transaksi pertama agar kekayaan bersih, pengeluaran, dan anggaran tampil di sini.
               </p>
               <div className="dash-empty-actions">
                 <Button variant="primary" icon={Plus} onClick={() => openTx({ type: 'expense' })}>
                   Tambah transaksi
                 </Button>
-                <Button icon={Wallet} onClick={() => navigate('/dompet')}>
+                <Button icon={Layers} onClick={() => navigate('/dompet')}>
                   Tambah akun
                 </Button>
                 <Button variant="ghost" icon={FlaskConical} onClick={loadSample}>
@@ -354,7 +356,7 @@ export default function Dashboard() {
                 <EmptyState
                   icon={LayoutGrid}
                   title="Dasbor kosong"
-                  text="Semua panel disembunyikan. Aktifkan panel yang Anda perlukan atau pulihkan tata letak bawaan."
+                  text="Semua panel disembunyikan. Aktifkan panel yang dibutuhkan atau pulihkan tata letak bawaan."
                   action={
                     <div className="row justify-center">
                       <Button variant="primary" icon={Plus} onClick={openCustomize}>

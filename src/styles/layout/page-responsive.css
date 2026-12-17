@@ -24,7 +24,7 @@
   width: 100%;
   max-width: var(--content-max);
   margin: 0;
-  padding: 0 16px 56px 14px;
+  padding: 4px 20px 56px 18px;
 }
 
 .page-head {
@@ -33,12 +33,12 @@
   justify-content: space-between;
   gap: 10px 18px;
   min-height: 60px;
-  margin: 0 0 4px;
+  margin: 0 0 6px;
 }
 .page-title {
-  font-size: 1.125rem;
-  font-weight: 650;
-  letter-spacing: -0.02em;
+  font-size: 1.25rem;
+  font-weight: 600;
+  letter-spacing: -0.022em;
   color: var(--text);
   white-space: nowrap;
 }
@@ -189,7 +189,7 @@
   color: var(--text-2);
   background: var(--warn-soft);
 }
-.lock-note .fi {
+.lock-note .ico {
   font-size: var(--icon-sm);
   flex: none;
   margin-top: 2px;
@@ -259,7 +259,7 @@
   :root[data-freeze] .main {
     content-visibility: hidden;
   }
-  .btn-collapse .btn-label ~ .fi,
+  .btn-collapse .btn-label ~ .ico,
   .dash-head .page-actions {
     display: none;
   }
@@ -359,7 +359,7 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 3px;
+    gap: 4px;
     padding-inline: 2px;
     font-size: 0.6875rem;
     font-weight: 500;
@@ -372,7 +372,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: min(0.6875rem, 19cqi);
+    font-size: min(0.6875rem, 18.5cqi);
   }
   .tab-ico {
     display: grid;
@@ -381,12 +381,12 @@
     min-height: 24px;
     transition: color var(--dur-1) var(--ease);
   }
-  .tab .fi {
-    font-size: 1.1875rem;
+  .tab .ico {
+    font-size: 1.3125rem;
   }
   .tab.active {
     color: var(--text);
-    font-weight: 650;
+    font-weight: 600;
   }
   .tab.active .tab-ico {
     color: var(--text);

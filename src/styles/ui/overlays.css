@@ -46,7 +46,7 @@ dialog[open] > .popover {
   border-bottom: 1px solid var(--line);
   flex: none;
 }
-.popover-search .fi {
+.popover-search .ico {
   font-size: var(--icon-xs);
   color: var(--text-3);
 }
@@ -155,7 +155,7 @@ dialog[open] > .popover {
   color: var(--text-3);
   line-height: 1.25;
 }
-.menu-item .fi {
+.menu-item .ico {
   font-size: var(--icon-sm);
   color: var(--text-3);
   flex: none;
@@ -208,22 +208,22 @@ dialog[open] > .popover {
   font-weight: 600;
   color: var(--text);
 }
-.menu-item[role='menuitemradio'][aria-checked='true'] .fi:not(.menu-check) {
+.menu-item[role='menuitemradio'][aria-checked='true'] .ico:not(.menu-check) {
   color: var(--text-2);
 }
 .menu-item.active,
 .menu-item[aria-expanded='true'] {
   background: var(--fill-2);
 }
-.menu-item.active .fi,
-.menu-item[aria-expanded='true'] .fi {
+.menu-item.active .ico,
+.menu-item[aria-expanded='true'] .ico {
   color: var(--text-2);
 }
 .menu-item:active:not(:disabled) {
   transform: scale(0.985);
 }
 .menu-item.danger,
-.menu-item.danger .fi {
+.menu-item.danger .ico {
   color: var(--neg);
 }
 .menu-item.danger.active {
@@ -233,7 +233,7 @@ dialog[open] > .popover {
   .menu-item:hover {
     background: var(--fill-2);
   }
-  .menu-item:hover .fi {
+  .menu-item:hover .ico {
     color: var(--text-2);
   }
   .menu-item:hover .menu-check {
@@ -291,7 +291,7 @@ dialog[open] > .popover {
   padding: 0 7px;
   gap: 6px;
 }
-.sb-prof-menu .menu-item .fi {
+.sb-prof-menu .menu-item .ico {
   font-size: 0.9375rem;
 }
 .sb-prof-menu .menu-toggle {
@@ -434,7 +434,7 @@ dialog[open] > .popover {
   padding: 26px 18px;
   color: var(--text-3);
 }
-.rem-empty .fi {
+.rem-empty .ico {
   font-size: 1.375rem;
   color: var(--pos);
   margin-bottom: 2px;
@@ -471,7 +471,7 @@ dialog[open] > .popover {
   gap: 8px;
   border-radius: var(--radius-sm);
 }
-.card-dd-menu .menu-item .fi {
+.card-dd-menu .menu-item .ico {
   font-size: 0.875rem;
 }
 .card-dd-menu .menu-item .menu-check {
@@ -482,7 +482,7 @@ dialog[open] > .popover {
   color: var(--text);
   font-weight: 600;
 }
-.card-dd-menu .menu-item[role='menuitemradio'][aria-checked='true'] .fi:not(.menu-check) {
+.card-dd-menu .menu-item[role='menuitemradio'][aria-checked='true'] .ico:not(.menu-check) {
   color: var(--text);
 }
 .card-dd-menu .menu-hint {
@@ -694,7 +694,7 @@ dialog[open] > .popover {
   background: var(--fill-2);
   transform: scale(0.92);
 }
-.close-btn .fi {
+.close-btn .ico {
   font-size: var(--icon-xs);
 }
 

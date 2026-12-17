@@ -40,7 +40,7 @@ export default function TrialBalance() {
   return (
     <div className="pbk-page">
       <PageHeader
-        title="Neraca Saldo"
+        title="Neraca saldo"
         toolbar={
           <div className="tb-date">
             <DatePicker value={to} onChange={setTo} compact />

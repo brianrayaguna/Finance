@@ -45,7 +45,7 @@ export function goalNote(p: GoalProgress): string {
     case 'no_date':
       return p.projected ? `Dengan laju kini, tercapai sekitar ${formatMonth(p.projected.slice(0, 7))}` : 'Belum ada kenaikan saldo dalam 3 bulan terakhir';
     case 'unlinked':
-      return 'Tautkan dompet tabungan agar kemajuan terhitung otomatis';
+      return 'Tautkan akun tabungan agar progres terhitung otomatis';
   }
 }
 
@@ -124,7 +124,7 @@ export function GoalModal({ open, onClose, editing }: { open: boolean; onClose: 
     if (
       await confirmDelete({
         title: `Hapus target ${editing.name}?`,
-        message: 'Saldo dompet yang ditautkan tidak berubah — hanya targetnya yang dihapus.',
+        message: 'Saldo akun yang ditautkan tidak berubah — hanya targetnya yang dihapus.',
         run: () => deleteGoal(editing.id),
         notice: `Target ${editing.name} dihapus`,
       })
@@ -136,8 +136,8 @@ export function GoalModal({ open, onClose, editing }: { open: boolean; onClose: 
     <Modal
       open={open}
       onClose={onClose}
-      title={editing ? 'Ubah Target Tabungan' : 'Target Tabungan Baru'}
-      subtitle="Kemajuan dihitung dari saldo dompet yang ditautkan"
+      title={editing ? 'Ubah target' : 'Target baru'}
+      subtitle="Progres dihitung otomatis dari saldo akun yang ditautkan."
       icon={<IconTile icon={icon} color={color} size="lg" solid />}
       size="lg"
       headerExtra={editing ? <Button size="sm" variant="danger-ghost" icon={Trash2} onClick={remove} aria-label="Hapus target" /> : null}
@@ -157,10 +157,10 @@ export function GoalModal({ open, onClose, editing }: { open: boolean; onClose: 
           </Field>
           <div className="field span-2">
             <div className="field-label" id={groupId}>
-              Dompet tabungan
+              Akun tabungan
             </div>
             <div className="goal-wallets" role="group" aria-labelledby={groupId}>
-              {wallets.length === 0 && <div className="muted fs-sm">Belum ada dompet atau rekening.</div>}
+              {wallets.length === 0 && <div className="muted fs-sm">Belum ada akun tabungan.</div>}
               {wallets.map((w) => {
                 const on = accountIds.includes(w.account.id);
                 return (
@@ -175,7 +175,7 @@ export function GoalModal({ open, onClose, editing }: { open: boolean; onClose: 
                 );
               })}
             </div>
-            <div className="field-hint">Menabung cukup dengan transfer ke dompet ini — jurnal tetap berpasangan, tanpa pencatatan ganda.</div>
+            <div className="field-hint">Cukup transfer ke akun ini untuk menabung — saldo tetap akurat tanpa pencatatan ganda.</div>
           </div>
           {preview && (
             <div className="goal-preview span-2">

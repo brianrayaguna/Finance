@@ -90,7 +90,7 @@
 /* Strip kolom: Kategori | Anggaran | Aktual | Tersisa */
 .bgt-sec-strip {
   display: grid;
-  grid-template-columns: minmax(0, 1.4fr) 8.25rem 7.75rem 7.75rem;
+  grid-template-columns: minmax(0, 1.4fr) min(8.25rem, 152px) min(7.75rem, 144px) min(7.75rem, 144px);
   align-items: center;
   gap: var(--space-3);
   min-height: 34px;
@@ -114,7 +114,7 @@
 .bgt-group-head,
 .bgt-total-bar {
   display: grid;
-  grid-template-columns: minmax(0, 1.4fr) 8.25rem 7.75rem 7.75rem;
+  grid-template-columns: minmax(0, 1.4fr) min(8.25rem, 152px) min(7.75rem, 144px) min(7.75rem, 144px);
   align-items: center;
   gap: var(--space-3);
   width: 100%;
@@ -132,6 +132,11 @@
 
 .bgt-total-bar {
   background: var(--surface);
+}
+
+.bgt-total-bar > strong:first-child {
+  min-width: 0;
+  overflow-wrap: break-word;
 }
 
 .bgt-gh-left {
@@ -196,7 +201,7 @@
 
 .bgt-row-main {
   display: grid;
-  grid-template-columns: minmax(0, 1.4fr) 8.25rem 7.75rem 7.75rem;
+  grid-template-columns: minmax(0, 1.4fr) min(8.25rem, 152px) min(7.75rem, 144px) min(7.75rem, 144px);
   align-items: center;
   gap: var(--space-3);
 }
@@ -321,7 +326,7 @@
 
 .bgt-unb-row {
   display: grid;
-  grid-template-columns: minmax(0, 1.4fr) 8.25rem 7.75rem 7.75rem;
+  grid-template-columns: minmax(0, 1.4fr) min(8.25rem, 152px) min(7.75rem, 144px) min(7.75rem, 144px);
   align-items: center;
   gap: var(--space-3);
   min-height: 48px;

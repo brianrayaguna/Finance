@@ -6,13 +6,13 @@ import {
   ChevronRight,
   CircleAlert,
   CircleCheck,
-  Flag,
   Info,
   Lightbulb,
   Plus,
   Package,
   ShieldCheck,
   Star,
+  Target,
   TriangleAlert,
   X,
 } from '../../lib/glyphs';
@@ -88,8 +88,8 @@ export function UpcomingWidget({ settings }: WidgetProps) {
         list.length === 0 && {
           icon: CalendarClock,
           tone: 'orange',
-          title: 'Belum ada tagihan pada periode ini',
-          text: 'Tambahkan tagihan atau cicilan rutin untuk memantaunya di sini.',
+          title: 'Belum ada tagihan mendatang',
+          text: 'Catat tagihan atau cicilan rutin untuk memantaunya di sini.',
           action: (
             <Button size="sm" onClick={() => nav('/hutang-piutang')}>
               Lihat tagihan
@@ -329,10 +329,10 @@ export function GoalsWidget() {
         }
         empty={
           list.length === 0 && {
-            icon: Flag,
+            icon: Target,
             tone: 'orange',
             title: 'Belum ada target',
-            text: 'Buat target untuk dana darurat, liburan, atau rencana keuangan Anda.',
+            text: 'Buat target untuk dana darurat, liburan, atau rencana Anda.',
             action: (
               <Button size="sm" onClick={() => gm.openNew()}>
                 Buat target
@@ -394,7 +394,7 @@ export function DailyCashWidget({ settings }: WidgetProps) {
   const change = last.balance - (first.balance - first.inflow + first.outflow);
   const chartSummary = `Saldo kas harian ${days} hari terakhir: saldo akhir ${formatMoney(last.balance)}, perubahan ${formatMoney(change, { sign: 'always' })}, titik terendah ${formatMoney(low.balance)}.`;
   return (
-    <WidgetShell title="Saldo kas harian" titleTo="/dompet" link="Dompet" sub={`Kas, bank & dompet digital selama ${days} hari terakhir`}>
+    <WidgetShell title="Saldo kas harian" titleTo="/dompet" link="Akun" sub={`Kas, bank & dompet digital selama ${days} hari terakhir`}>
       <MetricRows
         className="dc-stats"
         rows={[

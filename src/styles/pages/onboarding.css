@@ -139,7 +139,7 @@
     font-size: var(--fs-md);
   }
 
-  .onb-mode-head .fi {
+  .onb-mode-head .ico {
     font-size: 15px;
     color: var(--accent-ink);
   }
@@ -190,7 +190,7 @@
     transition: border-color var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
   }
 
-  .onb-preset .fi {
+  .onb-preset .ico {
     font-size: 17px;
   }
 
@@ -573,7 +573,7 @@
     flex: none;
   }
 
-  .gs-sq-check .fi {
+  .gs-sq-check .ico {
     font-size: 0.6875rem;
   }
 
@@ -659,7 +659,7 @@
     flex-shrink: 0;
   }
 
-  .gs-step-ico .fi {
+  .gs-step-ico .ico {
     font-size: var(--icon-sm);
   }
 

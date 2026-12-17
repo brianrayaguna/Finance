@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { BookOpen, Check, ChevronDown, ChevronRight, Flag, Layers, Tag } from '../../lib/glyphs';
+import { Check, ChevronDown, ChevronRight, Layers, MapFold, Tag, Target } from '../../lib/glyphs';
 import { useWindowClass } from '../../hooks/useApp';
 import type { AppData } from '../../accounting/types';
 import { useData } from '../../store/data';
@@ -53,14 +53,14 @@ export function GettingStartedCard() {
     {
       id: 'goal',
       title: 'Buat target',
-      icon: Flag,
+      icon: Target,
       done: data.goals.length > 0,
       to: '/anggaran#target',
     },
     {
       id: 'budget',
       title: 'Buat anggaran',
-      icon: BookOpen,
+      icon: MapFold,
       done: data.budgets.length > 0,
       to: '/anggaran',
     },
@@ -78,12 +78,12 @@ export function GettingStartedCard() {
 
   if (isCompact) {
     return (
-      <section className="card gs-card no-print" aria-label="Mulai cepat">
+      <section className="card gs-card no-print" aria-label="Langkah awal">
         <div className="gs-head">
           <div className="gs-head-stack">
-            <h2 className="gs-title">Mulai cepat</h2>
+            <h2 className="gs-title">Langkah awal</h2>
             <span className="gs-sub">
-              {firstName ? `${firstName}, lengkapi pengaturan akun Anda` : 'Lengkapi pengaturan akun Anda'}
+              {firstName ? `${firstName}, mari selesaikan pengaturan Anda` : 'Selesaikan pengaturan akun Anda'}
             </span>
           </div>
           <span className="gs-count num">{completedCount}/{steps.length}</span>
@@ -115,19 +115,19 @@ export function GettingStartedCard() {
         </ul>
 
         <button type="button" className="gs-dismiss" onClick={() => setPrefs({ onboardingDismissed: true })}>
-          Sembunyikan panel
+          Jelajahi sendiri
         </button>
       </section>
     );
   }
 
   return (
-    <section className="card gs-card is-web no-print" aria-label="Mulai cepat">
+    <section className="card gs-card is-web no-print" aria-label="Langkah awal">
       <div className="gs-head">
         <div className="gs-head-stack">
-          <h2 className="gs-title">Mulai cepat</h2>
+          <h2 className="gs-title">Langkah awal</h2>
           <span className="gs-sub">
-            {firstName ? `${firstName}, lengkapi pengaturan akun Anda` : 'Lengkapi pengaturan akun Anda'}
+            {firstName ? `${firstName}, mari selesaikan pengaturan Anda` : 'Selesaikan pengaturan akun Anda'}
           </span>
         </div>
         <div className="gs-ring" aria-label={`${completedCount} dari ${steps.length} langkah selesai`}>
@@ -176,7 +176,7 @@ export function GettingStartedCard() {
             onClick={() => setShowDone((v) => !v)}
             aria-expanded={showDone}
           >
-            <span>Sudah selesai ({completedCount})</span>
+            <span>Selesai ({completedCount})</span>
             <ChevronDown className={`gs-done-chev${showDone ? ' is-open' : ''}`} aria-hidden />
           </button>
           {showDone && (
@@ -197,7 +197,7 @@ export function GettingStartedCard() {
       )}
 
       <button type="button" className="gs-dismiss" onClick={() => setPrefs({ onboardingDismissed: true })}>
-        Sembunyikan panel
+        Jelajahi sendiri
       </button>
     </section>
   );

@@ -3,7 +3,7 @@ import {
   Layers,
   CreditCard,
   ChartColumnBig,
-  BookOpen,
+  MapFold,
   CalendarClock,
   CalendarDays,
   TrendingUp,
@@ -36,9 +36,9 @@ export const NAV: NavSection[] = [
     id: 'ikhtisar',
     section: 'Utama',
     items: [
-      { to: '/', label: 'Dasbor', icon: House, hotkey: '1', desc: 'Ringkasan kekayaan, anggaran & pengeluaran' },
+      { to: '/', label: 'Dasbor', icon: House, hotkey: '1', desc: 'Ringkasan kekayaan, anggaran & transaksi' },
       { to: '/dompet', label: 'Akun', icon: Layers, hotkey: '4', desc: 'Saldo kas, bank, dompet digital & kartu' },
-      { to: '/transaksi', label: 'Transaksi', icon: CreditCard, hotkey: '2', desc: 'Riwayat dan pencarian transaksi harian' },
+      { to: '/transaksi', label: 'Transaksi', icon: CreditCard, hotkey: '2', desc: 'Riwayat, pencarian & filter transaksi' },
     ],
   },
   {
@@ -52,9 +52,9 @@ export const NAV: NavSection[] = [
     id: 'keuangan',
     section: 'Perencanaan',
     items: [
-      { to: '/anggaran', label: 'Anggaran', icon: BookOpen, hotkey: '5', desc: 'Batas pengeluaran & target tabungan' },
-      { to: '/hutang-piutang', label: 'Tagihan Rutin', icon: CalendarClock, hotkey: '6', desc: 'Jadwal jatuh tempo, hutang & piutang' },
-      { to: '/aset', label: 'Aset & Investasi', icon: TrendingUp, desc: 'Daftar aset tetap & penyusutan' },
+      { to: '/anggaran', label: 'Anggaran', icon: MapFold, hotkey: '5', desc: 'Batas pengeluaran bulanan & target tabungan' },
+      { to: '/hutang-piutang', label: 'Tagihan rutin', icon: CalendarClock, hotkey: '6', desc: 'Jadwal jatuh tempo, hutang & piutang' },
+      { to: '/aset', label: 'Aset & investasi', icon: TrendingUp, desc: 'Daftar aset tetap & penyusutan' },
       { to: '/persediaan', label: 'Persediaan', icon: Package, desc: 'Stok barang & HPP' },
     ],
   },
@@ -62,10 +62,10 @@ export const NAV: NavSection[] = [
     id: 'pembukuan',
     section: 'Pembukuan',
     items: [
-      { to: '/akun', label: 'Bagan Akun', icon: Tag, desc: 'Kategori & bagan akun lengkap' },
-      { to: '/jurnal', label: 'Jurnal Umum', icon: NotebookPen, hotkey: '7', desc: 'Jurnal berpasangan' },
-      { to: '/buku-besar', label: 'Buku Besar', icon: BookOpenText, hotkey: '8', desc: 'Mutasi per akun' },
-      { to: '/neraca-saldo', label: 'Neraca Saldo', icon: Scale, desc: 'Uji keseimbangan akun' },
+      { to: '/akun', label: 'Bagan akun', icon: Tag, desc: 'Kategori & daftar akun lengkap' },
+      { to: '/jurnal', label: 'Jurnal umum', icon: NotebookPen, hotkey: '7', desc: 'Entri jurnal berpasangan' },
+      { to: '/buku-besar', label: 'Buku besar', icon: BookOpenText, hotkey: '8', desc: 'Mutasi saldo per akun' },
+      { to: '/neraca-saldo', label: 'Neraca saldo', icon: Scale, desc: 'Uji keseimbangan debit & kredit' },
     ],
   },
 ];
@@ -84,9 +84,9 @@ export type AppModule = 'stock' | 'assets' | 'budgets' | 'debts' | 'accounting';
 
 export const APP_MODULES: { id: AppModule; label: string; routes: string[] }[] = [
   { id: 'stock', label: 'Persediaan', routes: ['/persediaan'] },
-  { id: 'assets', label: 'Aset & Investasi', routes: ['/aset'] },
+  { id: 'assets', label: 'Aset & investasi', routes: ['/aset'] },
   { id: 'budgets', label: 'Anggaran', routes: ['/anggaran'] },
-  { id: 'debts', label: 'Tagihan Rutin', routes: ['/hutang-piutang'] },
+  { id: 'debts', label: 'Tagihan rutin', routes: ['/hutang-piutang'] },
   { id: 'accounting', label: 'Pembukuan teknis', routes: ['/jurnal', '/buku-besar', '/neraca-saldo'] },
 ];
 

@@ -11,7 +11,7 @@
   font-size: var(--fs-sm);
   line-height: 1.45;
 }
-.cat-info-banner .fi {
+.cat-info-banner .ico {
   font-size: var(--icon-sm);
   flex: none;
 }

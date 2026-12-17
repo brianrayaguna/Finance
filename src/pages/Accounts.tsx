@@ -121,7 +121,7 @@ export default function Accounts() {
   return (
     <div className="pbk-page">
       <PageHeader
-        title="Bagan Akun"
+        title="Bagan akun"
         primaryAction={{
           label: tab === 'coa' ? 'Akun baru' : 'Kategori baru',
           icon: Plus,

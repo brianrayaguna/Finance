@@ -28,8 +28,8 @@
     transform var(--dur-1) var(--ease), color var(--dur-1) var(--ease), opacity var(--dur-1);
   user-select: none;
 }
-.btn .fi {
-  font-size: var(--icon-sm);
+.btn .ico {
+  font-size: 1rem;
   flex: none;
 }
 .btn:hover:not(:disabled) {
@@ -106,8 +106,8 @@
   font-size: var(--fs-sm);
   gap: 5px;
 }
-.btn-sm .fi {
-  font-size: var(--icon-xs);
+.btn-sm .ico {
+  font-size: 0.9375rem;
 }
 .btn-lg {
   min-height: calc(var(--ctl-h) + 6px);
@@ -198,11 +198,11 @@
   background: var(--teal-soft);
   color: var(--teal-ink);
 }
-.card-link .fi {
+.card-link .ico {
   font-size: var(--icon-xs);
   transition: transform var(--dur-2) var(--ease);
 }
-.card-link:hover .fi {
+.card-link:hover .ico {
   transform: translateX(2px);
 }
 
@@ -295,7 +295,7 @@
 .amount-input input::placeholder {
   color: var(--text-4);
 }
-.input > .fi {
+.input > .ico {
   font-size: var(--icon-sm);
   color: var(--text-3);
   flex: none;
@@ -341,7 +341,7 @@
 .input-clear:hover {
   opacity: 1;
 }
-.input-clear .fi {
+.input-clear .ico {
   font-size: 0.6875rem;
 }
 

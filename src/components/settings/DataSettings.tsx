@@ -97,7 +97,7 @@ export function DataSettings() {
             Muat contoh
           </Button>
         </Row>
-        <Row title="Atur ulang" desc="Hapus seluruh data dan mulai dari awal">
+        <Row title="Atur ulang" desc="Hapus seluruh data dan mulai dari awal.">
           <Button variant="danger-ghost" onClick={reset}>
             Atur ulang data
           </Button>

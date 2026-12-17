@@ -30,29 +30,23 @@ body {
   font-family: var(--font-sans);
   font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
   font-size: var(--fs-md);
-  line-height: 1.48;
-  letter-spacing: -0.011em;
+  line-height: 1.5;
+  letter-spacing: -0.006em;
   color: var(--text);
   background: var(--canvas);
   overflow-x: clip;
   transition: background-color var(--dur-3) var(--ease), color var(--dur-3) var(--ease);
 }
 
-/* Ikon: font Flaticon UIcons. Ukuran lewat font-size, warna lewat color. */
-.fi {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+/* Ikon SVG kustom gaya Monarch. Ukuran lewat font-size, warna lewat color. */
+.ico {
+  display: inline-block;
   flex: none;
   width: 1em;
   height: 1em;
   font-size: var(--icon-md);
-  line-height: 1;
   vertical-align: middle;
-}
-.fi::before {
-  display: block;
-  line-height: 1;
+  overflow: visible;
 }
 
 ::selection {

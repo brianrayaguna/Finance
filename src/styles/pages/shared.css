@@ -14,7 +14,7 @@
   font-weight: 600;
   color: var(--text-2);
 }
-.kpi-label .fi {
+.kpi-label .ico {
   color: var(--text-3);
 }
 .delta {
@@ -28,7 +28,7 @@
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
-.delta .fi {
+.delta .ico {
   font-size: var(--icon-xs);
 }
 .delta.good {
@@ -67,7 +67,7 @@
 .ms-btn:disabled {
   opacity: 0.3;
 }
-.ms-btn .fi {
+.ms-btn .ico {
   font-size: var(--icon-sm);
 }
 .ms-label {
@@ -835,7 +835,7 @@
   transition: background-color var(--dur-1), color var(--dur-1);
   flex: none;
 }
-.cp-icon-btn .fi {
+.cp-icon-btn .ico {
   font-size: var(--icon-sm);
 }
 .cp-icon-btn:hover {
@@ -1000,7 +1000,7 @@
   color: var(--text-3);
   font-size: var(--fs-sm);
 }
-.md-insp-empty .fi {
+.md-insp-empty .ico {
   font-size: 1.5rem;
   color: var(--text-4);
 }

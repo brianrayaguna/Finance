@@ -1,5 +1,5 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Bell, ChevronLeft, LayoutGrid, List, Plus, Search } from '../../lib/glyphs';
+import { ArrowLeft, Bell, LayoutGrid, Menu, Plus, Search } from '../../lib/glyphs';
 import { navLabel } from '../../app/nav';
 import { SETTINGS_SECTIONS } from '../../app/settings';
 import { useReminders } from '../../hooks/useReminders';
@@ -27,7 +27,7 @@ export function Topbar() {
         <div className="tb-left">
           {isSettingsSub ? (
             <Link to="/pengaturan" className="tb-btn" aria-label="Kembali ke Pengaturan">
-              <ChevronLeft aria-hidden />
+              <ArrowLeft aria-hidden />
             </Link>
           ) : (
             <button
@@ -38,7 +38,7 @@ export function Topbar() {
               aria-controls="main-sidebar"
               aria-label="Buka menu navigasi"
             >
-              <List aria-hidden />
+              <Menu aria-hidden />
             </button>
           )}
           {isHome ? (

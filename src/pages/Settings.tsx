@@ -223,21 +223,16 @@ function AboutSettings() {
             Lihat pintasan
           </Button>
         </Row>
-        <Row title="Panduan awal" desc="Buka kembali pengaturan nama buku dan akun pertama">
+        <Row title="Panduan awal" desc="Atur ulang nama buku dan akun pertama Anda.">
           <Button
             onClick={() => {
               usePrefs.getState().set({ onboardingDismissed: false });
               openOnboarding();
             }}
           >
-            Ulangi panduan awal
+            Buka panduan awal
           </Button>
         </Row>
-      </SettingsGroup>
-      <SettingsGroup title="Atribusi">
-        <a className="link" href="https://www.flaticon.com/uicons" target="_blank" rel="noopener noreferrer">
-          Uicons by Flaticon
-        </a>
       </SettingsGroup>
       {isNativeApp() && (
         <SettingsGroup title="Diagnostik">

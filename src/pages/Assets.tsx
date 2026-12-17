@@ -69,7 +69,7 @@ export default function Assets() {
   return (
     <div className="pbk-page">
       <PageHeader
-        title="Aset & Investasi"
+        title="Aset & investasi"
         primaryAction={{ label: 'Tambah aset', icon: Plus, onSelect: () => setModal({}) }}
       />
 
@@ -121,7 +121,7 @@ export default function Assets() {
           <EmptyState
             icon={Boxes}
             title="Belum ada aset tetap"
-            text="Catat laptop, kendaraan, atau properti — penyusutan akan dijurnal otomatis setiap bulan."
+            text="Catat laptop, kendaraan, atau properti. Penyusutan dijurnal otomatis setiap bulan."
             action={
               <Button variant="primary" icon={Plus} onClick={() => setModal({})}>
                 Tambah aset

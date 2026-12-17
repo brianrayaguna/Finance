@@ -9,7 +9,7 @@ export const SETTINGS_GROUPS: { label: string; sections: SettingsSection[] }[] =
     sections: [
       { id: 'profil', label: 'Umum', desc: 'Identitas, tahun buku, tutup buku', icon: User },
       { id: 'tampilan', label: 'Tampilan', desc: 'Tema, kepadatan, animasi', icon: Palette },
-      { id: 'preferensi', label: 'Preferensi', desc: 'Mode pembukuan, kalender, laporan, privasi', icon: SlidersHorizontal },
+      { id: 'preferensi', label: 'Preferensi', desc: 'Awal pekan, periode laporan, tampilan nominal', icon: SlidersHorizontal },
       { id: 'navigasi', label: 'Navigasi', desc: 'Halaman pembuka, bilah sisi, tab bawah, modul', icon: ListTree },
     ],
   },
@@ -17,7 +17,7 @@ export const SETTINGS_GROUPS: { label: string; sections: SettingsSection[] }[] =
     label: 'Sistem',
     sections: [
       { id: 'data', label: 'Data', desc: 'Pemeriksaan buku, cadangan, pemulihan', icon: Database },
-      { id: 'tentang', label: 'Tentang', desc: 'Versi aplikasi dan atribusi', icon: Info },
+      { id: 'tentang', label: 'Tentang', desc: 'Versi aplikasi, panduan awal, dan pintasan', icon: Info },
     ],
   },
 ];

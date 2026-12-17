@@ -48,10 +48,10 @@ src/
 ├─ components/    Komponen UI dasar (ui/), kerangka (layout/), formulir (forms/), grafik (charts/),
 │                 dasbor (dashboard/), palet perintah (command/), dan modul fitur lainnya
 ├─ hooks/, lib/   Utilitas format, parser nominal, fokus, lapisan overlay, ikon, diagnostik, simpan berkas
-├─ assets/fonts/  Font Inter (SIL OFL) dan subset font Flaticon UIcons yang di-host lokal
+├─ assets/fonts/  Font Inter (SIL OFL) yang di-host lokal
 └─ styles/        Lapisan kaskade CSS (layers.css), token, komponen, tata letak, dan gaya per halaman (pages/)
 e2e/              Uji regresi tata letak Playwright (lintas lebar layar, tema, dan skala huruf)
-scripts/          uicons.mjs (subset ikon) dan css-guard.mjs (penjaga aturan CSS + baseline)
+scripts/          css-guard.mjs (penjaga aturan CSS + baseline)
 public/           Aset statis PWA dan halaman fallback pembaruan WebView APK
 android/          Proyek native Android (Capacitor 8)
 docs/             Dokumentasi desain sistem dan riset audit keamanan/arsitektur
@@ -75,12 +75,11 @@ Aplikasi tersedia di `http://localhost:5173`.
 | Perintah | Fungsi |
 |---|---|
 | `npm run dev` | Menjalankan server pengembangan Vite |
-| `npm run check` | Menjalankan pemeriksaan ikon, `css-guard`, typecheck (`src` & `e2e`), dan seluruh unit test |
+| `npm run check` | Menjalankan `css-guard`, typecheck (`src` & `e2e`), dan seluruh unit test |
 | `npm test` | Menjalankan unit test Vitest |
 | `npm run test:layout` | Menjalankan uji tata letak Playwright (jalankan `npx playwright install chromium` sekali di awal) |
 | `npm run build` | Membangun bundle produksi Web PWA ke direktori `dist/` |
 | `npm run preview` | Menjalankan pratinjau lokal hasil build produksi |
-| `npm run uicons` | Menyusun ulang `src/styles/uicons.css` dan subset font ikon dari `src/lib/glyphs.tsx` (butuh `hb-subset`) |
 | `npm run css-guard` | Memeriksa kepatuhan aturan CSS terhadap `scripts/css-guard.baseline.json` |
 | `npm run android:build` | Menjalankan pipeline penuh build APK rilis Android |
 
@@ -152,4 +151,4 @@ Rincian desain sistem dan acuan audit keamanan tersedia di [docs/README.md](docs
 - [Perencanaan Anggaran per Bulan](docs/design/monthly-budget-planning.md)
 - [Riset Audit Keamanan, Higienitas Repositori, dan Arsitektur](docs/research/security-and-architecture-audit.md)
 
-**Atribusi aset:** Font *Inter* (SIL OFL, `src/assets/fonts/OFL-Inter.txt`) dan ikon [Flaticon UIcons](https://www.flaticon.com/uicons) (Regular Rounded & Solid Rounded).
+**Atribusi aset:** Font *Inter* (SIL OFL, `src/assets/fonts/OFL-Inter.txt`) dan set ikon SVG kustom bawaan Keuanganku.

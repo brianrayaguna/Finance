@@ -9,7 +9,7 @@ import {
   Scale,
   Archive,
   ArchiveRestore,
-  Wallet,
+  Layers,
   ChevronDown,
   ChevronRight,
   ChartLine,
@@ -52,11 +52,11 @@ import '../styles/pages/wallets.css';
 type GroupId = 'bank' | 'ewallet' | 'cash' | 'investment' | 'credit';
 
 const WALLET_GROUPS: { id: GroupId; label: string; subtypes: AccountSubtype[]; isLiability?: boolean; tone: string }[] = [
-  { id: 'bank', label: 'Rekening Bank', subtypes: ['bank'], tone: 'var(--pos)' },
-  { id: 'ewallet', label: 'Dompet Digital', subtypes: ['ewallet'], tone: 'var(--teal)' },
-  { id: 'cash', label: 'Kas Tunai', subtypes: ['cash'], tone: 'var(--warn)' },
+  { id: 'bank', label: 'Rekening bank', subtypes: ['bank'], tone: 'var(--pos)' },
+  { id: 'ewallet', label: 'Dompet digital', subtypes: ['ewallet'], tone: 'var(--teal)' },
+  { id: 'cash', label: 'Kas tunai', subtypes: ['cash'], tone: 'var(--warn)' },
   { id: 'investment', label: 'Investasi', subtypes: ['investment'], tone: 'var(--accent)' },
-  { id: 'credit', label: 'Kartu & Kredit', subtypes: ['credit_card'], isLiability: true, tone: 'var(--neg)' },
+  { id: 'credit', label: 'Kartu kredit', subtypes: ['credit_card'], isLiability: true, tone: 'var(--neg)' },
 ];
 
 const NW_RANGES = [
@@ -332,9 +332,9 @@ export default function Wallets() {
           {active.length === 0 ? (
             <div className="card">
               <EmptyState
-                icon={Wallet}
+                icon={Layers}
                 title="Belum ada akun"
-                text="Tambahkan kas tunai, rekening bank, atau dompet digital untuk mulai mencatat."
+                text="Tambahkan akun pertama Anda untuk mulai mencatat."
                 action={
                   <Button variant="primary" icon={Plus} onClick={() => modal.openNew('wallet')}>
                     Tambah akun

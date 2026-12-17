@@ -48,7 +48,7 @@
   color: var(--text-2);
   transition: background-color var(--dur-1) var(--ease), color var(--dur-1), transform var(--dur-1);
 }
-.icon-cell .fi {
+.icon-cell .ico {
   font-size: var(--icon-md);
 }
 .icon-cell:hover {

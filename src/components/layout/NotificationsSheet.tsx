@@ -56,8 +56,8 @@ export function NotificationsSheet() {
             <span className="mn-notif-empty-ico" aria-hidden>
               <CircleCheck />
             </span>
-            <strong>Semua beres!</strong>
-            <p>Belum ada notifikasi baru. Tagihan, anggaran, dan kesehatan buku Anda terpantau aman.</p>
+            <strong>Tidak ada notifikasi</strong>
+            <p>Tagihan, anggaran, dan kesehatan buku Anda aman.</p>
           </div>
         ) : (
           <>

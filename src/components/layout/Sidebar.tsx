@@ -163,7 +163,7 @@ function NotificationsTrigger({
           </div>
           {unreadCount > 0 && (
             <button type="button" className="rem-mark-all" onClick={markAllRead}>
-              Tandai dibaca
+              Tandai semua dibaca
             </button>
           )}
         </div>
@@ -172,7 +172,7 @@ function NotificationsTrigger({
           <div className="rem-empty">
             <CircleCheck aria-hidden />
             <strong>Tidak ada notifikasi</strong>
-            <p>Tagihan, anggaran, dan kesehatan buku terpantau aman.</p>
+            <p>Tagihan, anggaran, dan buku Anda aman.</p>
           </div>
         ) : (
           <ul className="rem-list" role="list">
@@ -540,7 +540,7 @@ export function Sidebar() {
           </Tooltip>
         )}
 
-        <Tooltip label="Bantuan & Pintasan" side="right" disabled={!collapsed}>
+        <Tooltip label="Bantuan & pintasan" side="right" disabled={!collapsed}>
           <NavLink
             to="/pengaturan/tentang"
             className={`sb-foot-row${pathname === '/pengaturan/tentang' ? ' active' : ''}`}
@@ -550,7 +550,7 @@ export function Sidebar() {
             <span className="sb-ico" aria-hidden>
               <CircleHelp />
             </span>
-            <span className="sb-text">Bantuan &amp; Pintasan</span>
+            <span className="sb-text">Bantuan &amp; pintasan</span>
           </NavLink>
         </Tooltip>
 

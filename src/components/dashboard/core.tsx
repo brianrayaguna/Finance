@@ -1,8 +1,8 @@
 import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
-  Plus, ChevronDown, ChevronRight, CircleCheck, Handshake, HandCoins,
-  Receipt, Wallet, ChartLine, ChartPie, ChartColumnBig, TrendingUp, BookOpen, TriangleAlert,
+  Plus, ChevronDown, ChevronRight, CircleCheck, CreditCard, Handshake, HandCoins,
+  Layers, ChartLine, ChartPie, ChartColumnBig, TrendingUp, MapFold, TriangleAlert,
 } from '../../lib/glyphs';
 import { usePrefs, useUI } from '../../store/ui';
 import { useWindowClass } from '../../hooks/useApp';
@@ -843,7 +843,7 @@ export function CompositionWidget({ settings }: WidgetProps) {
       titleTo="/laporan?r=laba-rugi"
       link="Rinci"
       sub={formatMonth(month)}
-      empty={cats.list.length === 0 && { icon: Receipt, title: `Belum ada ${word}`, text: `${kind === 'expense' ? 'Pengeluaran' : 'Pemasukan'} bulan ini akan tampil di sini.` }}
+      empty={cats.list.length === 0 && { icon: ChartPie, title: `Belum ada ${word}`, text: `${kind === 'expense' ? 'Pengeluaran' : 'Pemasukan'} bulan ini akan tampil di sini.` }}
     >
       <div className="donut-wrap">
         <ChartFigure summary={chartSummary}>
@@ -951,12 +951,12 @@ export function RecentWidget({ settings }: WidgetProps) {
               icon: CircleCheck,
               tone: 'green',
               title: 'Semua sudah ditinjau!',
-              text: 'Tidak ada transaksi yang perlu diperiksa saat ini.',
+              text: 'Transaksi yang perlu diperiksa akan muncul di sini.',
             }
           : {
-              icon: Receipt,
+              icon: CreditCard,
               title: 'Belum ada transaksi',
-              text: 'Catat pemasukan atau pengeluaran untuk memantau aktivitas Anda di sini.',
+              text: 'Catat transaksi pertama agar riwayat muncul di sini.',
               action: (
                 <Button size="sm" icon={Plus} onClick={() => openTx()}>
                   Tambah transaksi
@@ -1032,7 +1032,7 @@ export function WalletsWidget({ settings }: WidgetProps) {
       {wallets.length <= 1 && (
         <Link to="/dompet" className="dash-empty-row">
           <span className="row">
-            <Wallet size={15} aria-hidden /> Tambah rekening bank atau dompet digital
+            <Layers size={15} aria-hidden /> Tambah akun bank, kas, atau dompet digital
           </span>
           <ChevronRight size={15} aria-hidden />
         </Link>
@@ -1102,10 +1102,10 @@ export function BudgetsWidget({ settings }: WidgetProps) {
       }
       empty={
         all.length === 0 && {
-          icon: BookOpen,
+          icon: MapFold,
           tone: 'pink',
-          title: 'Belum ada anggaran',
-          text: 'Buat anggaran bulanan untuk memantau pemasukan dan pengeluaran Anda.',
+          title: 'Kendalikan pengeluaran Anda',
+          text: 'Tetapkan batas anggaran agar posisi keuangan selalu jelas.',
           action: (
             <Button size="sm" onClick={() => nav(budgetPageUrl(month))}>
               Buat anggaran

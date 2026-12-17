@@ -20,7 +20,7 @@
   --dur-2: 180ms;
   --dur-3: 280ms;
 
-  --sidebar-w: 204px;
+  --sidebar-w: 216px;
   --sidebar-w-collapsed: 56px;
   --topbar-h: 56px;
   --safe-top: max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px));
@@ -36,8 +36,8 @@
   --ctl-h: 36px;
 
   --icon-xs: 0.875rem;
-  --icon-sm: 1rem;
-  --icon-md: 1.1875rem;
+  --icon-sm: 1.0625rem;
+  --icon-md: 1.25rem;
   --fs-xs: 0.75rem;
   --fs-sm: 0.8125rem;
   --fs-md: 0.875rem;

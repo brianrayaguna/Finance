@@ -55,7 +55,7 @@ export default function Ledger() {
   return (
     <div className="pbk-page">
       <PageHeader
-        title="Buku Besar"
+        title="Buku besar"
         toolbar={<PeriodPicker value={period} onChange={setPeriod} fyStartMonth={b.fyStartMonth} />}
         primaryAction={{
           label: 'Ekspor',
