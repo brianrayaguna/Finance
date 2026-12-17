@@ -32,6 +32,11 @@ export interface TxDraft {
   counter: DebtCounter;
   description: string;
   note: string;
+  merchant?: string;
+  tags?: string[];
+  goalId?: string;
+  needsReview?: boolean;
+  hidden?: boolean;
   /** Penjualan terikat stok (hanya pemasukan baru) */
   stockItemId: string;
   stockQty: number | null;
@@ -99,6 +104,11 @@ export function initTxDraft(data: AppData, editing?: Transaction, defaults?: Par
     counter: src.counter ?? 'wallet',
     description: src.description ?? '',
     note: src.note ?? '',
+    merchant: src.merchant ?? '',
+    tags: src.tags ? [...src.tags] : [],
+    goalId: src.goalId ?? '',
+    needsReview: !!src.needsReview,
+    hidden: !!src.hidden,
     stockItemId: '',
     stockQty: null,
   };
@@ -106,13 +116,20 @@ export function initTxDraft(data: AppData, editing?: Transaction, defaults?: Par
 
 export function draftToTx(d: TxDraft): Omit<Transaction, 'id' | 'ref' | 'createdAt' | 'updatedAt'> {
   const type = typeOf(d.mode, d.sub);
+  const desc = d.description.trim();
+  const merch = d.merchant?.trim() || undefined;
   const base = {
     type,
     date: d.date,
     time: d.time || undefined,
     amount: d.amount ?? 0,
-    description: d.description.trim(),
+    description: desc || merch || '',
+    merchant: merch,
     note: d.note.trim() || undefined,
+    tags: d.tags?.length ? [...new Set(d.tags)] : undefined,
+    goalId: d.goalId || undefined,
+    needsReview: d.needsReview ? true : undefined,
+    hidden: d.hidden ? true : undefined,
     accountId: undefined as string | undefined,
     toAccountId: undefined as string | undefined,
     categoryId: undefined as string | undefined,

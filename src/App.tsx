@@ -32,6 +32,8 @@ const TrialBalance = lazy(() => import('./pages/TrialBalance'));
 const Accounts = lazy(() => import('./pages/Accounts'));
 const Reports = lazy(() => import('./pages/Reports'));
 const Settings = lazy(() => import('./pages/Settings'));
+const RulesPage = lazy(() => import('./pages/RulesPage'));
+const MerchantsPage = lazy(() => import('./pages/MerchantsPage'));
 
 function PageFallback() {
   return (
@@ -76,6 +78,8 @@ function AnimatedRoutes() {
             <Route path="/neraca-saldo" element={<TrialBalance />} />
             <Route path="/akun" element={<Accounts />} />
             <Route path="/laporan" element={<Reports />} />
+            <Route path="/aturan" element={<RulesPage />} />
+            <Route path="/merchant" element={<MerchantsPage />} />
             <Route path="/pengaturan" element={<Settings />} />
             <Route path="/pengaturan/:bagian" element={<Settings />} />
             <Route path="*" element={<Navigate to="/" replace />} />

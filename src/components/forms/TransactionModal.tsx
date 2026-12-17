@@ -17,11 +17,13 @@ import {
   TriangleAlert,
   Undo2,
   User,
+  Wand2,
 } from '../../lib/glyphs';
 import { TX_META, journalizeTx } from '../../accounting/engine';
 import { useBooks, useToday } from '../../hooks/useApp';
 import { isLocked } from '../../accounting/lock';
-import { debtInfos } from '../../accounting/books';
+import { bal, balancesAt, debtInfos } from '../../accounting/books';
+import { evaluateRulesForNewTx } from '../../accounting/consumer';
 import {
   buildDescSuggestions,
   checkOverdraftWarning,
@@ -252,6 +254,60 @@ function TransactionModal({ open, onClose, editing, defaults }: ModalProps) {
 
   const balanceWarn = useMemo(() => checkOverdraftWarning(data, preview, editing), [preview, data, editing]);
   const duplicate = useMemo(() => findDuplicateTx(data, d, editing), [d, data, editing]);
+
+  // Pratinjau SALDO BARU ala Monarch iOS secara langsung
+  const newBalancePreview = useMemo(() => {
+    if (!d.accountId || !d.amount || d.amount <= 0) return null;
+    const acc = b.acc.get(d.accountId);
+    if (!acc) return null;
+    const curMap = balancesAt(b, '9999-12-31');
+    const cur = bal(acc, curMap);
+    let delta = 0;
+    if (d.mode === 'expense') delta = acc.type === 'liability' ? d.amount : -d.amount;
+    else if (d.mode === 'income') delta = acc.type === 'liability' ? -d.amount : d.amount;
+    else if (d.mode === 'transfer') delta = acc.type === 'liability' ? d.amount : -(d.amount + (d.fee ?? 0));
+    else return null;
+    return { name: acc.name, after: round2(cur + delta) };
+  }, [b, d.accountId, d.amount, d.mode, d.fee]);
+
+  const [ruleHint, setRuleHint] = useState<string[]>([]);
+  const applyLiveRules = (desc: string, nextAmount = d.amount) => {
+    if (editing || (d.mode !== 'expense' && d.mode !== 'income')) return;
+    if (!data.rules?.length || !desc.trim()) {
+      if (ruleHint.length) setRuleHint([]);
+      return;
+    }
+    const evalRes = evaluateRulesForNewTx(
+      {
+        type: d.mode,
+        merchant: desc,
+        description: desc,
+        accountId: d.accountId,
+        categoryId: d.categoryId,
+        amount: nextAmount ?? 0,
+        tags: d.tags,
+      },
+      data.rules,
+    );
+    if (evalRes.matchedRuleNames.length) {
+      setRuleHint(evalRes.matchedRuleNames);
+      setD((p) => ({
+        ...p,
+        categoryId: p.categoryId || evalRes.patch.categoryId || '',
+        tags: evalRes.patch.tags ?? p.tags,
+        goalId: p.goalId || evalRes.patch.goalId || '',
+        needsReview: evalRes.patch.needsReview ?? p.needsReview,
+      }));
+    } else if (ruleHint.length) {
+      setRuleHint([]);
+    }
+  };
+
+  const goalOptions = useMemo(
+    () => [{ value: '', label: 'Tanpa target' }, ...data.goals.map((g) => ({ value: g.id, label: g.name }))],
+    [data.goals],
+  );
+  const [tagDraft, setTagDraft] = useState('');
 
   const descTrim = d.description.trim();
   const isTransfer = type === 'transfer';
@@ -503,6 +559,21 @@ function TransactionModal({ open, onClose, editing, defaults }: ModalProps) {
             </div>
           )}
 
+          {!editing && (d.mode === 'expense' || d.mode === 'income') && (
+            <div className="tx-sub-bar">
+              <Segmented
+                size="sm"
+                block
+                value={d.mode}
+                onChange={(v) => switchMode(v as TxMode)}
+                options={[
+                  { value: 'expense', label: 'Pengeluaran', icon: ArrowUpRight },
+                  { value: 'income', label: 'Pemasukan', icon: ArrowDownLeft },
+                ]}
+              />
+            </div>
+          )}
+
           <div className="tx-hero-amount">
             <AmountInput
               ref={amountRef}
@@ -518,25 +589,40 @@ function TransactionModal({ open, onClose, editing, defaults }: ModalProps) {
               allowNegative={d.mode === 'opening'}
               className="tx-amount-plain"
             />
+            {newBalancePreview && (
+              <span className="tx-new-bal num">
+                SALDO BARU: <strong className="money-val">{formatMoney(newBalancePreview.after)}</strong>
+              </span>
+            )}
             {err('amount') && <span className="tx-prop-err">{err('amount')}</span>}
           </div>
 
           <div className="tx-hero-desc">
             <AutoComplete
               value={d.description}
-              onChange={(v) => set('description', v)}
+              onChange={(v) => {
+                set('description', v);
+                set('merchant', v);
+                applyLiveRules(v);
+              }}
               suggestions={descSuggestions}
               onPick={(s) => {
                 const hit = descSuggestions.find((x) => x.value === s.value)?.tx;
                 if (hit)
                   setD((p) => ({
                     ...p,
+                    merchant: s.value,
                     categoryId: p.categoryId || hit.categoryId || '',
                     accountId: (!accountTouched.current && hit.accountId) || p.accountId || hit.accountId || '',
                   }));
               }}
-              placeholder={d.mode === 'income' ? 'Sumber pemasukan…' : d.mode === 'transfer' ? 'Keterangan transfer…' : 'Nama transaksi…'}
+              placeholder={d.mode === 'income' ? 'Merchant / sumber pemasukan…' : d.mode === 'transfer' ? 'Keterangan transfer…' : 'Nama merchant / transaksi…'}
             />
+            {ruleHint.length > 0 && (
+              <span className="tx-rule-pill">
+                <Wand2 aria-hidden /> Aturan diterapkan: {ruleHint[0]}
+              </span>
+            )}
           </div>
         </div>
 
@@ -731,6 +817,43 @@ function TransactionModal({ open, onClose, editing, defaults }: ModalProps) {
                 advance
                 invalid={!!err('dueDate')}
               />
+            </PropRow>
+          )}
+
+          {data.goals.length > 0 && (d.mode === 'expense' || d.mode === 'income' || d.mode === 'transfer') && (
+            <PropRow label="Target">
+              <Select value={d.goalId ?? ''} onChange={(v) => set('goalId', v)} options={goalOptions} />
+            </PropRow>
+          )}
+
+          {(d.mode === 'expense' || d.mode === 'income') && (
+            <PropRow label="Tag">
+              <div className="tx-tag-field">
+                {(d.tags ?? []).map((t) => (
+                  <button
+                    key={t}
+                    type="button"
+                    className="tx-tag-chip"
+                    onClick={() => set('tags', (d.tags ?? []).filter((x) => x !== t))}
+                  >
+                    #{t} ×
+                  </button>
+                ))}
+                <TextInput
+                  value={tagDraft}
+                  onChange={setTagDraft}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && tagDraft.trim()) {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      const clean = tagDraft.trim().replace(/^#/, '');
+                      if (clean) set('tags', [...new Set([...(d.tags ?? []), clean])]);
+                      setTagDraft('');
+                    }
+                  }}
+                  placeholder="Ketik tag lalu Enter…"
+                />
+              </div>
             </PropRow>
           )}
         </div>
