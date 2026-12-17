@@ -9,6 +9,7 @@ import './styles/base.css';
 import './styles/ui/controls.css';
 import './styles/ui/overlays.css';
 import './styles/ui/feedback.css';
+import './styles/ui/charts-monarch.css';
 import './styles/ui/misc.css';
 import './styles/widgets.css';
 import './styles/layout/sidebar.css';

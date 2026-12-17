@@ -4,6 +4,8 @@ import { AnimatePresence, m as motion } from 'framer-motion';
 import { useTransformFrom } from '../../lib/motion';
 import {
   Bell,
+  CalendarClock,
+  CalendarDays,
   ChevronDown,
   CircleCheck,
   CircleHelp,
@@ -12,16 +14,22 @@ import {
   EyeOff,
   Monitor,
   Moon,
+  Package,
   PanelLeft,
   Plus,
   Search,
   Settings as SettingsIcon,
   Sparkles,
+  Store,
   Sun,
+  Tag,
+  Target,
+  TrendingUp,
   User,
+  Wand2,
   X,
 } from '../../lib/glyphs';
-import { buildNav, BOOKKEEPING_ROUTES, type NavItem } from '../../app/nav';
+import { buildNav, BOOKKEEPING_ROUTES, resolveTabBar, type NavItem } from '../../app/nav';
 import { downloadBackup } from '../../app/backup';
 import { sidebarRail } from '../../app/breakpoints';
 import { useScrollEdges, useWindowClass } from '../../hooks/useApp';
@@ -310,16 +318,19 @@ export function Sidebar() {
   const { setMobileNav, setPalette, openTx, openOnboarding } = useUI.getState();
   const windowClass = useWindowClass();
   const drawer = windowClass !== 'expanded';
+  const isMobileDrawer = windowClass === 'compact';
   const collapsed = sidebarRail(windowClass, collapsedPref, mobileNav);
   const { pathname } = useLocation();
   const nav = useNavigate();
   const { items: reminderItems, unreadItems, dueCount, budgetOver } = useReminders();
   const unreadReminderIds = useMemo(() => new Set(unreadItems.map((r) => r.id)), [unreadItems]);
   const scrollRef = useScrollEdges('y');
+  const [mobileBookOpen, setMobileBookOpen] = useState(false);
 
   const folded = useMemo(() => new Set(navPrefs.folded), [navPrefs.folded]);
+  const activeTabRoutes = useMemo(() => new Set(resolveTabBar(navPrefs).map((t) => t.to)), [navPrefs]);
 
-  const { primaryItems, accountingItems } = useMemo(() => {
+  const { primaryItems, accountingItems, manageItems, mobileMoreItems, mobileBookItems } = useMemo(() => {
     const model = buildNav(navPrefs);
     const seen = new Set<string>();
     const all: NavItem[] = [];
@@ -343,8 +354,36 @@ export function Sidebar() {
       if (BOOKKEEPING_ROUTES.includes(it.to)) accounting.push(it);
       else primary.push(it);
     }
-    return { primaryItems: primary, accountingItems: accounting };
-  }, [navPrefs]);
+    // Tambahkan Target di bawah Anggaran untuk desktop
+    const targetItem: NavItem = { to: '/target', label: 'Target', icon: Target };
+    const angIdx = primary.findIndex((x) => x.to === '/anggaran');
+    if (angIdx >= 0) primary.splice(angIdx + 1, 0, targetItem);
+    else primary.push(targetItem);
+
+    const manage: NavItem[] = [
+      { to: '/akun', label: 'Kategori', icon: Tag },
+      { to: '/aturan', label: 'Aturan', icon: Wand2 },
+      { to: '/merchant', label: 'Merchant', icon: Store },
+    ];
+
+    // Menu mobile drawer: jangan menduplikasi 5 tab bawah
+    const more: NavItem[] = [
+      { to: '/hutang-piutang', label: 'Rutin', icon: CalendarClock },
+      { to: '/target', label: 'Target', icon: Target },
+      { to: '/aset', label: 'Aset & Investasi', icon: TrendingUp },
+      { to: '/persediaan', label: 'Persediaan', icon: Package },
+      { to: '/transaksi?tampil=kalender', label: 'Kalender', icon: CalendarDays },
+    ].filter((x) => !activeTabRoutes.has(x.to));
+
+    const mobileBook = accounting.filter((x) => x.to !== '/aset' && x.to !== '/persediaan');
+    return {
+      primaryItems: primary,
+      accountingItems: accounting,
+      manageItems: manage,
+      mobileMoreItems: more,
+      mobileBookItems: mobileBook,
+    };
+  }, [navPrefs, activeTabRoutes]);
 
   const toggleHeader = (fromKeyboard: boolean) => {
     if (drawer) return setMobileNav(!mobileNav);
@@ -394,24 +433,29 @@ export function Sidebar() {
           </Tooltip>
         ) : (
           <>
-            <Link to="/" className="sb-brand" onClick={closeMobile} aria-label="Dasbor Keuanganku">
+            <Link to="/" className="sb-brand-row" onClick={closeMobile} aria-label="Dasbor Keuanganku">
               <LogoMark size={26} />
+              {isMobileDrawer && <span className="sb-brand-word">Keuanganku</span>}
             </Link>
             <div className="sb-top-right">
-              <Tooltip label="Cari" side="bottom">
-                <button
-                  type="button"
-                  className="sb-icon"
-                  onClick={() => {
-                    closeMobile();
-                    setPalette(true);
-                  }}
-                  aria-label="Cari transaksi, akun, atau menu"
-                >
-                  <Search aria-hidden />
-                </button>
-              </Tooltip>
-              <NotificationsTrigger items={reminderItems} unreadIds={unreadReminderIds} onNavigate={closeMobile} />
+              {!isMobileDrawer && (
+                <>
+                  <Tooltip label="Cari" side="bottom">
+                    <button
+                      type="button"
+                      className="sb-icon"
+                      onClick={() => {
+                        closeMobile();
+                        setPalette(true);
+                      }}
+                      aria-label="Cari transaksi, akun, atau menu"
+                    >
+                      <Search aria-hidden />
+                    </button>
+                  </Tooltip>
+                  <NotificationsTrigger items={reminderItems} unreadIds={unreadReminderIds} onNavigate={closeMobile} />
+                </>
+              )}
               <Tooltip label="Pengaturan" side="bottom">
                 <button
                   type="button"
@@ -442,65 +486,162 @@ export function Sidebar() {
       </div>
 
       <section className="sb-scroll" ref={scrollRef} aria-label="Menu navigasi">
-        <nav className="sb-primary-nav" data-pill-root aria-label="Utama">
-          <ul className="sb-list">
-            {primaryItems.map((it) => (
-              <NavRow
-                key={it.to}
-                it={it}
-                active={isActive(it.to)}
-                badge={badgeFor(it.to)}
-                collapsed={collapsed}
-                onNavigate={closeMobile}
-              />
-            ))}
-          </ul>
-        </nav>
-
-        {accountingItems.length > 0 && (
-          <div className="sb-acct-nav">
-            {collapsed ? (
-              <ul className="sb-list" aria-label="Pembukuan">
-                {accountingItems.map((it) => (
+        {isMobileDrawer ? (
+          <>
+            <div className="sb-drawer-sec">
+              <span className="sb-sec-label">Fitur Lainnya</span>
+              <ul className="sb-list">
+                {mobileMoreItems.map((it) => (
                   <NavRow
                     key={it.to}
                     it={it}
                     active={isActive(it.to)}
                     badge={badgeFor(it.to)}
-                    collapsed
+                    collapsed={false}
+                    onNavigate={closeMobile}
+                  />
+                ))}
+                <li>
+                  <button
+                    type="button"
+                    className="sb-nav-item sb-nav-btn"
+                    onClick={() => {
+                      closeMobile();
+                      setPalette(true);
+                    }}
+                  >
+                    <span className="sb-ico" aria-hidden><Search /></span>
+                    <span className="sb-text">Cari transaksi &amp; menu</span>
+                  </button>
+                </li>
+              </ul>
+            </div>
+
+            <div className="sb-drawer-sec">
+              <span className="sb-sec-label">Pengelolaan</span>
+              <ul className="sb-list">
+                {manageItems.map((it) => (
+                  <NavRow
+                    key={it.to}
+                    it={it}
+                    active={isActive(it.to)}
+                    collapsed={false}
                     onNavigate={closeMobile}
                   />
                 ))}
               </ul>
-            ) : (
-              <section className="sb-group">
-                <button
-                  type="button"
-                  className="sb-group-btn"
-                  onClick={() => toggleFold('lg-akuntansi')}
-                  aria-expanded={!accountingFolded}
-                  aria-controls="sb-grp-lg-akuntansi"
-                >
-                  <ChevronDown className="sb-caret" aria-hidden />
-                  <span>Pembukuan</span>
-                </button>
-                <FoldBody open={!accountingFolded} id="lg-akuntansi">
-                  <ul className="sb-list sb-sub-list">
+            </div>
+
+            {mobileBookItems.length > 0 && (
+              <div className="sb-acct-nav">
+                <section className="sb-group">
+                  <button
+                    type="button"
+                    className="sb-group-btn"
+                    onClick={() => setMobileBookOpen((v) => !v)}
+                    aria-expanded={mobileBookOpen}
+                    aria-controls="sb-grp-mobile-book"
+                  >
+                    <ChevronDown className="sb-caret" aria-hidden />
+                    <span>Pembukuan</span>
+                  </button>
+                  <FoldBody open={mobileBookOpen} id="mobile-book">
+                    <ul className="sb-list sb-sub-list">
+                      {mobileBookItems.map((it) => (
+                        <NavRow
+                          key={it.to}
+                          it={it.to === '/akun' ? { ...it, to: '/akun?tab=coa', label: 'Bagan akun lengkap' } : it}
+                          active={isActive(it.to)}
+                          collapsed={false}
+                          onNavigate={closeMobile}
+                        />
+                      ))}
+                    </ul>
+                  </FoldBody>
+                </section>
+              </div>
+            )}
+          </>
+        ) : (
+          <>
+            <nav className="sb-primary-nav" data-pill-root aria-label="Utama">
+              <ul className="sb-list">
+                {primaryItems.map((it) => (
+                  <NavRow
+                    key={it.to}
+                    it={it}
+                    active={isActive(it.to)}
+                    badge={badgeFor(it.to)}
+                    collapsed={collapsed}
+                    onNavigate={closeMobile}
+                  />
+                ))}
+              </ul>
+            </nav>
+
+            {!collapsed && (
+              <div className="sb-acct-nav">
+                <span className="sb-sec-label">Pengelolaan</span>
+                <ul className="sb-list sb-sub-list">
+                  {manageItems.map((it) => (
+                    <NavRow
+                      key={it.to}
+                      it={it}
+                      active={isActive(it.to)}
+                      collapsed={false}
+                      onNavigate={closeMobile}
+                    />
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {accountingItems.length > 0 && (
+              <div className="sb-acct-nav">
+                {collapsed ? (
+                  <ul className="sb-list" aria-label="Pembukuan">
                     {accountingItems.map((it) => (
                       <NavRow
                         key={it.to}
                         it={it}
                         active={isActive(it.to)}
                         badge={badgeFor(it.to)}
-                        collapsed={false}
+                        collapsed
                         onNavigate={closeMobile}
                       />
                     ))}
                   </ul>
-                </FoldBody>
-              </section>
+                ) : (
+                  <section className="sb-group">
+                    <button
+                      type="button"
+                      className="sb-group-btn"
+                      onClick={() => toggleFold('lg-akuntansi')}
+                      aria-expanded={!accountingFolded}
+                      aria-controls="sb-grp-lg-akuntansi"
+                    >
+                      <ChevronDown className="sb-caret" aria-hidden />
+                      <span>Pembukuan</span>
+                    </button>
+                    <FoldBody open={!accountingFolded} id="lg-akuntansi">
+                      <ul className="sb-list sb-sub-list">
+                        {accountingItems.map((it) => (
+                          <NavRow
+                            key={it.to}
+                            it={it}
+                            active={isActive(it.to)}
+                            badge={badgeFor(it.to)}
+                            collapsed={false}
+                            onNavigate={closeMobile}
+                          />
+                        ))}
+                      </ul>
+                    </FoldBody>
+                  </section>
+                )}
+              </div>
             )}
-          </div>
+          </>
         )}
       </section>
 

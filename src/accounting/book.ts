@@ -1,6 +1,8 @@
-import { nextCode, SUBTYPE_META, SYSTEM_IDS } from './coa';
+import { nextCode, SUBTYPE_META, SYS, SYSTEM_IDS } from './coa';
 import { nextRef, refPrefix } from './engine';
 import { budgetKind, budgetTargetKey } from './budgets';
+import { advanceRecurringDate, applyRulePatch, matchTxRule, merchantKey, txMerchant } from './consumer';
+import { isLocked } from './lock';
 import { journalAmount } from './normalize';
 import { DEFAULT_LOCATION_ID } from './stock';
 import type {
@@ -12,8 +14,10 @@ import type {
   FixedAsset,
   Goal,
   Profile,
+  RecurringItem,
   StockMove,
   Transaction,
+  TxRule,
   TxTemplate,
 } from './types';
 import { round2, todayISO, uid } from '../lib/format';
@@ -263,8 +267,12 @@ export function createWalletIn(
 /* ───────── Anggaran ───────── */
 
 function newBudget(spec: BudgetTarget, amount: number, scope: { from: string } | { month: string } | Record<string, never> = {}): Budget {
-  const base: Omit<Budget, 'id' | 'amount' | 'createdAt'> =
-    spec.kind === 'debt' ? (spec.debtId ? { kind: 'debt', debtId: spec.debtId } : { kind: 'debt' }) : { categoryId: spec.categoryId };
+  let base: Omit<Budget, 'id' | 'amount' | 'createdAt'>;
+  if (spec.kind === 'debt') base = spec.debtId ? { kind: 'debt', debtId: spec.debtId } : { kind: 'debt' };
+  else if (spec.kind === 'income') base = { kind: 'income', categoryId: spec.categoryId };
+  else if (spec.kind === 'goal') base = { kind: 'goal', goalId: spec.goalId };
+  else if (spec.kind === 'group') base = { kind: 'group', group: spec.group };
+  else base = { categoryId: spec.categoryId };
   return { id: uid('bg'), ...base, ...scope, amount, createdAt: Date.now() };
 }
 
@@ -390,4 +398,301 @@ export function deleteTemplateFrom(s: AppData, id: string): AppData {
 
 export function updateProfileIn(s: AppData, patch: Partial<Profile>): AppData {
   return { ...s, profile: { ...s.profile, ...patch } };
+}
+
+/* ───────── Mutasi Konsumen Monarch (Pisah, Aturan, Merchant, Rutin, Rollover, Rekonsiliasi) ───────── */
+
+export interface SplitPartInput {
+  amount: number;
+  categoryId: string;
+  merchant?: string;
+  description?: string;
+  note?: string;
+  tags?: string[];
+  goalId?: string;
+  needsReview?: boolean;
+  hidden?: boolean;
+}
+
+export function splitTransactionIn(
+  s: AppData,
+  txId: string,
+  parts: SplitPartInput[],
+): { data: AppData; created: Transaction[] } | null {
+  const orig = s.transactions.find((t) => t.id === txId);
+  if (!orig || (orig.type !== 'income' && orig.type !== 'expense')) return null;
+  if (isLocked(orig.date, s.profile.lockDate)) return null;
+  if (parts.length < 2) return null;
+  const total = round2(parts.reduce((acc, p) => acc + round2(Math.abs(p.amount || 0)), 0));
+  if (Math.abs(total - orig.amount) > 0.005) return null;
+  if (parts.some((p) => !(p.amount > 0) || !p.categoryId)) return null;
+
+  const splitGroupId = orig.splitGroupId || uid('spl');
+  let profile = s.profile;
+  const remainingTxs = s.transactions.filter((t) => t.id !== txId);
+  const created: Transaction[] = [];
+  const now = Date.now();
+
+  for (let i = 0; i < parts.length; i++) {
+    const p = parts[i];
+    const next = resolveRef({ ...s, profile }, refPrefix(orig), orig.date, [...remainingTxs, ...created]);
+    profile = next.profile;
+    const merchant = p.merchant?.trim() || orig.merchant || orig.description;
+    const tx = cleanTx({
+      id: uid('tx'),
+      type: orig.type,
+      date: orig.date,
+      time: orig.time,
+      amount: round2(Math.abs(p.amount)),
+      accountId: orig.accountId,
+      categoryId: p.categoryId,
+      merchant,
+      description: p.description?.trim() || merchant || orig.description,
+      note: p.note?.trim() || undefined,
+      tags: p.tags?.length ? [...new Set(p.tags)] : undefined,
+      goalId: p.goalId || undefined,
+      needsReview: p.needsReview ? true : undefined,
+      hidden: p.hidden ? true : undefined,
+      splitGroupId,
+      recurringId: orig.recurringId,
+      ref: next.ref,
+      createdAt: now + i,
+      updatedAt: now + i,
+    });
+    created.push(tx);
+  }
+
+  return {
+    created,
+    data: { ...s, profile, transactions: [...remainingTxs, ...created] },
+  };
+}
+
+export function batchUpdateTxsIn(
+  s: AppData,
+  ids: string[],
+  patch: Partial<Transaction> & { addTags?: string[] },
+): { data: AppData; updatedCount: number; skippedLockedCount: number } {
+  const idSet = new Set(ids);
+  const lockDate = s.profile.lockDate;
+  let updatedCount = 0;
+  let skippedLockedCount = 0;
+  const now = Date.now();
+  const { addTags, ...direct } = patch;
+  const transactions = s.transactions.map((t) => {
+    if (!idSet.has(t.id)) return t;
+    if (isLocked(t.date, lockDate)) {
+      skippedLockedCount++;
+      return t;
+    }
+    updatedCount++;
+    const nextTags = addTags?.length ? [...new Set([...(t.tags ?? []), ...addTags])] : direct.tags ?? t.tags;
+    return cleanTx({ ...t, ...direct, tags: nextTags, updatedAt: now });
+  });
+  return { data: updatedCount ? { ...s, transactions } : s, updatedCount, skippedLockedCount };
+}
+
+export function upsertRuleIn(
+  s: AppData,
+  input: Omit<TxRule, 'id' | 'createdAt'> & { id?: string },
+): { data: AppData; rule: TxRule } {
+  const rules = s.rules ?? [];
+  if (input.id && rules.some((r) => r.id === input.id)) {
+    let saved!: TxRule;
+    const next = rules.map((r) => {
+      if (r.id !== input.id) return r;
+      saved = { ...r, ...input, id: r.id, createdAt: r.createdAt };
+      return saved;
+    });
+    return { rule: saved, data: { ...s, rules: next } };
+  }
+  const rule: TxRule = { ...input, id: uid('rl'), createdAt: Date.now() };
+  return { rule, data: { ...s, rules: [...rules, rule] } };
+}
+
+export function deleteRuleFrom(s: AppData, id: string): AppData {
+  return { ...s, rules: (s.rules ?? []).filter((r) => r.id !== id) };
+}
+
+export function applyRuleToExistingIn(
+  s: AppData,
+  rule: Pick<TxRule, 'active' | 'match' | 'action'>,
+): { data: AppData; updatedCount: number; skippedLockedCount: number } {
+  const lockDate = s.profile.lockDate;
+  let updatedCount = 0;
+  let skippedLockedCount = 0;
+  const now = Date.now();
+  const transactions = s.transactions.map((t) => {
+    if (!matchTxRule(rule, t, { ignoreActive: true })) return t;
+    if (isLocked(t.date, lockDate)) {
+      skippedLockedCount++;
+      return t;
+    }
+    const patch = applyRulePatch(t, rule);
+    if (!Object.keys(patch).length) return t;
+    updatedCount++;
+    return cleanTx({ ...t, ...patch, updatedAt: now });
+  });
+  return { data: updatedCount ? { ...s, transactions } : s, updatedCount, skippedLockedCount };
+}
+
+export function renameMerchantIn(
+  s: AppData,
+  oldName: string,
+  newName: string,
+): { data: AppData; updatedCount: number; skippedLockedCount: number } {
+  const cleanNew = newName.trim();
+  const oldKey = merchantKey(oldName);
+  if (!cleanNew || !oldKey || merchantKey(cleanNew) === oldKey) {
+    return { data: s, updatedCount: 0, skippedLockedCount: 0 };
+  }
+  const lockDate = s.profile.lockDate;
+  let updatedCount = 0;
+  let skippedLockedCount = 0;
+  const now = Date.now();
+  const transactions = s.transactions.map((t) => {
+    if (t.type !== 'income' && t.type !== 'expense') return t;
+    if (merchantKey(txMerchant(t)) !== oldKey) return t;
+    if (isLocked(t.date, lockDate)) {
+      skippedLockedCount++;
+      return t;
+    }
+    updatedCount++;
+    const sameDesc = !t.description.trim() || merchantKey(t.description) === oldKey;
+    return cleanTx({
+      ...t,
+      merchant: cleanNew,
+      description: sameDesc ? cleanNew : t.description,
+      updatedAt: now,
+    });
+  });
+  return { data: updatedCount ? { ...s, transactions } : s, updatedCount, skippedLockedCount };
+}
+
+export function upsertRecurringIn(
+  s: AppData,
+  input: Omit<RecurringItem, 'id' | 'createdAt'> & { id?: string },
+): { data: AppData; item: RecurringItem } {
+  const list = s.recurring ?? [];
+  const anchorDay = input.anchorDay ?? Number(input.nextDate.slice(8, 10));
+  if (input.id && list.some((r) => r.id === input.id)) {
+    let saved!: RecurringItem;
+    const next = list.map((r) => {
+      if (r.id !== input.id) return r;
+      saved = { ...r, ...input, anchorDay, amount: round2(Math.abs(input.amount)), id: r.id, createdAt: r.createdAt };
+      return saved;
+    });
+    return { item: saved, data: { ...s, recurring: next } };
+  }
+  const item: RecurringItem = {
+    ...input,
+    anchorDay,
+    amount: round2(Math.abs(input.amount)),
+    id: uid('rec'),
+    createdAt: Date.now(),
+  };
+  return { item, data: { ...s, recurring: [...list, item] } };
+}
+
+export function deleteRecurringFrom(s: AppData, id: string): AppData {
+  return { ...s, recurring: (s.recurring ?? []).filter((r) => r.id !== id) };
+}
+
+export function recordRecurringOccurrenceIn(
+  s: AppData,
+  itemId: string,
+  opts: { date?: string; amount?: number; accountId?: string; categoryId?: string } = {},
+): { data: AppData; tx: Transaction } | null {
+  const item = (s.recurring ?? []).find((r) => r.id === itemId);
+  if (!item) return null;
+  const date = opts.date || item.nextDate || todayISO();
+  const amount = round2(Math.abs(opts.amount ?? item.amount));
+  const accountId = opts.accountId || item.accountId || SYS.cash;
+  const categoryId =
+    opts.categoryId ||
+    item.categoryId ||
+    (item.type === 'income' ? SYS.otherIncome : SYS.otherExpense);
+  const added = addTxTo(s, {
+    type: item.type,
+    date,
+    amount,
+    accountId,
+    categoryId,
+    merchant: item.merchant || item.name,
+    description: item.name,
+    recurringId: item.id,
+  });
+  const shouldAdvance = date >= item.nextDate;
+  const nextDate = shouldAdvance ? advanceRecurringDate(date, item.frequency, item.anchorDay) : item.nextDate;
+  const recurring = (added.data.recurring ?? []).map((r) =>
+    r.id === item.id
+      ? {
+          ...r,
+          nextDate,
+          skippedDates: r.skippedDates?.filter((d) => d !== date),
+        }
+      : r,
+  );
+  return { tx: added.tx, data: { ...added.data, recurring } };
+}
+
+export function skipRecurringOccurrenceIn(s: AppData, itemId: string, date: string): AppData {
+  const recurring = (s.recurring ?? []).map((r) => {
+    if (r.id !== itemId) return r;
+    const skipped = [...new Set([...(r.skippedDates ?? []), date])];
+    const nextDate = date === r.nextDate ? advanceRecurringDate(date, r.frequency, r.anchorDay) : r.nextDate;
+    return { ...r, nextDate, skippedDates: skipped };
+  });
+  return { ...s, recurring };
+}
+
+export function setBudgetRolloverIn(s: AppData, target: BudgetTarget, rollover: boolean, rolloverFrom?: string): AppData {
+  const key = budgetTargetKey(target);
+  const budgets = s.budgets.map((b) => {
+    if (budgetTargetKey(b) !== key) return b;
+    const copy: Budget = { ...b };
+    if (rollover) {
+      copy.rollover = true;
+      if (rolloverFrom) copy.rolloverFrom = rolloverFrom;
+    } else {
+      delete copy.rollover;
+      delete copy.rolloverFrom;
+    }
+    return copy;
+  });
+  return { ...s, budgets };
+}
+
+export function adjustAccountBalanceHiddenIn(
+  s: AppData,
+  accountId: string,
+  targetBalance: number,
+  currentBalance: number,
+  date = todayISO(),
+): { data: AppData; tx?: Transaction } {
+  const acc = s.accounts.find((a) => a.id === accountId);
+  const diff = round2(targetBalance - currentBalance);
+  if (!acc || Math.abs(diff) < 0.005) return { data: s };
+  // Aset naik = income; aset turun = expense. Liabilitas naik (utang bertambah) = expense; turun = income.
+  const isIncome = acc.type === 'asset' ? diff > 0 : diff < 0;
+  const added = addTxTo(s, {
+    type: isIncome ? 'income' : 'expense',
+    date,
+    amount: Math.abs(diff),
+    accountId: acc.id,
+    categoryId: isIncome ? SYS.otherIncome : SYS.otherExpense,
+    merchant: 'Penyesuaian saldo',
+    description: `Penyesuaian saldo ${acc.name}`,
+    hidden: true,
+    adjusting: true,
+  });
+  return { data: added.data, tx: added.tx };
+}
+
+export function reorderAccountsIn(s: AppData, orderedIds: string[]): AppData {
+  const indexMap = new Map(orderedIds.map((id, idx) => [id, idx]));
+  return {
+    ...s,
+    accounts: s.accounts.map((a) => (indexMap.has(a.id) ? { ...a, sortOrder: indexMap.get(a.id)! } : a)),
+  };
 }

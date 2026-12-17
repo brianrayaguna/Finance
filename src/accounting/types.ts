@@ -34,6 +34,8 @@ export type AccountSubtype =
   | 'operating_expense'
   | 'other_expense';
 
+export type BudgetGroup = 'fixed' | 'flexible' | 'non_monthly';
+
 export interface Account {
   id: string;
   code: string;
@@ -45,6 +47,14 @@ export interface Account {
   description?: string;
   archived?: boolean;
   system?: boolean;
+  /** Sembunyikan baris akun dari daftar Akun bawaan */
+  hideInList?: boolean;
+  /** Kecualikan saldo dari Kekayaan Bersih & total grup di tampilan konsumen */
+  hideFromNetWorth?: boolean;
+  /** Kelompok anggaran untuk kategori pengeluaran (Tetap, Fleksibel, Non-Bulanan) */
+  budgetGroup?: BudgetGroup;
+  /** Urutan kustom kategori di tampilan konsumen (tanpa mengubah kode COA) */
+  sortOrder?: number;
   createdAt: number;
 }
 
@@ -96,6 +106,18 @@ export interface Transaction {
   adjusting?: boolean;
   ref: string;
   tags?: string[];
+  /** Nama merchant / pihak lawan (jatuh balik ke description bila kosong) */
+  merchant?: string;
+  /** Ditandai untuk ditinjau pengguna (alur Perlu Ditinjau ala Monarch) */
+  needsReview?: boolean;
+  /** Disembunyikan dari tampilan konsumen Arus Kas / Anggaran (jurnal tetap seimbang) */
+  hidden?: boolean;
+  /** Tautan ke Target tabungan */
+  goalId?: string;
+  /** ID bersama untuk transaksi saudara hasil Pisah Transaksi */
+  splitGroupId?: string;
+  /** Tautan ke jadwal transaksi rutin */
+  recurringId?: string;
   createdAt: number;
   updatedAt: number;
 }
@@ -121,28 +143,39 @@ export interface FixedAsset {
   createdAt: number;
 }
 
-export type BudgetKind = 'expense' | 'debt';
+export type BudgetKind = 'expense' | 'debt' | 'income' | 'goal' | 'group';
 
 export interface Budget {
   id: string;
-  /** Jenis anggaran: 'expense' (bawaan bila tidak diisi demi kompatibilitas data lama) atau 'debt' (pembayaran hutang). */
+  /** Jenis anggaran: 'expense' (bawaan), 'debt', 'income', 'goal', atau 'group' (Flex group budget). */
   kind?: BudgetKind;
-  /** Wajib untuk kind === 'expense' (atau kosong). */
+  /** Wajib untuk kind === 'expense' atau 'income'. */
   categoryId?: string;
   /** Opsional untuk kind === 'debt': id transaksi payable_new; kosong berarti semua pembayaran hutang. */
   debtId?: string;
+  /** Wajib untuk kind === 'goal'. */
+  goalId?: string;
+  /** Wajib untuk kind === 'group'. */
+  group?: BudgetGroup;
   /** Versi anggaran rutin yang berlaku mulai bulan ini (YYYY-MM). Kosong: berlaku sejak awal. */
   from?: string;
   /** Anggaran khusus satu bulan (YYYY-MM). Tidak dipakai bersama `from`. */
   month?: string;
   /** Nominal per bulan. 0 hanya sah bersama `from`/`month`: tidak dianggarkan mulai/pada bulan itu. */
   amount: number;
+  /** Akumulasikan sisa anggaran tak terpakai ke bulan berikutnya. */
+  rollover?: boolean;
+  /** Bulan mulai perhitungan rollover (YYYY-MM). */
+  rolloverFrom?: string;
   createdAt: number;
 }
 
 export type BudgetTarget =
   | { kind: 'expense'; categoryId: string }
-  | { kind: 'debt'; debtId?: string };
+  | { kind: 'debt'; debtId?: string }
+  | { kind: 'income'; categoryId: string }
+  | { kind: 'goal'; goalId: string }
+  | { kind: 'group'; group: BudgetGroup };
 
 /** Cakupan perubahan anggaran dari sebuah bulan: hanya bulan itu, atau mulai bulan itu dan seterusnya. */
 export type BudgetScope = 'only' | 'onward';
@@ -281,6 +314,58 @@ export interface Goal {
   accountIds: string[];
   icon: string;
   color: string;
+  /** Urutan prioritas target (1 = tertinggi) */
+  priority?: number;
+  /** Saldo awal acuan target */
+  startingBalance?: number;
+  /** Rencana kontribusi bulanan */
+  monthlyBudget?: number;
+  createdAt: number;
+}
+
+export type RecurringFrequency = 'weekly' | 'biweekly' | 'every_4_weeks' | 'monthly' | 'quarterly' | 'yearly';
+
+export interface RecurringItem {
+  id: string;
+  name: string;
+  merchant: string;
+  type: 'income' | 'expense';
+  amount: number;
+  frequency: RecurringFrequency;
+  nextDate: string; // YYYY-MM-DD
+  anchorDay?: number;
+  accountId?: string;
+  categoryId?: string;
+  active: boolean;
+  skippedDates?: string[];
+  note?: string;
+  createdAt: number;
+}
+
+export interface TxRuleMatch {
+  textContains?: string;
+  accountId?: string;
+  categoryId?: string;
+  type?: 'income' | 'expense';
+  minAmount?: number;
+  maxAmount?: number;
+}
+
+export interface TxRuleAction {
+  renameMerchant?: string;
+  setCategoryId?: string;
+  addTags?: string[];
+  setNeedsReview?: boolean;
+  setGoalId?: string;
+  setHidden?: boolean;
+}
+
+export interface TxRule {
+  id: string;
+  name: string;
+  active: boolean;
+  match: TxRuleMatch;
+  action: TxRuleAction;
   createdAt: number;
 }
 
@@ -313,6 +398,8 @@ export interface AppData {
   stockMoves: StockMove[];
   stockBatches: StockBatch[];
   purchaseOrders: PurchaseOrder[];
+  recurring: RecurringItem[];
+  rules: TxRule[];
 }
 
 /* ───────── Journal (derived) ───────── */

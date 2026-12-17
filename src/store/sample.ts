@@ -1,6 +1,6 @@
 import { defaultAccounts, SYS } from '../accounting/coa';
 import { nextRef, refPrefix } from '../accounting/engine';
-import type { Account, AppData, Budget, FixedAsset, Goal, Transaction, TxTemplate } from '../accounting/types';
+import type { Account, AppData, Budget, FixedAsset, Goal, RecurringItem, Transaction, TxRule, TxTemplate } from '../accounting/types';
 import { defaultLocations } from '../accounting/stock';
 import { addDays, addMonths, endOfMonth, parseISO, startOfMonth, todayISO, round2 } from '../lib/format';
 
@@ -194,19 +194,74 @@ export function buildSampleData(profile: AppData['profile']): AppData {
   });
 
   const budgetSeeds: [string, number][] = [
+    ['acc-housing', 3_500_000], ['acc-utilities', 950_000], ['acc-subscription', 300_000], ['acc-insurance', 450_000],
     ['acc-food', 2_000_000], ['acc-groceries', 1_800_000], ['acc-transport', 700_000], ['acc-entertainment', 600_000],
-    ['acc-shopping', 900_000], ['acc-utilities', 950_000], ['acc-subscription', 300_000], ['acc-health', 400_000],
+    ['acc-shopping', 900_000], ['acc-health', 400_000], ['acc-charity', 250_000],
   ];
-  const budgets: Budget[] = budgetSeeds.map(([categoryId, amount], i) => ({
-    id: 'bg' + i,
-    categoryId,
-    amount,
-    createdAt: 1750000000000 + i,
-  }));
+  const budgets: Budget[] = [
+    { id: 'bg-inc-salary', kind: 'income', categoryId: 'acc-salary', amount: 14_750_000, createdAt: 1750000000000 },
+    { id: 'bg-inc-freelance', kind: 'income', categoryId: 'acc-freelance', amount: 2_500_000, createdAt: 1750000000001 },
+    ...budgetSeeds.map(([categoryId, amount], i) => ({
+      id: 'bg' + i,
+      categoryId,
+      amount,
+      ...(categoryId === 'acc-health' || categoryId === 'acc-shopping' ? { rollover: true, rolloverFrom: start.slice(0, 7) } : {}),
+      createdAt: 1750000000010 + i,
+    })),
+  ];
 
   const goals: Goal[] = [
-    { id: 'goal-darurat', name: 'Dana darurat', target: 30_000_000, targetDate: endOfMonth(addMonths(today, 6)), accountIds: [MANDIRI], icon: 'shield', color: '#2E7F80', createdAt: 1750000600000 },
-    { id: 'goal-liburan', name: 'Liburan akhir tahun', target: 12_000_000, targetDate: `${today.slice(0, 4)}-12-15`, accountIds: [GOPAY, 'acc-cash'], icon: 'plane', color: '#B8603C', createdAt: 1750000600001 },
+    { id: 'goal-darurat', name: 'Dana darurat', target: 30_000_000, targetDate: endOfMonth(addMonths(today, 6)), accountIds: [MANDIRI], icon: 'shield', color: '#2E7F80', priority: 1, monthlyBudget: 1_500_000, createdAt: 1750000600000 },
+    { id: 'goal-liburan', name: 'Liburan akhir tahun', target: 12_000_000, targetDate: `${today.slice(0, 4)}-12-15`, accountIds: [GOPAY, 'acc-cash'], icon: 'plane', color: '#B8603C', priority: 2, monthlyBudget: 750_000, createdAt: 1750000600001 },
+  ];
+
+  // Tandai 2 transaksi terbaru bulan berjalan sebagai perlu ditinjau & tambahkan tag contoh
+  const recentExpense = txs.filter((t) => t.type === 'expense' && t.date.slice(0, 7) === today.slice(0, 7));
+  if (recentExpense.length >= 2) {
+    recentExpense[recentExpense.length - 1].needsReview = true;
+    recentExpense[recentExpense.length - 2].needsReview = true;
+    recentExpense[recentExpense.length - 1].tags = ['Harian'];
+  }
+  for (const t of txs) {
+    if (t.categoryId === 'acc-housing') t.recurringId = 'rec-housing';
+    else if (t.categoryId === 'acc-utilities') t.recurringId = 'rec-utilities';
+    else if (t.categoryId === 'acc-subscription') t.recurringId = 'rec-sub';
+    else if (t.categoryId === 'acc-insurance') t.recurringId = 'rec-ins';
+    else if (t.categoryId === 'acc-salary') t.recurringId = 'rec-salary';
+  }
+
+  const curY = today.slice(0, 4);
+  const curM = today.slice(5, 7);
+  const nextForDay = (day: number) => {
+    const candidate = `${curY}-${curM}-${String(Math.min(day, Number(endOfMonth(today).slice(8)))).padStart(2, '0')}`;
+    return candidate >= today ? candidate : addMonths(`${curY}-${curM}-01`, 1).slice(0, 7) + '-' + String(Math.min(day, 28)).padStart(2, '0');
+  };
+
+  const recurring: RecurringItem[] = [
+    { id: 'rec-salary', name: 'Gaji bulanan', merchant: 'Gaji bulanan', type: 'income', amount: 14_750_000, frequency: 'monthly', nextDate: nextForDay(25), anchorDay: 25, accountId: BCA, categoryId: 'acc-salary', active: true, createdAt: 1750000800000 },
+    { id: 'rec-housing', name: 'Sewa apartemen', merchant: 'Sewa apartemen', type: 'expense', amount: 3_500_000, frequency: 'monthly', nextDate: nextForDay(1), anchorDay: 1, accountId: BCA, categoryId: 'acc-housing', active: true, createdAt: 1750000800001 },
+    { id: 'rec-utilities', name: 'Listrik PLN & IndiHome', merchant: 'Listrik PLN & IndiHome', type: 'expense', amount: 780_000, frequency: 'monthly', nextDate: nextForDay(5), anchorDay: 5, accountId: BCA, categoryId: 'acc-utilities', active: true, createdAt: 1750000800002 },
+    { id: 'rec-sub', name: 'Paket data & Spotify', merchant: 'Paket data & Spotify', type: 'expense', amount: 289_000, frequency: 'monthly', nextDate: nextForDay(10), anchorDay: 10, accountId: GOPAY, categoryId: 'acc-subscription', active: true, createdAt: 1750000800003 },
+    { id: 'rec-ins', name: 'Premi asuransi kesehatan', merchant: 'Premi asuransi kesehatan', type: 'expense', amount: 450_000, frequency: 'monthly', nextDate: nextForDay(15), anchorDay: 15, accountId: BCA, categoryId: 'acc-insurance', active: true, createdAt: 1750000800004 },
+  ];
+
+  const rules: TxRule[] = [
+    {
+      id: 'rl-kopi',
+      name: 'Kopi -> Makan & Minum',
+      active: true,
+      match: { textContains: 'kopi', type: 'expense' },
+      action: { setCategoryId: 'acc-food', addTags: ['Kopi'] },
+      createdAt: 1750000900000,
+    },
+    {
+      id: 'rl-spotify',
+      name: 'Langganan rutin',
+      active: true,
+      match: { textContains: 'spotify', type: 'expense' },
+      action: { setCategoryId: 'acc-subscription', setNeedsReview: false },
+      createdAt: 1750000900001,
+    },
   ];
   const templates: TxTemplate[] = [
     { id: 'tpl-kopi', name: 'Kopi pagi', type: 'expense', amount: 28_000, accountId: GOPAY, categoryId: 'acc-food', description: 'Kopi pagi', createdAt: 1750000700000 },
@@ -233,5 +288,7 @@ export function buildSampleData(profile: AppData['profile']): AppData {
     stockMoves: [],
     stockBatches: [],
     purchaseOrders: [],
+    recurring,
+    rules,
   };
 }

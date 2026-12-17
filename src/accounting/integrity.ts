@@ -171,6 +171,7 @@ function computeIntegrity(data: AppData): IntegrityIssue[] {
       add('warn', 'asset-disposal-account', `Akun penerimaan pelepasan aset ${a.name} sudah tidak ada — pelepasan tidak dicatat dan aset masih disusutkan.`, meta);
   }
 
+  const goalIds = new Set((data.goals ?? []).map((g) => g.id));
   for (const bg of data.budgets) {
     if (bg.kind === 'debt') {
       if (bg.debtId) {
@@ -178,6 +179,28 @@ function computeIntegrity(data: AppData): IntegrityIssue[] {
         if (!origin || origin.type !== 'payable_new')
           add('warn', 'budget-debt', `Anggaran pembayaran hutang (${formatMoney(bg.amount)}/bulan) mengacu ke catatan hutang yang sudah tidak ada.`);
       }
+      continue;
+    }
+    if (bg.kind === 'goal') {
+      if (!bg.goalId || !goalIds.has(bg.goalId))
+        add('warn', 'budget-goal', `Anggaran kontribusi target (${formatMoney(bg.amount)}/bulan) mengacu ke target yang sudah tidak ada.`);
+      continue;
+    }
+    if (bg.kind === 'group') {
+      if (bg.group !== 'fixed' && bg.group !== 'flexible' && bg.group !== 'non_monthly')
+        add('warn', 'budget-group', `Anggaran kelompok (${formatMoney(bg.amount)}/bulan) memakai kelompok yang tidak dikenal.`);
+      continue;
+    }
+    if (bg.kind === 'income') {
+      const acc = bg.categoryId ? ctx.acc.get(bg.categoryId) : undefined;
+      if (!acc || acc.type !== 'revenue')
+        add(
+          'warn',
+          'budget-account',
+          acc
+            ? `Anggaran pemasukan untuk "${acc.name}" (${acc.code}) bukan lagi berupa akun pendapatan.`
+            : `Ada anggaran pemasukan (${formatMoney(bg.amount)}/bulan) yang mengacu ke kategori pendapatan yang sudah tidak ada.`,
+        );
       continue;
     }
     const acc = bg.categoryId ? ctx.acc.get(bg.categoryId) : undefined;

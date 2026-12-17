@@ -3,6 +3,7 @@ import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, m as motion } from 'framer-motion';
 import { Sidebar } from './Sidebar';
 import { Topbar } from './Topbar';
+import { TopbarProvider } from './TopbarContext';
 import { usePrefs, useUI } from '../../store/ui';
 import { useWindowClass } from '../../hooks/useApp';
 import { useGlobalHotkeys } from '../../app/hotkeys';
@@ -80,26 +81,28 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [pathname]);
 
   return (
-    <div className={`app${rail ? ' collapsed' : ''}${drawerOpen ? ' nav-open' : ''}`}>
-      <a href="#main-content" className="skip-link">Lewati ke konten utama</a>
-      <Sidebar />
-      <AnimatePresence>
-        {drawerOpen && (
-          <motion.div
-            className="nav-scrim"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={() => setMobileNav(false)}
-          />
-        )}
-      </AnimatePresence>
-      <div className="main" inert={drawerOpen ? true : undefined}>
-        <Topbar />
-        <main id="main-content" tabIndex={-1} className="page">{children}</main>
+    <TopbarProvider>
+      <div className={`app${rail ? ' collapsed' : ''}${drawerOpen ? ' nav-open' : ''}`}>
+        <a href="#main-content" className="skip-link">Lewati ke konten utama</a>
+        <Sidebar />
+        <AnimatePresence>
+          {drawerOpen && (
+            <motion.div
+              className="nav-scrim"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setMobileNav(false)}
+            />
+          )}
+        </AnimatePresence>
+        <div className="main" inert={drawerOpen ? true : undefined}>
+          <Topbar />
+          <main id="main-content" tabIndex={-1} className="page">{children}</main>
+        </div>
+        <TabBar inert={drawerOpen} />
       </div>
-      <TabBar inert={drawerOpen} />
-    </div>
+    </TopbarProvider>
   );
 }
 

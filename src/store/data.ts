@@ -14,10 +14,12 @@ import type {
   Goal,
   Profile,
   PurchaseOrder,
+  RecurringItem,
   StockCategory,
   StockItem,
   StockMove,
   Transaction,
+  TxRule,
   TxTemplate,
 } from '../accounting/types';
 import { formatDate, todayISO, uid } from '../lib/format';
@@ -272,6 +274,48 @@ export const receivePurchaseOrder = (
 ) => commitIf('Terima pesanan pembelian', (s) => stockMut.receivePurchaseOrderIn(s, poId, receipts, opts));
 
 export const updateProfile = (patch: Partial<Profile>, label = 'Ubah profil') => commit(label, (s) => book.updateProfileIn(s, patch));
+export const splitTransaction = (txId: string, parts: book.SplitPartInput[]) => {
+  let created: Transaction[] = [];
+  const historyId = commit('Pisah transaksi', (s) => {
+    const res = book.splitTransactionIn(s, txId, parts);
+    if (!res) return s;
+    created = res.created;
+    return res.data;
+  });
+  return { created, historyId };
+};
+export const batchUpdateTransactions = (ids: string[], patch: Partial<Transaction> & { addTags?: string[] }, label = 'Perbarui transaksi') =>
+  commitWith(label, (s) => book.batchUpdateTxsIn(s, ids, patch));
+export const upsertRule = (input: Omit<TxRule, 'id' | 'createdAt'> & { id?: string }) =>
+  commitWith(input.id ? 'Ubah aturan transaksi' : 'Buat aturan transaksi', (s) => book.upsertRuleIn(s, input));
+export const deleteRule = (id: string) => commit('Hapus aturan transaksi', (s) => book.deleteRuleFrom(s, id));
+export const applyRuleToExisting = (rule: Pick<TxRule, 'active' | 'match' | 'action'>) =>
+  commitWith('Terapkan aturan ke transaksi', (s) => book.applyRuleToExistingIn(s, rule));
+export const renameMerchant = (oldName: string, newName: string) =>
+  commitWith(`Ubah nama merchant ${oldName}`, (s) => book.renameMerchantIn(s, oldName, newName));
+export const upsertRecurring = (input: Omit<RecurringItem, 'id' | 'createdAt'> & { id?: string }) =>
+  commitWith(input.id ? 'Ubah transaksi rutin' : 'Tambah transaksi rutin', (s) => book.upsertRecurringIn(s, input));
+export const deleteRecurring = (id: string) => commit('Hapus transaksi rutin', (s) => book.deleteRecurringFrom(s, id));
+export const recordRecurringOccurrence = (
+  itemId: string,
+  opts?: { date?: string; amount?: number; accountId?: string; categoryId?: string },
+) => {
+  let tx: Transaction | undefined;
+  const historyId = commit('Catat transaksi rutin', (s) => {
+    const res = book.recordRecurringOccurrenceIn(s, itemId, opts);
+    if (!res) return s;
+    tx = res.tx;
+    return res.data;
+  });
+  return { tx, historyId };
+};
+export const skipRecurringOccurrence = (itemId: string, date: string) =>
+  commit('Lewati jadwal rutin', (s) => book.skipRecurringOccurrenceIn(s, itemId, date));
+export const setBudgetRollover = (target: BudgetTarget, rollover: boolean, rolloverFrom?: string) =>
+  commit('Atur rollover anggaran', (s) => book.setBudgetRolloverIn(s, target, rollover, rolloverFrom));
+export const adjustAccountBalanceHidden = (accountId: string, targetBalance: number, currentBalance: number, date?: string) =>
+  commitWith('Sesuaikan saldo akun', (s) => book.adjustAccountBalanceHiddenIn(s, accountId, targetBalance, currentBalance, date));
+export const reorderAccounts = (orderedIds: string[]) => commit('Urutkan kategori', (s) => book.reorderAccountsIn(s, orderedIds));
 export const replaceData = (data: AppData, label: string) => commit(label, () => data, { force: true });
 export const resetAll = () => {
   const id = commit('Atur ulang data', emptyData, { force: true });

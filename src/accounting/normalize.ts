@@ -7,16 +7,20 @@ import type {
   AccountSubtype,
   AppData,
   Budget,
+  BudgetGroup,
   FixedAsset,
   Goal,
   Profile,
   PurchaseOrder,
+  RecurringFrequency,
+  RecurringItem,
   StockBatch,
   StockCategory,
   StockItem,
   StockLocation,
   StockMove,
   Transaction,
+  TxRule,
   TxTemplate,
 } from './types';
 import { normalizeTime, round2, uid } from '../lib/format';
@@ -55,6 +59,8 @@ const fallbackSubtype = (type: unknown): AccountSubtype =>
 const MOVE_TYPES = new Set<string>(['in', 'out', 'adjust', 'transfer']);
 const FUNDINGS = new Set<string>(['wallet', 'payable', 'opening', 'none']);
 const PO_STATUS = new Set<string>(['draft', 'ordered', 'partial', 'received', 'cancelled']);
+const BUDGET_GROUPS = new Set<BudgetGroup>(['fixed', 'flexible', 'non_monthly']);
+const RECURRING_FREQS = new Set<RecurringFrequency>(['weekly', 'biweekly', 'every_4_weeks', 'monthly', 'quarterly', 'yearly']);
 
 export function emptyData(): AppData {
   return {
@@ -72,6 +78,8 @@ export function emptyData(): AppData {
     stockMoves: [],
     stockBatches: [],
     purchaseOrders: [],
+    recurring: [],
+    rules: [],
   };
 }
 
@@ -129,7 +137,7 @@ export function normalizeData(input: AppData): AppData {
   const accounts: Account[] = entities<Account>(d.accounts).map((a) => {
     const seed = seeds.get(a.id);
     const subtype = typeof a.subtype === 'string' && Object.hasOwn(SUBTYPE_META, a.subtype) ? a.subtype : seed?.subtype ?? fallbackSubtype(a.type);
-    return {
+    const out: Account = {
       ...a,
       subtype,
       type: SUBTYPE_META[subtype].type,
@@ -140,6 +148,15 @@ export function normalizeData(input: AppData): AppData {
       icon: remapIcon(a.icon) || a.icon || 'tag',
       createdAt: num(a.createdAt, now),
     };
+    if (a.hideInList) out.hideInList = true;
+    else delete out.hideInList;
+    if (a.hideFromNetWorth) out.hideFromNetWorth = true;
+    else delete out.hideFromNetWorth;
+    if (a.budgetGroup && BUDGET_GROUPS.has(a.budgetGroup)) out.budgetGroup = a.budgetGroup;
+    else delete out.budgetGroup;
+    if (typeof a.sortOrder === 'number' && Number.isFinite(a.sortOrder)) out.sortOrder = Math.round(a.sortOrder);
+    else delete out.sortOrder;
+    return out;
   });
   const have = new Set(accounts.map((a) => a.id));
   for (const a of defaults) if (a.system && !have.has(a.id)) accounts.push(a);
@@ -168,6 +185,22 @@ export function normalizeData(input: AppData): AppData {
       if (tags.length) x.tags = tags;
       else delete x.tags;
     }
+    const merchant = trimOpt(t.merchant);
+    if (merchant) x.merchant = merchant;
+    else delete x.merchant;
+    if (t.needsReview) x.needsReview = true;
+    else delete x.needsReview;
+    if (t.hidden) x.hidden = true;
+    else delete x.hidden;
+    const goalId = trimOpt(t.goalId);
+    if (goalId) x.goalId = goalId;
+    else delete x.goalId;
+    const splitGroupId = trimOpt(t.splitGroupId);
+    if (splitGroupId) x.splitGroupId = splitGroupId;
+    else delete x.splitGroupId;
+    const recurringId = trimOpt(t.recurringId);
+    if (recurringId) x.recurringId = recurringId;
+    else delete x.recurringId;
     if (Array.isArray(t.lines))
       x.lines = t.lines
         .filter((l) => l && typeof l.accountId === 'string')
@@ -184,7 +217,10 @@ export function normalizeData(input: AppData): AppData {
       const amount = num(b.amount);
       const scope = budgetMonthScope(b);
       if (!(amount > 0) && !(('month' in scope || 'from' in scope) && amount === 0)) return false;
-      if (budgetKind(b) === 'debt') return b.debtId === undefined || typeof b.debtId === 'string';
+      const kind = budgetKind(b);
+      if (kind === 'debt') return b.debtId === undefined || typeof b.debtId === 'string';
+      if (kind === 'goal') return typeof b.goalId === 'string' && b.goalId.trim().length > 0;
+      if (kind === 'group') return !!b.group && BUDGET_GROUPS.has(b.group);
       return typeof b.categoryId === 'string' && b.categoryId.trim().length > 0;
     }),
     (b) => {
@@ -197,11 +233,26 @@ export function normalizeData(input: AppData): AppData {
     const amount = round2(num(b.amount));
     const createdAt = num(b.createdAt, now);
     const scope = budgetMonthScope(b);
-    if (budgetKind(b) === 'debt') {
+    const rolloverMeta = b.rollover
+      ? { rollover: true as const, ...(yearMonth(b.rolloverFrom) ? { rolloverFrom: yearMonth(b.rolloverFrom) } : {}) }
+      : {};
+    const kind = budgetKind(b);
+    if (kind === 'debt') {
       const debtId = typeof b.debtId === 'string' && b.debtId.trim() ? b.debtId.trim() : undefined;
-      return debtId ? { id, kind: 'debt', debtId, ...scope, amount, createdAt } : { id, kind: 'debt', ...scope, amount, createdAt };
+      return debtId
+        ? { id, kind: 'debt', debtId, ...scope, ...rolloverMeta, amount, createdAt }
+        : { id, kind: 'debt', ...scope, ...rolloverMeta, amount, createdAt };
     }
-    return { id, categoryId: b.categoryId!.trim(), ...scope, amount, createdAt };
+    if (kind === 'income') {
+      return { id, kind: 'income', categoryId: b.categoryId!.trim(), ...scope, ...rolloverMeta, amount, createdAt };
+    }
+    if (kind === 'goal') {
+      return { id, kind: 'goal', goalId: b.goalId!.trim(), ...scope, ...rolloverMeta, amount, createdAt };
+    }
+    if (kind === 'group') {
+      return { id, kind: 'group', group: b.group!, ...scope, ...rolloverMeta, amount, createdAt };
+    }
+    return { id, categoryId: b.categoryId!.trim(), ...scope, ...rolloverMeta, amount, createdAt };
   });
 
   const assets: FixedAsset[] = entities<FixedAsset>(d.assets, (a) => isDate(a.acquisitionDate) && typeof a.accountId === 'string').map((a) => ({
@@ -220,16 +271,25 @@ export function normalizeData(input: AppData): AppData {
   fillRefs(assets, () => 'AST', (a) => a.acquisitionDate);
 
   const accountIds = new Set(accounts.map((a) => a.id));
-  const goals: Goal[] = entities<Goal>(d.goals, (g) => num(g.target) > 0).map((g) => ({
-    ...g,
-    name: trimOpt(g.name) || 'Target tabungan',
-    target: round2(num(g.target)),
-    targetDate: isDate(g.targetDate) ? g.targetDate : undefined,
-    accountIds: Array.isArray(g.accountIds) ? [...new Set(g.accountIds.filter((id) => typeof id === 'string' && accountIds.has(id)))] : [],
-    icon: optStr(g.icon) ?? 'piggy-bank',
-    color: optStr(g.color) ?? '#2E7F80',
-    createdAt: num(g.createdAt, now),
-  }));
+  const goals: Goal[] = entities<Goal>(d.goals, (g) => num(g.target) > 0).map((g) => {
+    const out: Goal = {
+      ...g,
+      name: trimOpt(g.name) || 'Target tabungan',
+      target: round2(num(g.target)),
+      targetDate: isDate(g.targetDate) ? g.targetDate : undefined,
+      accountIds: Array.isArray(g.accountIds) ? [...new Set(g.accountIds.filter((id) => typeof id === 'string' && accountIds.has(id)))] : [],
+      icon: optStr(g.icon) ?? 'piggy-bank',
+      color: optStr(g.color) ?? '#2E7F80',
+      createdAt: num(g.createdAt, now),
+    };
+    if (typeof g.priority === 'number' && Number.isFinite(g.priority) && g.priority > 0) out.priority = Math.round(g.priority);
+    else delete out.priority;
+    if (typeof g.startingBalance === 'number' && Number.isFinite(g.startingBalance)) out.startingBalance = round2(Math.max(0, g.startingBalance));
+    else delete out.startingBalance;
+    if (typeof g.monthlyBudget === 'number' && Number.isFinite(g.monthlyBudget) && g.monthlyBudget > 0) out.monthlyBudget = round2(g.monthlyBudget);
+    else delete out.monthlyBudget;
+    return out;
+  });
 
   const templates: TxTemplate[] = entities<TxTemplate>(d.templates, (t) => ['expense', 'income', 'transfer'].includes(t.type)).map((t) => {
     const x: TxTemplate = { ...t, name: trimOpt(t.name) || 'Favorit', createdAt: num(t.createdAt, now) };
@@ -358,6 +418,70 @@ export function normalizeData(input: AppData): AppData {
   });
   fillRefs(purchaseOrders, () => 'PO', (po) => po.date);
 
+  const recurring: RecurringItem[] = entities<RecurringItem>(
+    d.recurring,
+    (r) => (r.type === 'income' || r.type === 'expense') && isDate(r.nextDate) && num(r.amount) > 0,
+  ).map((r) => {
+    const out: RecurringItem = {
+      id: r.id,
+      name: trimOpt(r.name) || trimOpt(r.merchant) || 'Transaksi rutin',
+      merchant: trimOpt(r.merchant) || trimOpt(r.name) || 'Transaksi rutin',
+      type: r.type,
+      amount: abs2(r.amount),
+      frequency: RECURRING_FREQS.has(r.frequency) ? r.frequency : 'monthly',
+      nextDate: r.nextDate,
+      active: r.active !== false,
+      createdAt: num(r.createdAt, now),
+    };
+    if (typeof r.anchorDay === 'number' && Number.isFinite(r.anchorDay) && r.anchorDay >= 1 && r.anchorDay <= 31) {
+      out.anchorDay = Math.round(r.anchorDay);
+    }
+    if (typeof r.accountId === 'string' && accountIds.has(r.accountId)) out.accountId = r.accountId;
+    if (typeof r.categoryId === 'string' && accountIds.has(r.categoryId)) out.categoryId = r.categoryId;
+    if (Array.isArray(r.skippedDates)) {
+      const skipped = [...new Set(r.skippedDates.filter(isDate))];
+      if (skipped.length) out.skippedDates = skipped;
+    }
+    const note = trimOpt(r.note);
+    if (note) out.note = note;
+    return out;
+  });
+
+  const goalIds = new Set(goals.map((g) => g.id));
+  const rules: TxRule[] = entities<TxRule>(d.rules, (rl) => !!rl.match && !!rl.action).map((rl) => {
+    const m = rl.match ?? {};
+    const a = rl.action ?? {};
+    const match: TxRule['match'] = {};
+    const textContains = trimOpt(m.textContains);
+    if (textContains) match.textContains = textContains;
+    if (typeof m.accountId === 'string' && accountIds.has(m.accountId)) match.accountId = m.accountId;
+    if (typeof m.categoryId === 'string' && accountIds.has(m.categoryId)) match.categoryId = m.categoryId;
+    if (m.type === 'income' || m.type === 'expense') match.type = m.type;
+    if (typeof m.minAmount === 'number' && Number.isFinite(m.minAmount) && m.minAmount >= 0) match.minAmount = round2(m.minAmount);
+    if (typeof m.maxAmount === 'number' && Number.isFinite(m.maxAmount) && m.maxAmount >= 0) match.maxAmount = round2(m.maxAmount);
+
+    const action: TxRule['action'] = {};
+    const renameMerchant = trimOpt(a.renameMerchant);
+    if (renameMerchant) action.renameMerchant = renameMerchant;
+    if (typeof a.setCategoryId === 'string' && accountIds.has(a.setCategoryId)) action.setCategoryId = a.setCategoryId;
+    if (Array.isArray(a.addTags)) {
+      const addTags = [...new Set(a.addTags.map((x) => (typeof x === 'string' ? x.trim() : '')).filter(Boolean))];
+      if (addTags.length) action.addTags = addTags;
+    }
+    if (typeof a.setNeedsReview === 'boolean') action.setNeedsReview = a.setNeedsReview;
+    if (typeof a.setGoalId === 'string' && goalIds.has(a.setGoalId)) action.setGoalId = a.setGoalId;
+    if (typeof a.setHidden === 'boolean') action.setHidden = a.setHidden;
+
+    return {
+      id: rl.id,
+      name: trimOpt(rl.name) || renameMerchant || textContains || 'Aturan transaksi',
+      active: rl.active !== false,
+      match,
+      action,
+      createdAt: num(rl.createdAt, now),
+    };
+  });
+
   return {
     version: 1,
     profile,
@@ -373,6 +497,8 @@ export function normalizeData(input: AppData): AppData {
     stockMoves,
     stockBatches,
     purchaseOrders,
+    recurring,
+    rules,
   };
 }
 

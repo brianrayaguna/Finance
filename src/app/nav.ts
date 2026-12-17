@@ -12,6 +12,9 @@ import {
   BookOpenText,
   Scale,
   Tag,
+  Target,
+  Store,
+  Wand2,
   Settings,
   type Glyph,
 } from '../lib/glyphs';
@@ -74,7 +77,12 @@ export const NAV: NavSection[] = [
 export const NAV_FOOT: NavItem[] = [{ to: '/pengaturan', label: 'Pengaturan', icon: Settings, hotkey: '0', desc: 'Profil, tampilan, data' }];
 
 /** Tujuan yang tidak punya menu sendiri (tab di dalam halaman lain) tetapi tetap dicari di palet & pintasan Alt+angka */
-export const NAV_ALIASES: NavItem[] = [{ to: '/transaksi?tampil=kalender', label: 'Kalender', icon: CalendarDays, hotkey: '3', desc: 'Aktivitas per tanggal' }];
+export const NAV_ALIASES: NavItem[] = [
+  { to: '/transaksi?tampil=kalender', label: 'Kalender', icon: CalendarDays, hotkey: '3', desc: 'Aktivitas per tanggal' },
+  { to: '/target', label: 'Target', icon: Target, desc: 'Target tabungan & kontribusi bulanan' },
+  { to: '/aturan', label: 'Aturan', icon: Wand2, desc: 'Kategorisasi & otomatisasi transaksi' },
+  { to: '/merchant', label: 'Merchant', icon: Store, desc: 'Daftar merchant & riwayat transaksi' },
+];
 
 export const ALL_NAV = [...NAV.flatMap((s) => s.items), ...NAV_FOOT, ...NAV_ALIASES];
 
@@ -101,9 +109,9 @@ export const TAB_SHORT_LABEL: Record<string, string> = {
   '/': 'Dasbor',
   '/dompet': 'Akun',
   '/transaksi': 'Transaksi',
-  '/laporan': 'Laporan',
+  '/laporan': 'Arus Kas',
   '/anggaran': 'Anggaran',
-  '/hutang-piutang': 'Tagihan',
+  '/hutang-piutang': 'Rutin',
   '/aset': 'Aset',
   '/persediaan': 'Stok',
 };

@@ -96,16 +96,25 @@ export function budgetStatus(used: number, pace: number): BudgetStatusCode {
 }
 
 export function budgetKind(b: Pick<Budget, 'kind'>): BudgetKind {
-  return b.kind === 'debt' ? 'debt' : 'expense';
+  if (b.kind === 'debt' || b.kind === 'income' || b.kind === 'goal' || b.kind === 'group') return b.kind;
+  return 'expense';
 }
 
-export function budgetTargetKey(b: Pick<Budget, 'kind' | 'categoryId' | 'debtId'>): string {
-  if (budgetKind(b) === 'debt') return `debt:${b.debtId || 'all'}`;
+export function budgetTargetKey(b: Pick<Budget, 'kind' | 'categoryId' | 'debtId' | 'goalId' | 'group'>): string {
+  const k = budgetKind(b);
+  if (k === 'debt') return `debt:${b.debtId || 'all'}`;
+  if (k === 'income') return `income:${b.categoryId ?? ''}`;
+  if (k === 'goal') return `goal:${b.goalId ?? ''}`;
+  if (k === 'group') return `group:${b.group ?? 'flexible'}`;
   return `expense:${b.categoryId ?? ''}`;
 }
 
-export function budgetTargetOf(b: Pick<Budget, 'kind' | 'categoryId' | 'debtId'>): BudgetTarget {
-  if (budgetKind(b) === 'debt') return b.debtId ? { kind: 'debt', debtId: b.debtId } : { kind: 'debt' };
+export function budgetTargetOf(b: Pick<Budget, 'kind' | 'categoryId' | 'debtId' | 'goalId' | 'group'>): BudgetTarget {
+  const k = budgetKind(b);
+  if (k === 'debt') return b.debtId ? { kind: 'debt', debtId: b.debtId } : { kind: 'debt' };
+  if (k === 'income') return { kind: 'income', categoryId: b.categoryId ?? '' };
+  if (k === 'goal') return { kind: 'goal', goalId: b.goalId ?? '' };
+  if (k === 'group') return { kind: 'group', group: b.group ?? 'flexible' };
   return { kind: 'expense', categoryId: b.categoryId ?? '' };
 }
 
@@ -273,8 +282,10 @@ export function budgetVsActual(b: Books, from: string, to: string, actualTo = to
   });
 
   for (const [key, bg] of targets) {
+    const kind = budgetKind(bg);
+    if (kind !== 'expense' && kind !== 'debt') continue;
     const target = budgetTargetOf(bg);
-    if (bg.kind === 'debt') {
+    if (kind === 'debt') {
       if (bg.debtId) {
         const origin = txById.get(bg.debtId);
         if (!origin || origin.type !== 'payable_new' || origin.date > to) continue;
@@ -404,7 +415,10 @@ export function budgetThreeMonthAverage(
     if (target.kind === 'expense') {
       const x = activity(b, mFrom, mTo).get(target.categoryId);
       val = round2(x ? x.d - x.c : 0);
-    } else {
+    } else if (target.kind === 'income') {
+      const x = activity(b, mFrom, mTo).get(target.categoryId);
+      val = round2(x ? x.c - x.d : 0);
+    } else if (target.kind === 'debt') {
       val = sumDebtActual(b, b.txById, mFrom, mTo, target.debtId);
     }
     if (val > 0.005) {
