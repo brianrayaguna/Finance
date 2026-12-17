@@ -24,6 +24,7 @@ const CalendarPage = lazy(() => import('./pages/CalendarPage'));
 const Wallets = lazy(() => import('./pages/Wallets'));
 const Debts = lazy(() => import('./pages/Debts'));
 const Budgets = lazy(() => import('./pages/Budgets'));
+const Goals = lazy(() => import('./pages/Goals'));
 const Assets = lazy(() => import('./pages/Assets'));
 const Stock = lazy(() => import('./pages/Stock'));
 const Journal = lazy(() => import('./pages/Journal'));
@@ -71,6 +72,7 @@ function AnimatedRoutes() {
             <Route path="/dompet" element={<Wallets />} />
             <Route path="/hutang-piutang" element={<Debts />} />
             <Route path="/anggaran" element={<Budgets />} />
+            <Route path="/target" element={<Goals />} />
             <Route path="/aset" element={<Assets />} />
             <Route path="/persediaan" element={<Stock />} />
             <Route path="/jurnal" element={<Journal />} />
